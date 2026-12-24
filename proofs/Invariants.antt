@@ -4,13 +4,15 @@ from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
 from Rattle.core.specs.Text.Utf8 use encode_all
 from Rattle.raisedot.crate.given use
     blocks-impl-Frame-blocks-given, blocks-impl-Part-of-given, columns-one_column-given,
-    columns-spell-given, curve-impl-Canvas-curve-given, dither-impl-Canvas-dither-given, edit-impl-Canvas-merge-given, frame-impl-Frame-draw-given,
-    frame-impl-Frame-paste-given, frame-impl-Frame-tint-given, frame-impl-Frame-write-given,
-    impl-Canvas-push_row-given, impl-Canvas-render-given, line-impl-Canvas-line-given,
-    looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
-    picture-impl-Picture-from_fn-given, picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
-    raw-impl-RawPixels-fitted-given, polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
-    screen-impl-Screen-show-given, screen-impl-Screen-shows_all-given, shape-impl-Canvas-ellipse-given,
+    columns-spell-given, curve-impl-Canvas-curve-given, dither-impl-Canvas-dither-given,
+    edit-impl-Canvas-merge-given, frame-impl-Frame-draw-given, frame-impl-Frame-paste-given,
+    frame-impl-Frame-tint-given, frame-impl-Frame-write-given, impl-Canvas-push_row-given,
+    impl-Canvas-render-given, line-impl-Canvas-line-given, looks-impl-Frame-ascii-given,
+    picture-impl-Picture-cropped-given, picture-impl-Picture-from_fn-given,
+    picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
+    polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
+    raw-impl-RawPixels-a-fitted-given, screen-impl-Screen-show-given,
+    screen-impl-Screen-shows_all-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
     shape-impl-Canvas-span_around-given, topmost-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
@@ -116,9 +118,11 @@ abbrev pub picture-impl-Picture-from_fn {𝓁} :
     (generics : _) → picture-impl-Picture-from_fn-given {𝓁, _} generics
 picture-impl-Picture-from_fn generics = record {
   loop-y = λ now.
-      RuledUpTo generics.F-Fn.post now.args.colour 0 now.y now.args.width now.args.height now.picture;
+      RuledUpTo generics.F-Fn.post now.args.colour 0 now.y now.args.width now.args.height
+        now.picture;
   loop-x = λ now.
-      RuledUpTo generics.F-Fn.post now.args.colour now.x now.y now.args.width now.args.height now.picture;
+      RuledUpTo generics.F-Fn.post now.args.colour now.x now.y now.args.width now.args.height
+        now.picture;
 }
 
 abbrev pub picture-impl-Picture-scaled {𝓁} : picture-impl-Picture-scaled-given {𝓁, _}
@@ -127,8 +131,8 @@ picture-impl-Picture-scaled = record {
   loop-x = λ now. (now.scaled.width ≡ now.args.width) × (now.scaled.height ≡ now.args.height);
 }
 
-abbrev pub raw-impl-RawPixels-fitted {𝓁} : raw-impl-RawPixels-fitted-given {𝓁, _}
-raw-impl-RawPixels-fitted = record {
+abbrev pub raw-impl-RawPixels-a-fitted {𝓁} : raw-impl-RawPixels-a-fitted-given {𝓁, _}
+raw-impl-RawPixels-a-fitted = record {
   loop-y = λ now. (now.picture.width ≡ now.width) × (now.picture.height ≡ now.height);
   loop-x = λ now. (now.picture.width ≡ now.width) × (now.picture.height ≡ now.height);
 }
@@ -243,7 +247,8 @@ columns-one_column = record {
 abbrev pub columns-spell {𝓁} : columns-spell-given {𝓁, _}
 columns-spell = record {
   loop-letter = λ now.
-      now.text.old ++ encode_all now.letter-iterator ≡ now.args.text.old ++ encode_all now.args.letters;
+      now.text.old ++ encode_all now.letter-iterator
+      ≡ now.args.text.old ++ encode_all now.args.letters;
   loop-letter-measure = λ now. length now.letter-iterator;
 }
 

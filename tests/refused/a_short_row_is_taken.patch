@@ -1,14 +1,13 @@
 diff --git a/src/raw.rt b/src/raw.rt
-index b2924bf..1271517 100644
 --- a/src/raw.rt
 +++ b/src/raw.rt
-@@ -68,9 +68,6 @@ impl RawPixels<'_> {
-         ensures { result ≡ true ↔ HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format) }
-     {
-         let row = self.width as usize * self.format.bytes();
--        if row > self.row_bytes {
--            return false;
--        }
-         if self.width == 0 || self.height == 0 {
-             return true;
-         }
+@@ -107,9 +107,6 @@
+         return true;
+     }
+     let row = width as usize * pixel_bytes;
+-    if row > row_bytes {
+-        return false;
+-    }
+     match row_bytes.checked_mul(height as usize - 1) {
+         Some(before) => before <= count && row <= count - before,
+         None => false,

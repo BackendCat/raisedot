@@ -2,7 +2,7 @@
 
 from Prim.Native.Nat use bit_or, max, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.raisedot.specs use Image, symbol
-from Rattle.raisedot.types use colour-Rgb, frame-Cell, raw-PixelFormat
+from Rattle.raisedot.types use colour-Rgb, frame-Cell, raw-PixelFormat, raw-RawPixels
 from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ, ◌+ℤ◌
 from native.Bool use eqb, leb, ltb
 from native.List use get_elem?, get_or, length, replicate
@@ -64,7 +64,8 @@ IsCropped it left top width height part =
 
 -- Each pixel is what the rule gives for its place.
 abbrev pub IsRuled {ℓ κ} :
-    {Rule : Type ℓ} (gives : Rule → ℕ × ℕ → Colour → Type κ) (rule : Rule) (width height : ℕ) → Pixels
+    {Rule : Type ℓ} (gives : Rule → ℕ × ℕ → Colour → Type κ) (rule : Rule) (width height : ℕ)
+    → Pixels
     → Type κ
 IsRuled gives rule width height it =
     (it.width ≡ width)
@@ -80,8 +81,8 @@ HoldsPixel it x y none = (i j : ℕ) → x ≡ pos i → y ≡ pos j → on_pict
 -- The largest size of one shape within another size. A side that would come out below one pixel is one.
 abbrev pub fitted_size : (own_width own_height width height : ℕ) → ℕ × ℕ
 fitted_size own_width own_height width height =
-    cond ((eqb own_width 0 || eqb own_height 0) || (eqb width 0 || eqb height 0)) (0, 0) (
-      cond (leb (own_width * height) (own_height * width))
+    cond ((eqb own_width 0 || eqb own_height 0) || (eqb width 0 || eqb height 0)) (0, 0)
+      (cond (leb (own_width * height) (own_height * width))
         (max (own_width * height / own_height) 1, height)
         (width, max (own_height * width / own_width) 1))
 
@@ -93,21 +94,16 @@ bytes_of raw-PixelFormat.Bgr = 3
 bytes_of (raw-PixelFormat.Rgba _) = 4
 bytes_of (raw-PixelFormat.Bgra _) = 4
 
--- Rows do not overlap, and every byte of every pixel is one of the `count` that there are.
+-- Rows do not overlap, and every byte of every pixel is one of the `count` that there are. Without pixels nothing is needed.
 abbrev pub HasPixels : (count width height row_bytes pixel_bytes : ℕ) → Type 0
 HasPixels count width height row_bytes pixel_bytes =
-    (width * pixel_bytes ≤ row_bytes)
-    × ((x y : ℕ)
-        → x < width
-        → y < height
-        → y * row_bytes + x * pixel_bytes + pixel_bytes ≤ count)
+    (0 < width → 0 < height → width * pixel_bytes ≤ row_bytes)
+    × ((x y : ℕ) → x < width → y < height → y * row_bytes + x * pixel_bytes + pixel_bytes ≤ count)
 
--- There is a picture just if the pixels are there, and it has the size that fits.
-abbrev pub IsFitted :
-    (is_there : Type 0) (own_width own_height width height : ℕ) → Option Pixels → Type 0
-IsFitted is_there own_width own_height width height (some it) =
-    is_there × ((it.width, it.height) ≡ fitted_size own_width own_height width height)
-IsFitted is_there own_width own_height width height none = is_there → ⊥
+-- There is a view just if the pixels are there, and it has the size that was given.
+abbrev pub IsView : (is_there : Type 0) (width height : ℕ) → Option raw-RawPixels → Type 0
+IsView is_there width height (some it) = is_there × (it.width ≡ width) × (it.height ≡ height)
+IsView is_there width height none = is_there → ⊥
 
 -- ---- Light as dots
 

@@ -4,16 +4,22 @@ use crate::light::{Span, average};
 use crate::picture::fitted_size;
 use crate::{Picture, Rgb};
 
-ghost { from Rattle.raisedot.specs.Frames use HasPixels, IsFitted, bytes_of };
+ghost { from Rattle.raisedot.specs.Frames use HasPixels, IsView, bytes_of, fitted_size };
 
-/// The bytes of a pixel, in the order in which they come. What is not opaque shows `behind`.
+/// The bytes of a pixel, in the order in which they come. More orders may come later.
+///
+/// A fourth byte is how opaque the pixel is, and the colours are as they were before: not multiplied by it. Each pixel is
+/// laid over `behind` first, as its bytes stand, and light is averaged after that.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum PixelFormat {
     /// `rgb24` in ffmpeg.
     Rgb,
+    /// `bgr24` in ffmpeg.
     Bgr,
-    /// The fourth byte is how opaque the pixel is.
+    /// `rgba` in ffmpeg. For `rgb0`, whose fourth byte means nothing, ask for `rgb24` instead.
     Rgba { behind: Rgb },
+    /// `bgra` in ffmpeg.
     Bgra { behind: Rgb },
 }
 
@@ -29,27 +35,43 @@ impl PixelFormat {
     }
 }
 
-/// Borrowed pixels, row by row from the top left. Making a picture from them copies nothing but what the picture has.
+/// Borrowed pixels, row by row from the top. That the bytes are enough for them is checked once, when this is made, and making a
+/// picture from it copies nothing but what the picture has.
 #[derive(Clone, Copy)]
 pub struct RawPixels<'a> {
-    pub bytes: &'a [u8],
-    pub width: u16,
-    pub height: u16,
-    /// From the start of a row to the start of the next: `width * format.bytes()` if there are no gaps between them.
-    pub row_bytes: usize,
-    pub format: PixelFormat,
+    bytes: &'a [u8],
+    width: u16,
+    height: u16,
+    /// From the start of a row to the start of the next.
+    row_bytes: usize,
+    format: PixelFormat,
+    ghost there: { HasPixels (length bytes.now) width height row_bytes (bytes_of format) },
 }
 
-impl RawPixels<'_> {
-    /// The picture as large as it can be, in its own shape, within `width` x `height`: the same as `Picture::fitted` gives, without
-    /// a copy of all the pixels first. `None` if a pixel's bytes are not there, or if `row_bytes` is too few for a row.
-    pub fn fitted(&self, width: u16, height: u16) -> Option<Picture>
-        ensures { IsFitted (HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format)) self.now.width self.now.height width height result }
+impl<'a> RawPixels<'a> {
+    /// Pixels without gaps between the rows. `None` if `bytes` is too short for them; what is left over does not matter.
+    pub fn new(bytes: &'a [u8], width: u16, height: u16, format: PixelFormat) -> Option<RawPixels<'a>>
+        ensures { IsView (HasPixels (length bytes.now) width height (width * bytes_of format) (bytes_of format)) width height result }
     {
-        if !self.has_all() {
+        RawPixels::with_row_bytes(bytes, width, height, width as usize * format.bytes(), format)
+    }
+
+    /// Pixels whose rows start `row_bytes` after each other. The last row may end with its last pixel. `None` if `bytes` is too
+    /// short, or if a row has more than `row_bytes`. Without pixels, any `row_bytes` will do.
+    pub fn with_row_bytes(bytes: &'a [u8], width: u16, height: u16, row_bytes: usize, format: PixelFormat) -> Option<RawPixels<'a>>
+        ensures { IsView (HasPixels (length bytes.now) width height row_bytes (bytes_of format)) width height result }
+    {
+        if !has_pixels(bytes.len(), width, height, row_bytes, format.bytes()) {
             return None;
         }
+        Some(RawPixels { bytes, width, height, row_bytes, format })
+    }
 
+    /// The picture as large as it can be, in its own shape, within `width` x `height`: the same as `Picture::fitted` gives, without
+    /// a copy of all the pixels first.
+    pub fn fitted(&self, width: u16, height: u16) -> Picture
+        ensures { (result.width, result.height) ≡ fitted_size self.now.width self.now.height width height }
+    {
         let (width, height) = fitted_size(self.width, self.height, width, height);
         let mut picture = Picture::new(width, height, Rgb::BLACK);
         for y in 0..height {
@@ -60,29 +82,11 @@ impl RawPixels<'_> {
                 picture.put(x as i32, y as i32, light);
             }
         }
-        Some(picture)
-    }
-
-    /// The last row may end with its last pixel, without the gap after it.
-    fn has_all(&self) -> bool
-        ensures { result ≡ true ↔ HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format) }
-    {
-        let row = self.width as usize * self.format.bytes();
-        if row > self.row_bytes {
-            return false;
-        }
-        if self.width == 0 || self.height == 0 {
-            return true;
-        }
-        match self.row_bytes.checked_mul(self.height as usize - 1) {
-            Some(before) => before <= self.bytes.len() && row <= self.bytes.len() - before,
-            None => false,
-        }
+        picture
     }
 
     fn at(&self, x: u32, y: u32) -> Rgb
-        requires has { HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format) }
-        requires inside { (x < self.now.width) × (y < self.now.height) }
+        requires { (x < self.now.width) × (y < self.now.height) }
     {
         let start = y as usize * self.row_bytes + x as usize * self.format.bytes();
         let (first, green, last) = (self.bytes[start], self.bytes[start + 1], self.bytes[start + 2]);
@@ -92,5 +96,22 @@ impl RawPixels<'_> {
             PixelFormat::Rgba { behind } => Rgb::new(first, green, last).over(behind, self.bytes[start + 3]),
             PixelFormat::Bgra { behind } => Rgb::new(last, green, first).over(behind, self.bytes[start + 3]),
         }
+    }
+}
+
+fn has_pixels(count: usize, width: u16, height: u16, row_bytes: usize, pixel_bytes: usize) -> bool
+    requires { pixel_bytes ≤ 4 }
+    ensures { result ≡ true ↔ HasPixels count width height row_bytes pixel_bytes }
+{
+    if width == 0 || height == 0 {
+        return true;
+    }
+    let row = width as usize * pixel_bytes;
+    if row > row_bytes {
+        return false;
+    }
+    match row_bytes.checked_mul(height as usize - 1) {
+        Some(before) => before <= count && row <= count - before,
+        None => false,
     }
 }

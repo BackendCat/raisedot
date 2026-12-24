@@ -1,5 +1,7 @@
-//! How long a frame of a film in 1920 x 1080 takes, from raw RGB to the text for 120 by 40 cells. It prints medians, and
-//! nothing compares them: `bazel run //tests/speed`, on a machine that has nothing else to do.
+//! How long a frame of a film takes, from 1920 x 1080 pixels of raw RGB in memory to the text for 120 by 34 cells, in which
+//! nearly every cell has changed. Reading the film and writing the text are not in it.
+//!
+//! It prints medians of 300 frames, and nothing compares them: `bazel run //tests/speed`, on a machine with nothing else to do.
 
 #![dialect(Rust)]
 
@@ -22,12 +24,10 @@ fn film_frame(seed: u32) -> Vec<u8> {
 }
 
 fn from_stream(rgb: &[u8]) -> Picture {
-    let row_bytes = 3 * WIDTH as usize;
-    let film = RawPixels { bytes: rgb, width: WIDTH, height: HEIGHT, row_bytes, format: PixelFormat::Rgb };
-    film.fitted(240, 160).unwrap()
+    RawPixels::new(rgb, WIDTH, HEIGHT, PixelFormat::Rgb).unwrap().fitted(240, 160)
 }
 
-/// The way of raisedot 0.2: a fourth byte for each pixel, and a picture of the full size.
+/// The way without `RawPixels`: a fourth byte for each pixel, and a picture of the full size.
 fn from_copy(rgb: &[u8], rgba: &mut Vec<u8>) -> Picture {
     rgba.clear();
     for pixel in rgb.chunks_exact(3) {
@@ -62,21 +62,24 @@ impl Times {
 fn main() {
     let film = [1, 2, 3].map(film_frame);
     let mut rgba = Vec::new();
-    let mut screen = Screen::new();
-    let mut stream = Times::new("RawPixels::fitted");
-    let mut copy = Times::new("four bytes a pixel, Picture::from_rgba, Picture::fitted");
-    let mut blocks = Times::new("Frame::blocks");
-    let mut show = Times::new("Screen::show");
+    let (mut screen, mut other_screen) = (Screen::new(), Screen::new());
+    let mut whole = Times::new("a frame: RawPixels::fitted, Frame::blocks and Screen::show together");
+    let mut fitted = Times::new("RawPixels::fitted alone");
+    let mut copied = Times::new("the same picture by a copy as RGBA, Picture::from_rgba and Picture::fitted");
+    let mut blocks = Times::new("Frame::blocks alone");
+    let mut show = Times::new("Screen::show alone");
 
     for round in 0..ROUNDS {
         let rgb = &film[round % film.len()];
-        let picture = stream.measure(|| from_stream(rgb));
-        let same = copy.measure(|| from_copy(rgb, &mut rgba));
+        let text = whole.measure(|| screen.show(Frame::blocks(&from_stream(rgb))));
+
+        let picture = fitted.measure(|| from_stream(rgb));
+        let same = copied.measure(|| from_copy(rgb, &mut rgba));
         assert!(picture.at(120, 60) == same.at(120, 60));
         let frame = blocks.measure(|| Frame::blocks(&picture));
-        show.measure(|| screen.show(frame));
+        assert!(show.measure(|| other_screen.show(frame)) == text);
     }
-    for times in [stream, copy, blocks, show] {
+    for times in [whole, fitted, copied, blocks, show] {
         times.print();
     }
 }
