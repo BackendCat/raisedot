@@ -60,6 +60,14 @@ impl Screen {
         pen.out
     }
 
+    /// Makes the next frame go out whole. For a terminal that may show something else by now: another program wrote to it, or
+    /// it was smaller for a moment.
+    pub fn forget(&mut self)
+        ensures { self.new ≡ None }
+    {
+        self.shown = None;
+    }
+
     fn shows(&self, column: u16, row: u16, look: Cell) -> bool
         ensures { result ≡ true → (shown : Grid) × (self.now ≡ Some shown) × (looks (cell_at shown column row) ≡ look) }
     {
