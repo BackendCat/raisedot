@@ -84,7 +84,8 @@ step_proved() {
   for example in clock evening framed hello looks moving prove shader; do
     "$bin/examples/$example/$example" | cmp - "$repo/examples/$example/expected.txt" || return 1
   done
-  "$bin/examples/stream/stream" 4 4 <"$repo/examples/stream/frames.rgb" | cmp - "$repo/examples/stream/expected.txt"
+  "$bin/examples/stream/stream" 4 4 <"$repo/examples/stream/frames.rgb" | cmp - "$repo/examples/stream/expected.txt" || return 1
+  python3 "$repo/tests/stream/check.py" "$bin/examples/stream/stream"
 }
 
 step_refused() {

@@ -1,0 +1,83 @@
+"""Runs examples/stream the ways that a pipeline and a hasty user do: tests/stream/check.py PROGRAM
+
+Whatever happens, it must not panic, and must end with the text that gives the terminal back, if anybody still reads.
+"""
+import fcntl
+import os
+import select
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+LEAVE = b'\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l'
+FRAME_END = b'\x1b[?2026l'
+PIXEL = b'\xe9\xa9\x3c'
+program = sys.argv[1]
+
+
+def ran(arguments, frames):
+    done = subprocess.run([program, *arguments.split()], input=frames, capture_output=True, timeout=10)
+    return done.returncode, done.stdout.endswith(LEAVE), done.stderr
+
+
+def started(*arguments):
+    pipe = subprocess.PIPE
+    return subprocess.Popen([program, *arguments], stdin=pipe, stdout=pipe, stderr=pipe, bufsize=0)
+
+
+def read_until(child, end):
+    text = b''
+    while not text.endswith(end):
+        assert select.select([child.stdout], [], [], 10)[0], 'nothing comes'
+        text += os.read(child.stdout.fileno(), 1 << 16)
+
+
+def ends(child, seconds):
+    try:
+        return child.wait(seconds)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+assert ran('1 1', b'') == ran('1 1', 2 * PIXEL) == (0, True, b'')
+
+for cut in (PIXEL[:1], PIXEL + PIXEL[:2]):
+    status, has_left, told = ran('1 1', cut)
+    assert (status, has_left) == (1, True) and b'within a frame of 1 x 1' in told, told
+
+folder = os.open('.', os.O_RDONLY)
+done = subprocess.run([program, '1', '1'], stdin=folder, capture_output=True, timeout=10)
+assert done.returncode == 1 and done.stdout.endswith(LEAVE) and done.stderr.startswith(b'stream: '), done
+
+for arguments in ('', '1', '1 1 3', 'bad 1 1', '0 1', '1 65536'):
+    status, _, told = ran(arguments, PIXEL)
+    assert status == 2 and told.startswith(b'usage: '), (arguments, status, told)
+
+child = started('1', '1')
+child.stdout.close()
+child.stdin.write(PIXEL)
+assert (ends(child, 10), child.stderr.read()) == (0, b''), 'a closed pipe'
+
+for reason in (signal.SIGINT, signal.SIGTERM):
+    child = started('1', '1')
+    child.stdin.write(PIXEL)
+    read_until(child, FRAME_END)
+    child.send_signal(reason)
+    read_until(child, LEAVE)
+    assert (ends(child, 10), child.stderr.read()) == (130, b''), reason
+
+# Nobody reads, and the text of a frame is more than the pipe holds.
+child = started('16', '9')
+fcntl.fcntl(child.stdout, fcntl.F_SETPIPE_SZ, 4096)
+child.stdin.write(os.urandom(3 * 16 * 9))
+while struct.unpack('i', fcntl.ioctl(child.stdout, termios.FIONREAD, bytes(4)))[0] < 2048:
+    time.sleep(0.01)
+child.send_signal(signal.SIGINT)
+assert ends(child, 0.5) is None, 'the output was to be stuck'
+child.send_signal(signal.SIGINT)
+assert ends(child, 10) == 130, 'a second Ctrl+C'
+
+print('stream ends well in every case')
