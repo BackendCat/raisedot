@@ -1,6 +1,7 @@
 # raisedot: calls, clauses and names for proofs
 
-Every public call with its types and its clauses, the names of the specification, and the lemmas for callers.
+Every public call of the crate `raisedot` with its types and its clauses, the names of the specification, and the lemmas for
+callers. The crates beside it, `solid` and `pixels`, are described in their own `src/lib.rt`.
 The clauses are the ones in `src/`; the definitions they use are in `specs/`.
 
 ## Set up a project that proves its own functions
@@ -103,7 +104,7 @@ Its output:
 | `cubic(start, first, second, end)` | the same | `DrawsCurve (tripled ..) (tripled ..)`, likewise |
 | `dither(&picture)` | `(&mut self, &Picture)` | `Draws (shade picture.now)`: a dot where the light of the pixel passes the level of its place |
 | `symbol(column, row)` | `(&self, u16, u16) -> char` | `result ≡ symbol_at self.now column row`: U+2800, no dots, off the canvas |
-| `push_row(row, &mut text)` | `(&self, u16, &mut String)` | `requires row < self.now.rows`; `text.new ≡ text.old ++ specs.row_text self.now row` |
+| `push_row(row, &mut text)` | `(&self, u16, &mut String)` | `requires row < self.now.rows`, and adds nothing for another row in a build without proofs; `text.new ≡ text.old ++ specs.row_text self.now row` |
 | `render()` | `&self -> String` | `result ≡ specs.text self.now`; `length result ≡ self.now.rows * (3 * self.now.columns + 1)` |
 
 `Draws`, `Erases` and `Flips` say that the size is the same and that, for every dot `(x, y)` of the canvas, the dot is added,
@@ -119,7 +120,7 @@ the layer found has a dot in that cell, and no later one has. `None` means that 
 
 ## Picture: a colour for each pixel
 
-`Rgb { red, green, blue }` is three `u8`; `Rgb::new(red, green, blue)` and `Rgb::BLACK`. The definitions are in
+`Rgb { red, green, blue }` is three `u8`; `Rgb::new(red, green, blue)`, `Rgb::BLACK` and `Rgb::WHITE`. The definitions are in
 `specs/Frames.antt`.
 
 | Call | Types | Clauses |
@@ -130,8 +131,8 @@ the layer found has a dot in that cell, and no later one has. `None` means that 
 | `at(x, y)` | `(&self, i32, i32) -> Rgb` | `result ≡ pixel_at self.now x y`: black outside |
 | `put(x, y, colour)` | `(&mut self, i32, i32, Rgb)` | `Paints x y colour self.old self.new` |
 | `cropped(left, top, width, height)` | `(&self, i32, i32, u16, u16) -> Picture` | `IsCropped self.now left top width height result` |
-| `scaled(width, height)` | `(&self, u16, u16) -> Picture` | the size only. A pixel is the average light of those that it covers |
-| `fitted(width, height)` | the same | none, tested. The largest size of the same shape within these |
+| `scaled(width, height)` | `(&self, u16, u16) -> Picture` | the size only. A pixel is the average light of what it covers, where a pixel covered in part counts for that part |
+| `fitted(width, height)` | the same | none, tested. The largest size of the same shape within these, where a side has one pixel at least. Empty if one of the four sides is 0 |
 
 ## Frame: what the terminal should show
 
@@ -148,7 +149,7 @@ A symbol has to be one column wide.
 | `draw(&canvas, ink)` | `(&mut self, &Canvas, Option<Rgb>)` | `Lays canvas.now ink self.old self.new`: new dots join the ones that are there; cells without a new dot stay |
 | `tint(&picture)` | `(&mut self, &Picture)` | `Tints self.old self.new`: only inks change. Which colour they get is tested |
 | `paste(column, row, &other)` | `(&mut self, u16, u16, &Frame)` | `Pastes column row other.now self.old self.new` |
-| `Frame::blocks(&picture)`, `Frame::dots(&picture)`, `Frame::ascii(&picture, ramp)` | `-> Frame` | the size only: `(width + 1) / 2` by `(height + 3) / 4` cells. The look is tested |
+| `Frame::blocks(&picture)`, `Frame::dots(&picture)`, `Frame::ascii(&picture, ramp)` | `-> Frame` | the size only: `(width + 1) / 2` by `(height + 3) / 4` cells. The look is tested. `ASCII_RAMP` is a ramp to begin with |
 | `render()` | `&self -> String` | none, tested. Colours as escape sequences, plain colours and a line break after each row |
 
 ## Screen: only what changed
@@ -157,10 +158,15 @@ A symbol has to be one column wide.
 |---|---|---|
 | `Screen::new()` | `-> Screen` | `result ≡ None`: nothing is known of the terminal |
 | `show(next)` | `(&mut self, Frame) -> String` | `Brings self.old self.new next result` |
+| `forget()` | `&mut self` | `self.new ≡ None`: nothing is known any more, and the next frame is sent whole |
 
-`Brings` is in `specs/Terminal.antt`: `self.new` is the new frame, and the text takes every terminal that shows `self.old`, and
-has room for the frame, to one that shows `self.new`. `self.old` is `None` before the first call, and every terminal shows that.
-A frame of another size is sent whole. The text sets no mode: entering another screen and hiding the cursor are up to you.
+`Brings` is in `specs/Terminal.antt`: `self.new` is the new frame, and the text takes every terminal that has room for the frame
+to one that shows it. If `self.old` is a frame of the same size, the terminal has to show that one before.
+
+A `Screen` owns the whole display. A frame that is sent whole starts by clearing all of it, also outside the frame, and even an
+empty one does. The text ends with plain colours. It is held together by synchronized output (mode 2026), which it turns on and
+off again, and it sets no other mode: entering another screen and hiding the cursor are up to you. A program that draws in a part
+of the display, such as a widget in a TUI, takes the cells from the `Frame` with `at` and needs no `Screen`.
 
 ## Lemmas for callers
 

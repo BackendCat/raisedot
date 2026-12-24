@@ -124,16 +124,16 @@ for frame in frames {
 }
 ```
 
-The first `show` returns the whole frame, each later one only the cells that changed. Nothing else may write to the terminal in between. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
+The first `show` returns the whole frame, each later one only the cells that changed, and an unchanged frame gives an empty text. Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, when the user asks with Ctrl+L, and at every change of the window's size, even if the frame stays as large as it was. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
 
 ## Guarantees
 
 In a build with proofs, the compiler has checked these for every input, not for a sample:
 
 - Every call returns, and none panics.
-- Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
+- Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
-- After the text of `show`, a terminal with room for the frame shows it, whether it was sent whole or as a difference.
+- After the text of `show`, a terminal with room for the frame shows it. A difference counts on what the frame before left there; a whole frame counts on nothing. No control character of yours gets through.
 
 A proof compares the code with a written description: here `Lib`, `Shapes`, `Frames`, and `Terminal` in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
 
@@ -142,7 +142,8 @@ A proof compares the code with a written description: here `Lib`, `Shapes`, `Fra
 - How well a look resembles its picture is tested, not proved. `solid` is proved safe in memory, and nothing more.
 - Each character has to be one column wide. Most Chinese characters and emoji are two, and shift the rest of their row.
 - Colours are 24-bit, with no fallback for terminals of 256 colours.
-- `Canvas::push_row` has a condition, `row < canvas.rows()`. In a build without proofs, a wrong row reads other memory. Everything else is safe there too.
+- That promise is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
+- `Canvas::push_row` has a condition, `row < canvas.rows()`. A build with proofs refuses a caller that could break it.
 - A program that runs out of memory or stack aborts.
 - The Rattle compiler is not itself verified. Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what you trust.
 - A screen reader reads the dots as Braille letters.

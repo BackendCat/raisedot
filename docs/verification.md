@@ -29,13 +29,16 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   for all of them. The code works row by row and is much faster than the definitions; the proofs join the two.
 - A curve is a row of segments through points of the exact curve, each rounded to the nearest dot, a half upwards. How many
   segments there are follows from how far the controls bend. The rule is chosen so that a segment strays from the true curve by
-  a quarter of a dot at most, before rounding; that bound is a known estimate for such curves, and has no proof here.
+  a quarter of a dot at most in `x` and a quarter in `y`, before rounding; that bound is a known estimate for such curves, and
+  has no proof here.
 - One pixel, one cell, and nothing else. `Picture::put`, `Frame::put`, `write`, `draw` and `paste` say which cells change, what
   they become, and that the others stay. `cropped` says where each pixel comes from.
 - `topmost` finds the last canvas with a dot in the cell.
 - A difference is as good as a whole frame. `Screen::show` has the clause `Brings`: its text is a list of commands, and obeying
-  them takes every terminal that shows the frame before, and has room, to one that shows the next. The same clause covers the
-  first frame and a frame of another size, which start from a terminal of which nothing is known.
+  them takes every terminal that has room to one that shows the next frame. If the frame before had the same size, the terminal
+  has to show it still. The first frame, a frame of another size and the frame after `forget` need nothing known before.
+  Every character that is sent goes to a cell with room for it, and none of them is a control character. How much is sent is no
+  part of the promise: that an unchanged cell costs nothing is tested.
 - Merging is drawing. `merge` has the clause `Draws (specs.lit_at other.now)`, for canvases of any two sizes: each dot of
   the other canvas that falls on this one is added at its own `(x, y)`. For canvases of one size, `merge_draws`: merging a
   picture of a shape is drawing the shape, and `merge_joins`: merging two pictures gives the picture of both shapes.
@@ -44,7 +47,7 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
 - Drawing allocates nothing. `specs/Allows.antt` says what each function may do besides computing, and the proved build
   checks each function against it. Its first entry, `("", no_more)`, holds for every function that has no entry of its own,
   so a new function that allocates is refused until it gets one. (Rattle's table passes over `async` functions, those with an
-  IO contract and a few other kinds; there are none here.) Of the canvas, only `new`, `push_row` and `render` have an entry for allocating.
+  IO contract and a few other kinds; there are none here.) Of the canvas, only `new`, `push_row` and `render` have an entry for allocating. The module `screen` has one entry for all of it, since most of its functions add to a text; a new function there is allowed to allocate without being named.
   The end of a canvas has the narrowest limit that Rattle has for freeing; it also covers allocating without an abort, which
   the derived `Drop` does not do. Two of the planted bugs, a temporary `Vec` in `line` and one in a new function without an entry,
   are refused at exactly this check.
@@ -64,9 +67,17 @@ code. `tools/plain-rust.sh` runs the code as plain Rust, so it says nothing abou
 Linux and for a proved build.
 
 `specs/Terminal.antt` is a model: it says what a terminal does with each of the eight commands that a `Screen` sends. No code
-stands behind it. Compare it with the documents of your terminal. In the model every character is one column wide, and a
-command that leaves the terminal, or that follows a character in the last column without going to a place, has no promised
-effect; the proof shows that `show` sends none.
+stands behind it. Compare it with the documents of your terminal. This is what it assumes:
+
+- The whole text arrives, and in order.
+- Every character is one column wide. The library cannot see that; it depends on what you write.
+- A new character takes the place of the old one, places are counted from the top left corner of the whole window, and
+  colours of 24 bits are understood. This is how every terminal starts. A program that changed it, by insert mode or a
+  scrolling region, has to change it back first.
+- Between two frames of one size, nothing else changes what the terminal shows. Otherwise call `forget`.
+
+Two things have no promised effect in the model, since terminals differ there: a command that leaves the terminal, and one more
+character after the last column. The proof shows that `show` sends neither.
 
 These calls have no clause, or one about the size only. They are proved to return and not to panic, and tested otherwise:
 
@@ -81,13 +92,12 @@ These are outside the proofs:
 - How a font draws the characters. A terminal may show the dots large, small, or joined.
 - The time that a call takes.
 - Running out of memory. `new`, `render` and `push_row` then abort, as Rust's `Vec` does.
-- An unproved caller that breaks the `requires` of `push_row`. Nothing checks the row at run time: in a program built without
-  proofs, `push_row(1, ..)` on a canvas of one row printed two cells of other memory.
 
 ## A caller with a goal of its own
 
 One call has a precondition: `push_row(row, text)` requires `row < rows()`. It adds one row of cells without a
-line break, for a program that puts the rows in place itself. A proved caller has to show that the row exists, and a loop
+line break, for a program that puts the rows in place itself. In a program built without proofs, a row that is not there adds
+nothing. A proved caller has to show that the row exists, and a loop
 over `0..canvas.rows()` shows it, once the default tactic is on (below). This is `examples/framed/src/main.rt`:
 
 ```rattle
@@ -174,11 +184,11 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 |---|---|---|
 | `docs` | the documents show the examples as they are, and the picture in the README is what `examples/clock` prints | `python3` |
 | `rules` | no build rule turns proofs off, except `tests/plain`, which is run and not proved | `grep` |
-| `antt` | AnTT accepts the definitions and lemmas, with no hole and no axiom (`tools/check-antt.sh`) | AnTT's checker (see below) |
+| `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures and frames, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
 | `proved` | the proved build of the library, `solid`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` on the Rattle build | the compiler, Bazel |
-| `refused` | each of the 20 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
+| `refused` | each of the 22 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in
 `.cache/upstream/antt/target/release/`), `BAZEL` (the Bazel command) and `RATTLE_WORKSPACE` (another Bazel workspace that depends on
