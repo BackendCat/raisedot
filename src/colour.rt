@@ -1,0 +1,53 @@
+//! Colours are stored by how bright they look, and light adds up by how strong it is. Averaging the stored numbers makes
+//! fine detail too dark, so averages are taken of the light. A square is close enough to the exact curve of sRGB.
+
+ghost { from Rattle.raisedot.specs.Frames use strongest };
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rgb {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+}
+
+impl Rgb {
+    pub const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
+    pub const WHITE: Rgb = Rgb { red: 255, green: 255, blue: 255 };
+
+    pub fn new(red: u8, green: u8, blue: u8) -> Rgb
+        ensures { (result.red ≡ red) × (result.green ≡ green) × (result.blue ≡ blue) }
+    {
+        Rgb { red, green, blue }
+    }
+
+    pub(crate) fn strongest(self) -> u8
+        ensures { result ≡ strongest self }
+    {
+        self.red.max(self.green).max(self.blue)
+    }
+
+    /// The same hue, as bright as it can be. Black stays black.
+    pub(crate) fn full_strength(self) -> Rgb {
+        let strongest = self.strongest() as u32;
+        if strongest == 0 {
+            return self;
+        }
+        let raised = |stored: u8| (stored as u32 * 255 / strongest).min(255) as u8;
+        Rgb::new(raised(self.red), raised(self.green), raised(self.blue))
+    }
+}
+
+/// The strength of the light that a stored number stands for.
+pub(crate) fn to_light(stored: u8) -> u32
+    ensures { result ≡ stored * stored }
+{
+    stored as u32 * stored as u32
+}
+
+/// The largest number whose light is no stronger than `light`.
+pub(crate) fn from_light(light: u32) -> u8
+    requires { light ≤ 255 * 255 }
+    ensures { (result * result ≤ light) × (light < (result + 1) * (result + 1)) }
+{
+    light.isqrt() as u8
+}

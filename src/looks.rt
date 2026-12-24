@@ -1,0 +1,48 @@
+//! Pictures as cells of one ink, where brightness becomes dots or letters.
+
+use crate::{Canvas, Cell, Frame, Picture};
+
+/// Characters from dark to bright, for `Frame::ascii`.
+pub const ASCII_RAMP: &str = " .:-=+*#%@";
+
+impl Frame {
+    /// Shows two by four pixels in each cell as dots of one colour: the brighter, the more dots.
+    pub fn dots(picture: &Picture) -> Frame
+        ensures { (result.columns ≡ (picture.now.width + 1) / 2) × (result.rows ≡ (picture.now.height + 3) / 4) }
+    {
+        let mut canvas = Canvas::new(cells(picture.width(), 2), cells(picture.height(), 4));
+        canvas.dither(picture);
+        let mut frame = Frame::new(canvas.columns(), canvas.rows());
+        frame.draw(&canvas, None);
+        frame.tint(picture);
+        frame
+    }
+
+    /// Shows two by four pixels in each cell as one character of `ramp`, which goes from dark to bright: `ASCII_RAMP`, or
+    /// your own. An empty ramp shows spaces.
+    pub fn ascii(picture: &Picture, ramp: &str) -> Frame
+        ensures { (result.columns ≡ (picture.now.width + 1) / 2) × (result.rows ≡ (picture.now.height + 3) / 4) }
+    {
+        let ramp: Vec<char> = ramp.chars().collect();
+        let mut frame = Frame::new(cells(picture.width(), 2), cells(picture.height(), 4));
+        for row in 0..frame.rows() {
+            for column in 0..frame.columns() {
+                let (x, y) = (2 * column as i32, 4 * row as i32);
+                let brightness = picture.average((x, y), (x + 2, y + 4)).strongest() as u64;
+                let step = (brightness * ramp.len() as u64 / 256) as usize;
+                let symbol = ramp.get(step).copied().unwrap_or(' ');
+                frame.put(column, row, Cell { symbol, ..Cell::EMPTY });
+            }
+        }
+        frame.tint(picture);
+        frame
+    }
+}
+
+/// How many cells of `size` pixels hold `pixels` of them.
+pub(crate) fn cells(pixels: i32, size: u32) -> u16
+    requires { (pos 0 ≤ℤ pixels) × (pixels <ℤ pos 65536) × (0 < size) }
+    ensures { result ≡ (specs.magnitude pixels + size - 1) / size }
+{
+    (pixels as u32).div_ceil(size) as u16
+}

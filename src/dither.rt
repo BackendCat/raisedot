@@ -1,0 +1,27 @@
+//! Light as dots.
+
+use crate::colour::to_light;
+use crate::{Canvas, Picture};
+
+ghost { from Rattle.raisedot.specs.Frames use shade };
+
+/// Which of 16 levels, from 0 to 15, the light of a pixel has to pass, by its place in a square of 4 x 4. Neighbours differ a
+/// lot, so an even area gets evenly spread dots.
+const LEVELS: [u8; 16] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+impl Canvas {
+    /// Adds a picture, one dot for a pixel: the brighter an area, the more of its dots.
+    pub fn dither(&mut self, picture: &Picture)
+        ensures { specs.Draws (shade picture.now) self.old self.new }
+    {
+        for y in 0..self.height().min(picture.height()) {
+            for x in 0..self.width().min(picture.width()) {
+                let level = LEVELS[(4 * (y % 4) + x % 4) as usize] as u32;
+                // The light has to pass the middle of its level's step.
+                if 32 * to_light(picture.at(x, y).strongest()) > (2 * level + 1) * to_light(255) {
+                    self.set(x, y);
+                }
+            }
+        }
+    }
+}

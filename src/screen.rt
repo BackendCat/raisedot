@@ -1,0 +1,147 @@
+//! Frames as text and escape sequences, without what the terminal already shows.
+
+use crate::{Cell, Frame, Rgb};
+
+/// Remembers what the terminal shows, so that the next frame costs only the bytes of its changes.
+#[derive(Drop)]
+pub struct Screen {
+    shown: Option<Frame>,
+}
+
+impl Screen {
+    /// Nothing is known of the terminal, so the first frame is sent whole.
+    pub fn new() -> Screen {
+        Screen { shown: None }
+    }
+
+    /// The text that makes the terminal show `next` from its top left corner on. Between two calls nothing else may write to
+    /// the terminal, or change its size without a frame of the new size.
+    pub fn show(&mut self, next: Frame) -> String {
+        let is_known = match &self.shown {
+            Some(shown) => shown.columns() == next.columns() && shown.rows() == next.rows(),
+            None => false,
+        };
+        let mut pen = Pen::new();
+        pen.out.push_str(BEGIN);
+        if !is_known {
+            pen.out.push_str(CLEAR);
+        }
+        for row in 0..next.rows() {
+            let mut is_in_place = false;
+            for column in 0..next.columns() {
+                let cell = next.at(column, row).look();
+                if is_known && self.shows(column, row, cell) {
+                    is_in_place = false;
+                    continue;
+                }
+                if !is_in_place {
+                    pen.go(column, row);
+                    is_in_place = true;
+                }
+                pen.cell(cell);
+            }
+        }
+        pen.out.push_str(END);
+        self.shown = Some(next);
+        pen.out
+    }
+
+    fn shows(&self, column: u16, row: u16, look: Cell) -> bool {
+        match &self.shown {
+            Some(shown) => shown.at(column, row).look() == look,
+            None => false,
+        }
+    }
+}
+
+/// Between these two the terminal collects changes, and then shows them at once.
+const BEGIN: &str = "\x1b[?2026h";
+const END: &str = "\x1b[0m\x1b[?2026l";
+const CLEAR: &str = "\x1b[0m\x1b[2J";
+
+impl Frame {
+    /// The cells as text with colours and a line break after each row, for printing.
+    pub fn render(&self) -> String {
+        let mut pen = Pen::new();
+        for row in 0..self.rows() {
+            for column in 0..self.columns() {
+                pen.cell(self.at(column, row).look());
+            }
+            pen.reset();
+            pen.out.push('\n');
+        }
+        pen.out
+    }
+}
+
+impl Cell {
+    /// The cell as a terminal shows it. A control character would be a command, and a space has no ink.
+    fn look(self) -> Cell {
+        let symbol = if self.symbol.is_control() { char::REPLACEMENT_CHARACTER } else { self.symbol };
+        Cell { symbol, ink: if symbol == ' ' { None } else { self.ink }, paper: self.paper }
+    }
+}
+
+/// Collects text, and knows what the terminal writes with after it.
+#[derive(Drop)]
+struct Pen {
+    out: String,
+    ink: Option<Rgb>,
+    paper: Option<Rgb>,
+}
+
+impl Pen {
+    /// The terminal has to have no colours set, as after a reset.
+    fn new() -> Pen {
+        Pen { out: String::new(), ink: None, paper: None }
+    }
+
+    fn reset(&mut self) {
+        if self.ink.is_some() || self.paper.is_some() {
+            self.out.push_str("\x1b[0m");
+            self.ink = None;
+            self.paper = None;
+        }
+    }
+
+    fn cell(&mut self, look: Cell) {
+        if self.paper != look.paper {
+            match look.paper {
+                Some(paper) => self.colour("\x1b[48;2;", paper),
+                None => self.out.push_str("\x1b[49m"),
+            }
+            self.paper = look.paper;
+        }
+        if look.symbol != ' ' && self.ink != look.ink {
+            match look.ink {
+                Some(ink) => self.colour("\x1b[38;2;", ink),
+                None => self.out.push_str("\x1b[39m"),
+            }
+            self.ink = look.ink;
+        }
+        self.out.push(look.symbol);
+    }
+
+    /// Terminals count from 1.
+    fn go(&mut self, column: u16, row: u16) {
+        self.out.push_str("\x1b[");
+        self.number(row as u32 + 1);
+        self.out.push(';');
+        self.number(column as u32 + 1);
+        self.out.push('H');
+    }
+
+    fn colour(&mut self, selector: &str, colour: Rgb) {
+        self.out.push_str(selector);
+        self.number(colour.red as u32);
+        self.out.push(';');
+        self.number(colour.green as u32);
+        self.out.push(';');
+        self.number(colour.blue as u32);
+        self.out.push('m');
+    }
+
+    fn number(&mut self, number: u32) {
+        self.out.push_str(&number.to_string());
+    }
+}

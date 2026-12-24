@@ -1,0 +1,165 @@
+//! Pictures in memory: a rectangle of colours that can be read, painted and scaled.
+
+use crate::Rgb;
+use crate::colour::{from_light, to_light};
+use std::marker::Model;
+
+ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, Paints, Pixels, even, pixel_at, pixels_of };
+
+/// Sizes are in pixels. The pixel (0, 0) is at the top left, and `y` grows down.
+#[derive(Drop)]
+pub struct Picture {
+    width: u16,
+    height: u16,
+    // Row by row.
+    pixels: Vec<Rgb>,
+    ghost sized: { length pixels ≡ width * height },
+}
+
+impl Model for Picture {
+    ghost Value = { Pixels };
+    ghost Picture = { λ width height pixels. pixels_of width height pixels };
+}
+
+impl Picture {
+    /// Aborts if the heap cannot hold three bytes for each pixel.
+    pub fn new(width: u16, height: u16, colour: Rgb) -> Picture
+        ensures { result ≡ even width height colour }
+    {
+        Picture { width, height, pixels: vec![colour; width as usize * height as usize] }
+    }
+
+    /// Reads four bytes a pixel, row by row: red, green, blue and how opaque it is. What is not opaque shows `behind`.
+    /// `None` if there are too few bytes.
+    pub fn from_rgba(width: u16, height: u16, bytes: &[u8], behind: Rgb) -> Option<Picture> {
+        let count = width as usize * height as usize;
+        if bytes.len() < 4 * count {
+            return None;
+        }
+
+        let mut picture = Picture::new(width, height, behind);
+        for i in 0..count {
+            let opacity = bytes[4 * i + 3];
+            picture.pixels[i] = Rgb {
+                red: blend(bytes[4 * i], behind.red, opacity),
+                green: blend(bytes[4 * i + 1], behind.green, opacity),
+                blue: blend(bytes[4 * i + 2], behind.blue, opacity),
+            };
+        }
+        Some(picture)
+    }
+
+    pub fn width(&self) -> i32
+        ensures { result ≡ pos self.now.width }
+    {
+        self.width as i32
+    }
+
+    pub fn height(&self) -> i32
+        ensures { result ≡ pos self.now.height }
+    {
+        self.height as i32
+    }
+
+    /// Off the picture it is black.
+    pub fn at(&self, x: i32, y: i32) -> Rgb
+        ensures { result ≡ pixel_at self.now x y }
+    {
+        match self.place(x, y) {
+            Some(index) => self.pixels[index],
+            None => Rgb::BLACK,
+        }
+    }
+
+    /// Off the picture it does nothing.
+    pub fn put(&mut self, x: i32, y: i32, colour: Rgb)
+        ensures { Paints x y colour self.old self.new }
+    {
+        if let Some(index) = self.place(x, y) {
+            self.pixels[index] = colour;
+        }
+    }
+
+    /// The picture in another size. A new pixel is the average light of the pixels that it covers, or the nearest one if it
+    /// covers less than one.
+    pub fn scaled(&self, width: u16, height: u16) -> Picture
+        ensures { (result.width ≡ width) × (result.height ≡ height) }
+    {
+        let mut scaled = Picture::new(width, height, Rgb::BLACK);
+        for y in 0..height {
+            let (top, bottom) = covered(y, height, self.height);
+            for x in 0..width {
+                let (left, right) = covered(x, width, self.width);
+                scaled.put(x as i32, y as i32, self.average((left, top), (right, bottom)));
+            }
+        }
+        scaled
+    }
+
+    /// The picture as large as it can be, in its own shape, within `width` x `height`. It has at least one pixel.
+    pub fn fitted(&self, width: u16, height: u16) -> Picture {
+        if self.width == 0 || self.height == 0 {
+            return self.scaled(1, 1);
+        }
+
+        let (own_width, own_height) = (self.width as u32, self.height as u32);
+        let (width, height) = (width as u32, height as u32);
+        if own_width * height <= width * own_height {
+            self.scaled(at_least_one(own_width * height / own_height), at_least_one(height))
+        } else {
+            self.scaled(at_least_one(width), at_least_one(own_height * width / own_width))
+        }
+    }
+
+    /// The average light from one pixel up to and without another. What lies off the picture does not count.
+    pub(crate) fn average(&self, start: (i32, i32), end: (i32, i32)) -> Rgb {
+        let (mut red, mut green, mut blue, mut count) = (0u64, 0u64, 0u64, 0u64);
+        for y in start.1.max(0)..end.1.min(self.height()) {
+            for x in start.0.max(0)..end.0.min(self.width()) {
+                let colour = self.at(x, y);
+                // 2^32 pixels of light below 2^16 stay below 2^48, so nothing is ever cut here.
+                red = red.saturating_add(to_light(colour.red) as u64);
+                green = green.saturating_add(to_light(colour.green) as u64);
+                blue = blue.saturating_add(to_light(colour.blue) as u64);
+                count = count.saturating_add(1);
+            }
+        }
+        if count == 0 {
+            return Rgb::BLACK;
+        }
+
+        Rgb::new(stored(red / count), stored(green / count), stored(blue / count))
+    }
+
+    /// The pixel's index, if it is on the picture. The only place that clips a pixel.
+    fn place(&self, x: i32, y: i32) -> Option<usize>
+        ensures { HoldsPixel self.now x y result }
+    {
+        if x < 0 || y < 0 || x >= self.width as i32 || y >= self.height as i32 {
+            return None;
+        }
+        Some(y as usize * self.width as usize + x as usize)
+    }
+}
+
+/// Where the new pixel `i` of `count` begins and ends among `size` old ones: at least one, if there is any.
+fn covered(i: u16, count: u16, size: u16) -> (i32, i32)
+    requires { i < count }
+{
+    let start = i as u32 * size as u32 / count as u32;
+    let end = (i as u32 + 1) * size as u32 / count as u32;
+    (start as i32, end.max(start + 1) as i32)
+}
+
+fn stored(light: u64) -> u8 {
+    from_light(light.min(255 * 255) as u32)
+}
+
+fn at_least_one(size: u32) -> u16 {
+    size.max(1).min(65535) as u16
+}
+
+fn blend(front: u8, behind: u8, opacity: u8) -> u8 {
+    let mixed = front as u32 * opacity as u32 + behind as u32 * (255 - opacity as u32);
+    (mixed / 255) as u8
+}

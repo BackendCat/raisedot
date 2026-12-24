@@ -2,7 +2,7 @@
 
 Usage: strip_clauses.py SRC_DIR OUT_DIR
 
-Only what the sources use is handled: crate attributes, the model impl, ghost fields, one-line clauses, and
+Only what the sources use is handled: crate attributes, model impls, ghost fields and imports, one-line clauses, and
 `fill_bytes`, which Rust spells `fill`. It checks nothing about Rattle itself.
 """
 import pathlib
@@ -15,8 +15,9 @@ def strip(text: str) -> str:
     text = text.replace('#[derive(Drop)]\n', '').replace('use std::marker::Model;\n', '')
     text = text.replace('use core::slice::fill_bytes;\n', '').replace('#[unconfined]\n', '')
     text = re.sub(r'fill_bytes\(&mut ([\w.]+), (\w+)\)', r'\1.fill(\2)', text)
-    text = re.sub(r'impl Model for Canvas \{.*?\n\}\n', '', text, flags=re.S)
-    text = re.sub(r'\n    ghost sized: \{[^\n]*', '', text)
+    text = re.sub(r'impl Model for \w+ \{.*?\n\}\n', '', text, flags=re.S)
+    text = re.sub(r'ghost \{[^\n]*\};\n', '', text)
+    text = re.sub(r'\n    ghost \w+: \{[^\n]*', '', text)
     return re.sub(r'\n +(ensures|requires)( \w+)? \{[^\n]*\}(?=\n)', '', text)
 
 

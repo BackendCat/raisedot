@@ -14,6 +14,7 @@ from std.Path use ◌≡◌
 -- What each function may do besides computing: also to be read and trusted.
 pub mod Allows
 pub mod Shapes
+pub mod Frames
 -- Theorems about the definitions below. AnTT checks them, so a reader can skip their proofs.
 pub mod Lemmas
 

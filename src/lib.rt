@@ -1,15 +1,30 @@
-//! A canvas of dots for terminal programs, eight dots to a character cell, printed as Braille patterns.
+//! Drawing for terminal programs: a canvas of dots, pictures in colour, and the text that shows them.
 
 #![targets("x86_64-linux")]
 #![total]
 
+mod blocks;
+mod colour;
 mod curve;
+mod dither;
 mod edit;
+mod frame;
 mod line;
+mod looks;
+mod picture;
 mod polygon;
+mod screen;
 mod shape;
 
+pub use colour::Rgb;
+pub use frame::{Cell, Frame};
+pub use looks::ASCII_RAMP;
+pub use picture::Picture;
+pub use screen::Screen;
+
 use std::marker::Model;
+
+ghost { from Rattle.raisedot.specs.Frames use IsTopmost, symbol_at };
 
 /// Sizes are in character cells: a cell is 2 dots wide and 4 high. The dot (0, 0) is at the top left, and
 /// `y` grows down.
@@ -86,6 +101,16 @@ impl Canvas {
         }
     }
 
+    /// The Braille character of one cell. Off the canvas it is the one without dots.
+    pub fn symbol(&self, column: u16, row: u16) -> char
+        ensures { result ≡ symbol_at self.now column row }
+    {
+        if column >= self.columns || row >= self.rows {
+            return symbol(0);
+        }
+        symbol(self.cells[row as usize * self.columns as usize + column as usize])
+    }
+
     /// Adds one row of cells, with no line break, for programs that place each row themselves. The row must be one of the
     /// canvas's (`row < rows()`). The proofs of a caller show that, and nothing checks it at run time.
     pub fn push_row(&self, row: u16, text: &mut String)
@@ -128,6 +153,20 @@ impl Canvas {
         let bit = if y % 4 == 3 { 6 + x % 2 } else { 3 * (x % 2) + y % 4 };
         Some((y / 4 * self.columns as usize + x / 2, 1 << bit))
     }
+}
+
+/// Which of several canvases, drawn over each other in this order, shows in a cell: the last one with a dot there.
+/// With one canvas for each object, that is the object under a click.
+pub fn topmost(layers: &[Canvas], column: u16, row: u16) -> Option<usize>
+    ensures { IsTopmost layers.now column row result }
+{
+    let mut found = None;
+    for i in 0..layers.len() {
+        if layers[i].symbol(column, row) as u32 != 0x2800 {
+            found = Some(i);
+        }
+    }
+    found
 }
 
 fn symbol(cell: u8) -> char

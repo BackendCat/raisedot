@@ -1,0 +1,180 @@
+-- Pictures of colours and frames of cells. A reader has to trust this file, as well as `Lib.antt`.
+
+from Prim.Native.Nat use suc, zero, ℕ, bit_or, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.specs use Image, symbol
+from Rattle.raisedot.types use colour-Rgb, frame-Cell
+from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ
+from native.Bool use eqb, leb, ltb
+from native.List use get_elem?, get_or, length, replicate
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub Colour : Type 0
+Colour = colour-Rgb
+
+abbrev pub black : Colour
+black = record { red = 0; green = 0; blue = 0 }
+
+-- ---- Pictures
+
+pub record Pixels : Type 0 where
+  pub width : ℕ
+  pub height : ℕ
+  pub pixel : (x y : ℕ) → Colour
+
+abbrev pub on_picture : Pixels → (x y : ℕ) → Bool
+on_picture it x y = ltb x it.width && ltb y it.height
+
+-- What a reader of the picture sees: black outside it.
+abbrev pub pixel_at : Pixels → (x y : ℤ) → Colour
+pixel_at it (pos x) (pos y) = cond (on_picture it x y) (it.pixel x y) black
+pixel_at it (pos x) (negsuc y) = black
+pixel_at it (negsuc x) _ = black
+
+-- One pixel, if it is on the picture, gets the colour, and nothing else changes.
+abbrev pub Paints : (x y : ℤ) → Colour → (before after : Pixels) → Type 0
+Paints x y colour before after =
+    (before.width ≡ after.width)
+    × (before.height ≡ after.height)
+    × ((i j : ℕ)
+        → pixel_at after (pos i) (pos j)
+          ≡ cond (on_picture before i j && (eqb_ℤ (pos i) x && eqb_ℤ (pos j) y)) colour
+              (pixel_at before (pos i) (pos j)))
+
+abbrev pub pixels_of : (width height : ℕ) → List Colour → Pixels
+pixels_of width height pixels = record {
+  width = width;
+  height = height;
+  pixel = λ x y. get_or pixels (y * width + x) black;
+}
+
+abbrev pub even : (width height : ℕ) → Colour → Pixels
+even width height colour = pixels_of width height (replicate (width * height) colour)
+
+-- Where a picture keeps a pixel, if it has it.
+abbrev pub HoldsPixel : Pixels → (x y : ℤ) → Option ℕ → Type 0
+HoldsPixel it x y (some index) =
+    (i j : ℕ) × (x ≡ pos i) × (y ≡ pos j) × (on_picture it i j ≡ true) × (index ≡ j * it.width + i)
+HoldsPixel it x y none = (i j : ℕ) → x ≡ pos i → y ≡ pos j → on_picture it i j ≡ false
+
+-- ---- Light as dots
+
+abbrev pub strongest : Colour → ℕ
+strongest it =
+    let first = cond (leb it.red it.green) it.green it.red in cond (leb first it.blue) it.blue first
+
+abbrev pub levels : List ℕ
+levels = [ 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 ]
+
+-- A pixel becomes a dot if its light, the square of its strongest colour, passes the level of its place. The levels are the
+-- middles of 16 equal steps.
+abbrev pub shade : Pixels → ℤ → ℤ → Bool
+shade it (pos x) (pos y) =
+    let stored = strongest (it.pixel x y) in
+    on_picture it x y
+    && ltb ((2 * get_or levels (4 * (y % 4) + x % 4) 0 + 1) * (255 * 255)) (32 * (stored * stored))
+shade it (pos x) (negsuc y) = false
+shade it (negsuc x) _ = false
+
+-- ---- The dots of a cell
+
+-- Off the canvas a cell has no dots.
+abbrev pub symbol_at : Image → (column row : ℕ) → ℕ
+symbol_at it column row =
+    cond (ltb column it.columns && ltb row it.rows) (symbol it row column) 0x2800
+
+abbrev pub has_dot : Image → (column row : ℕ) → Bool
+has_dot it column row = not (eqb (symbol_at it column row) 0x2800)
+
+abbrev pub IsTopmost : List Image → (column row : ℕ) → Option ℕ → Type 0
+IsTopmost layers column row (some found) =
+    ((it : Image) × (get_elem? layers found ≡ some it) × (has_dot it column row ≡ true))
+    × ((i : ℕ) (it : Image) → found < i → get_elem? layers i ≡ some it → has_dot it column row ≡ false)
+IsTopmost layers column row none =
+    (i : ℕ) (it : Image) → get_elem? layers i ≡ some it → has_dot it column row ≡ false
+
+-- ---- Frames
+
+abbrev pub empty : frame-Cell
+empty = record { symbol = 0x20; ink = none; paper = none }
+
+pub record Grid : Type 0 where
+  pub columns : ℕ
+  pub rows : ℕ
+  pub cell : (column row : ℕ) → frame-Cell
+
+abbrev pub on_frame : Grid → (column row : ℕ) → Bool
+on_frame it column row = ltb column it.columns && ltb row it.rows
+
+-- What a reader of the frame sees: empty cells outside it.
+abbrev pub cell_at : Grid → (column row : ℕ) → frame-Cell
+cell_at it column row = cond (on_frame it column row) (it.cell column row) empty
+
+-- The size stays, and each cell of the frame where `is_there` gets a new value.
+abbrev pub Changes : (is_there : (column row : ℕ) → Bool)
+    → (new : (column row : ℕ) → frame-Cell)
+    → (before after : Grid)
+    → Type 0
+Changes is_there new before after =
+    (before.columns ≡ after.columns)
+    × (before.rows ≡ after.rows)
+    × ((column row : ℕ)
+        → cell_at after column row
+          ≡ cond (on_frame before column row && is_there column row) (new column row)
+              (cell_at before column row))
+
+abbrev pub Puts : (column row : ℕ) → frame-Cell → (before after : Grid) → Type 0
+Puts column row cell = Changes (λ i j. eqb i column && eqb j row) λ _ _. cell
+
+-- One symbol for each cell from `column` on.
+abbrev pub Writes : (column row : ℕ) (symbols : List ℕ) (ink : Option Colour) (before after : Grid) → Type 0
+Writes column row symbols ink before =
+    Changes (λ i j. eqb j row && (leb column i && ltb (i - column) (length symbols)))
+      (λ i j. record {
+        symbol = get_or symbols (i - column) 0x20;
+        ink = ink;
+        paper = (cell_at before i j).paper;
+      })
+      before
+
+-- The dots of both, or only the new ones over a symbol that is no Braille.
+abbrev pub joined : (below dots : ℕ) → ℕ
+joined below dots =
+    cond (leb 0x2800 below && leb below 0x28ff) (0x2800 + bit_or (below % 0x100) (dots % 0x100)) dots
+
+abbrev pub Lays : Image → (ink : Option Colour) → (before after : Grid) → Type 0
+Lays canvas ink before =
+    Changes (has_dot canvas)
+      (λ i j. record {
+        symbol = joined (cell_at before i j).symbol (symbol_at canvas i j);
+        ink = ink;
+        paper = (cell_at before i j).paper;
+      })
+      before
+
+-- Only inks change.
+abbrev pub Tints : (before after : Grid) → Type 0
+Tints before after =
+    (before.columns ≡ after.columns)
+    × (before.rows ≡ after.rows)
+    × ((column row : ℕ)
+        → (cell_at after column row).symbol ≡ (cell_at before column row).symbol)
+    × ((column row : ℕ)
+        → (cell_at after column row).paper ≡ (cell_at before column row).paper)
+
+abbrev pub Pastes : (column row : ℕ) → Grid → (before after : Grid) → Type 0
+Pastes column row other =
+    Changes (λ i j. (leb column i && leb row j) && on_frame other (i - column) (j - row))
+      λ i j. cell_at other (i - column) (j - row)
+
+abbrev pub grid_of : (columns rows : ℕ) → List frame-Cell → Grid
+grid_of columns rows cells = record {
+  columns = columns;
+  rows = rows;
+  cell = λ column row. get_or cells (row * columns + column) empty;
+}
+
+abbrev pub bare : (columns rows : ℕ) → Grid
+bare columns rows = grid_of columns rows (replicate (columns * rows) empty)

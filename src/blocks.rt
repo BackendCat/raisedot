@@ -1,0 +1,126 @@
+//! Pictures as cells. A block character splits its cell in two parts, and each part gets one colour.
+
+use crate::looks::cells;
+use crate::{Cell, Frame, Picture, Rgb};
+
+/// A way to split a cell. Bit `4 * x + y` of the mask stands for the pixel (x, y) of the cell, and is set where the ink is.
+#[derive(Clone, Copy)]
+struct Split {
+    symbol: char,
+    mask: u8,
+}
+
+/// The rest of the block characters are these with ink and paper swapped.
+const SPLITS: [Split; 9] = [
+    Split { symbol: '▀', mask: 0b0011_0011 },
+    Split { symbol: '▌', mask: 0b0000_1111 },
+    Split { symbol: '▘', mask: 0b0000_0011 },
+    Split { symbol: '▝', mask: 0b0011_0000 },
+    Split { symbol: '▖', mask: 0b0000_1100 },
+    Split { symbol: '▗', mask: 0b1100_0000 },
+    Split { symbol: '▚', mask: 0b1100_0011 },
+    Split { symbol: '▂', mask: 0b1000_1000 },
+    Split { symbol: '▆', mask: 0b1110_1110 },
+];
+
+impl Frame {
+    /// Shows two by four pixels in each cell, by the block character and the two colours that come nearest to them.
+    pub fn blocks(picture: &Picture) -> Frame
+        ensures { (result.columns ≡ (picture.now.width + 1) / 2) × (result.rows ≡ (picture.now.height + 3) / 4) }
+    {
+        let mut frame = Frame::new(cells(picture.width(), 2), cells(picture.height(), 4));
+        for row in 0..frame.rows() {
+            for column in 0..frame.columns() {
+                frame.put(column, row, nearest(pixels_of(picture, column, row)));
+            }
+        }
+        frame
+    }
+}
+
+fn pixels_of(picture: &Picture, column: u16, row: u16) -> [Rgb; 8] {
+    let (x, y) = (2 * column as i32, 4 * row as i32);
+    // A cell that sticks out of the picture repeats the picture's edge.
+    let (last_x, last_y) = (picture.width() - 1, picture.height() - 1);
+    let pixel = |i: i32| picture.at((x + i / 4).min(last_x), (y + i % 4).min(last_y));
+    [pixel(0), pixel(1), pixel(2), pixel(3), pixel(4), pixel(5), pixel(6), pixel(7)]
+}
+
+fn nearest(pixels: [Rgb; 8]) -> Cell {
+    let mut symbol = ' ';
+    let (mut ink, mut paper) = (Rgb::BLACK, Rgb::BLACK);
+    let mut best_likeness = 0;
+    for split in SPLITS {
+        let front = Part::of(pixels, split.mask);
+        let back = Part::of(pixels, !split.mask);
+        let likeness = front.likeness() + back.likeness();
+        // Every likeness counts from the first one on, also 0 for a black cell.
+        if symbol == ' ' || likeness > best_likeness {
+            (symbol, ink, paper) = (split.symbol, front.mean(), back.mean());
+            best_likeness = likeness;
+        }
+    }
+
+    // One colour needs no block, and a plain space costs fewer bytes.
+    if ink == paper {
+        return Cell { symbol: ' ', ink: None, paper: Some(paper) };
+    }
+    Cell { symbol, ink: Some(ink), paper: Some(paper) }
+}
+
+/// The sums of the colours of one part of a cell.
+#[derive(Clone, Copy)]
+struct Part {
+    red: u32,
+    green: u32,
+    blue: u32,
+    count: u32,
+    ghost small: { (count ≤ 8) × (red ≤ 255 * count) × (green ≤ 255 * count) × (blue ≤ 255 * count) },
+}
+
+impl Part {
+    fn of(pixels: [Rgb; 8], mask: u8) -> Part {
+        let mut part = Part { red: 0, green: 0, blue: 0, count: 0 };
+        for i in 0..8 {
+            if mask >> i & 1 == 1 {
+                let colour = pixels[i];
+                part = Part {
+                    red: part.red + colour.red as u32,
+                    green: part.green + colour.green as u32,
+                    blue: part.blue + colour.blue as u32,
+                    count: part.count + 1,
+                };
+            }
+        }
+        part
+    }
+
+    /// Of all splits, the one with the largest sum of these has the smallest sum of squared distances from the means.
+    fn likeness(self) -> u32
+        ensures { result ≤ 3 * (8 * 255) * (8 * 255) }
+    {
+        if self.count == 0 {
+            return 0;
+        }
+        (square(self.red) + square(self.green) + square(self.blue)) / self.count
+    }
+
+    /// An empty part is black.
+    fn mean(self) -> Rgb {
+        if self.count == 0 {
+            return Rgb::BLACK;
+        }
+        Rgb::new(
+            (self.red / self.count) as u8,
+            (self.green / self.count) as u8,
+            (self.blue / self.count) as u8,
+        )
+    }
+}
+
+fn square(sum: u32) -> u32
+    requires { sum ≤ 8 * 255 }
+    ensures { result ≤ 8 * 255 * (8 * 255) }
+{
+    sum * sum
+}

@@ -1,0 +1,144 @@
+//! What the terminal should show: a rectangle of cells, each with a character and two colours.
+
+use crate::{Canvas, Picture, Rgb};
+use std::marker::Model;
+
+ghost { from Rattle.core.specs.Text.Utf8 use encode_all };
+ghost { from Rattle.raisedot.specs.Frames use Grid, Lays, Pastes, Puts, Tints, Writes, cell_at, grid_of, bare };
+
+/// The first Braille character, which has no dots. The low eight bits of the others are their dots.
+const NO_DOTS: u32 = 0x2800;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Cell {
+    /// It has to be one column wide: most Chinese characters and emoji are two.
+    pub symbol: char,
+    /// The symbol's colour. `None` is the terminal's own, here and in `paper`.
+    pub ink: Option<Rgb>,
+    pub paper: Option<Rgb>,
+}
+
+impl Cell {
+    pub const EMPTY: Cell = Cell { symbol: ' ', ink: None, paper: None };
+}
+
+/// The cell (0, 0) is at the top left. What falls outside is left out.
+#[derive(Drop)]
+pub struct Frame {
+    columns: u16,
+    rows: u16,
+    // Row by row.
+    cells: Vec<Cell>,
+    ghost sized: { length cells ≡ columns * rows },
+}
+
+impl Model for Frame {
+    ghost Value = { Grid };
+    ghost Frame = { λ columns rows cells. grid_of columns rows cells };
+}
+
+impl Frame {
+    /// Empty cells. Aborts if the heap cannot hold them.
+    pub fn new(columns: u16, rows: u16) -> Frame
+        ensures { result ≡ bare columns rows }
+    {
+        Frame { columns, rows, cells: vec![Cell::EMPTY; columns as usize * rows as usize] }
+    }
+
+    pub fn columns(&self) -> u16
+        ensures { result ≡ self.now.columns }
+    {
+        self.columns
+    }
+
+    pub fn rows(&self) -> u16
+        ensures { result ≡ self.now.rows }
+    {
+        self.rows
+    }
+
+    /// Outside it is `Cell::EMPTY`.
+    pub fn at(&self, column: u16, row: u16) -> Cell
+        ensures { result ≡ cell_at self.now column row }
+    {
+        if column >= self.columns || row >= self.rows {
+            return Cell::EMPTY;
+        }
+        self.cells[row as usize * self.columns as usize + column as usize]
+    }
+
+    pub fn put(&mut self, column: u16, row: u16, cell: Cell)
+        ensures { Puts column row cell self.old self.new }
+    {
+        if column < self.columns && row < self.rows {
+            self.cells[row as usize * self.columns as usize + column as usize] = cell;
+        }
+    }
+
+    /// Writes one character into each cell from `column` on, and stops at the frame's edge. The paper stays.
+    pub fn write(&mut self, column: u16, row: u16, text: &str, ink: Option<Rgb>)
+        ensures { (symbols : _) × (text.now ≡ encode_all symbols) × Writes column row symbols ink self.old self.new }
+    {
+        let mut column = column;
+        for symbol in text.chars() {
+            let paper = self.at(column, row).paper;
+            self.put(column, row, Cell { symbol, ink, paper });
+            column = column.saturating_add(1);
+        }
+    }
+
+    /// Lays a canvas over the frame, top left on top left. Its dots join those that are there and give their cell the ink.
+    /// Cells where it has no dot stay.
+    pub fn draw(&mut self, canvas: &Canvas, ink: Option<Rgb>)
+        ensures { Lays canvas.now ink self.old self.new }
+    {
+        for row in 0..self.rows.min(canvas.rows()) {
+            for column in 0..self.columns.min(canvas.columns()) {
+                let dots = canvas.symbol(column, row);
+                if dots as u32 != NO_DOTS {
+                    let below = self.at(column, row);
+                    self.put(column, row, Cell { symbol: joined(below.symbol, dots), ink, paper: below.paper });
+                }
+            }
+        }
+    }
+
+    /// Gives each cell's ink the colour that a picture has there, at full strength. Two by four pixels are one cell.
+    pub fn tint(&mut self, picture: &Picture)
+        ensures { Tints self.old self.new }
+    {
+        for row in 0..self.rows {
+            for column in 0..self.columns {
+                let (x, y) = (2 * column as i32, 4 * row as i32);
+                let inside = picture.average((x, y), (x + 2, y + 4));
+                // A line along the edge of a shape can lie just outside it, where the picture is black.
+                let colour =
+                    if inside == Rgb::BLACK { picture.average((x - 2, y - 4), (x + 4, y + 8)) } else { inside };
+                let cell = self.at(column, row);
+                self.put(column, row, Cell { ink: Some(colour.full_strength()), ..cell });
+            }
+        }
+    }
+
+    /// Copies another frame's cells over this one's, its top left to the given cell.
+    pub fn paste(&mut self, column: u16, row: u16, other: &Frame)
+        ensures { Pastes column row other.now self.old self.new }
+    {
+        for down in 0..other.rows {
+            for across in 0..other.columns {
+                if let (Some(column), Some(row)) = (column.checked_add(across), row.checked_add(down)) {
+                    self.put(column, row, other.at(across, down));
+                }
+            }
+        }
+    }
+}
+
+/// The dots of both, or only the new ones over a character that is no Braille.
+fn joined(below: char, dots: char) -> char {
+    let below = below as u32;
+    if below < NO_DOTS || below > NO_DOTS + 0xff {
+        return dots;
+    }
+    char::from_u32(below | dots as u32).unwrap_or(dots)
+}
