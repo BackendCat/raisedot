@@ -1,0 +1,42 @@
+//! A shader: a colour for each pixel, computed from its place and the time. Light runs outwards in rings around two points.
+
+#![dialect(Rust)]
+
+use raisedot::{Frame, Picture, Rgb, Screen};
+use std::io::{self, IsTerminal, Write};
+use std::thread::sleep;
+use std::time::Duration;
+
+const COLUMNS: u16 = 64;
+const ROWS: u16 = 16;
+
+fn water(x: u16, y: u16, seconds: f32) -> Rgb {
+    let ring = |centre_x: f32, centre_y: f32| {
+        let (across, down) = (x as f32 - centre_x, y as f32 - centre_y);
+        let distance = (across * across + down * down).sqrt();
+        (distance * 0.35 - seconds * 5.0).sin() * 12.0 / (distance + 12.0)
+    };
+    let height = 0.5 + 0.4 * (ring(36.0, 20.0) + ring(98.0, 46.0));
+    let shade = |dark: f32, bright: f32| (dark + (bright - dark) * height) as u8;
+    Rgb::new(shade(6.0, 150.0), shade(24.0, 235.0), shade(70.0, 245.0))
+}
+
+fn frame(seconds: f32) -> Frame {
+    Frame::blocks(&Picture::from_fn(2 * COLUMNS, 4 * ROWS, |x, y| water(x, y, seconds)))
+}
+
+#[unconfined]
+fn main() {
+    if !io::stdout().is_terminal() {
+        print!("{}", frame(1.0).render());
+        return;
+    }
+
+    let mut screen = Screen::new();
+    for step in 0..120u8 {
+        print!("{}", screen.show(frame(step as f32 / 30.0)));
+        io::stdout().flush().unwrap();
+        sleep(Duration::from_millis(33));
+    }
+    println!();
+}

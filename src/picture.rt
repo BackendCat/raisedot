@@ -4,7 +4,7 @@ use crate::Rgb;
 use crate::colour::{from_light, to_light};
 use std::marker::Model;
 
-ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, IsCropped, Paints, Pixels, even, pixel_at, pixels_of };
+ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, IsCropped, IsRuled, Paints, Pixels, even, pixel_at, pixels_of };
 
 /// Sizes are in pixels. The pixel (0, 0) is at the top left, and `y` grows down.
 #[derive(Drop)]
@@ -27,6 +27,20 @@ impl Picture {
         ensures { result ≡ even width height colour }
     {
         Picture { width, height, pixels: vec![colour; width as usize * height as usize] }
+    }
+
+    /// A picture of a rule: the colour of each pixel, computed from its `x` and `y`. A shader is such a rule.
+    pub fn from_fn<F: Fn(u16, u16) -> Rgb + Drop>(width: u16, height: u16, colour: F) -> Picture
+        requires { (x y : ℕ) → x < width → y < height → F-Fn.pre colour (x, y) }
+        ensures { IsRuled F-Fn.post colour width height result }
+    {
+        let mut picture = Picture::new(width, height, Rgb::BLACK);
+        for y in 0..height {
+            for x in 0..width {
+                picture.put(x as i32, y as i32, colour(x, y));
+            }
+        }
+        picture
     }
 
     /// Reads four bytes a pixel, row by row: red, green, blue and how opaque it is. What is not opaque shows `behind`.

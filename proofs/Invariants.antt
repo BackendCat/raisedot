@@ -8,7 +8,7 @@ from Rattle.raisedot.crate.given use
     frame-impl-Frame-paste-given, frame-impl-Frame-tint-given, frame-impl-Frame-write-given,
     impl-Canvas-push_row-given, impl-Canvas-render-given, line-impl-Canvas-line-given,
     looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
-    picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
+    picture-impl-Picture-from_fn-given, picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
     polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
     screen-impl-Screen-show-given, screen-impl-Screen-shows_all-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
@@ -17,7 +17,7 @@ from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Line use before
 from Rattle.raisedot.crate.proofs.Polygon use FilledUpTo, StretchLeft, TrailLeft
 from Rattle.raisedot.crate.proofs.Raster use
-    CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, TopmostUpTo, WritesUpTo, scanned
+    CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, RuledUpTo, TopmostUpTo, WritesUpTo, scanned
 from Rattle.raisedot.crate.proofs.Showing use Part, Place, SameUpTo, Start
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.specs.Frames use Tints, shade
@@ -107,6 +107,15 @@ picture-impl-Picture-cropped = record {
   loop-x = λ now.
       CroppedUpTo now.x now.y now.args.self.now now.args.left now.args.top now.args.width
         now.args.height now.part;
+}
+
+abbrev pub picture-impl-Picture-from_fn {𝓁} :
+    (generics : _) → picture-impl-Picture-from_fn-given {𝓁, _} generics
+picture-impl-Picture-from_fn generics = record {
+  loop-y = λ now.
+      RuledUpTo generics.F-Fn.post now.args.colour 0 now.y now.args.width now.args.height now.picture;
+  loop-x = λ now.
+      RuledUpTo generics.F-Fn.post now.args.colour now.x now.y now.args.width now.args.height now.picture;
 }
 
 abbrev pub picture-impl-Picture-scaled {𝓁} : picture-impl-Picture-scaled-given {𝓁, _}

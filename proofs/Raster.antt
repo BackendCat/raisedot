@@ -37,6 +37,20 @@ CroppedUpTo column row it left top width height part =
         → pixel_at part (pos i) (pos j)
           ≡ cond (raster column row i j) (pixel_at it (left +ℤ pos i) (top +ℤ pos j)) black)
 
+abbrev pub RuledUpTo {ℓ κ} :
+    {Rule : Type ℓ} (gives : Rule → ℕ × ℕ → colour-Rgb → Type κ) (rule : Rule)
+    (column row width height : ℕ)
+    → Pixels
+    → Type κ
+RuledUpTo gives rule column row width height it =
+    (it.width ≡ width)
+    × (it.height ≡ height)
+    × ((x y : ℕ)
+        → x < width
+        → y < height
+        → raster column row x y ≡ true
+        → gives rule (x, y) (pixel_at it (pos x) (pos y)))
+
 abbrev pub LaysUpTo :
     (column row : ℕ) → Image → (ink : Option colour-Rgb) (before after : Grid) → Type 0
 LaysUpTo column row canvas ink before =

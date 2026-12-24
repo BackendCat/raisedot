@@ -22,6 +22,7 @@ allowances = [
   ("frame::Frame::impl-Drop", fallible_allocations),
   ("picture::impl-Picture::cropped", allocations),
   ("picture::impl-Picture::fitted", allocations),
+  ("picture::impl-Picture::from_fn", allocations),
   ("picture::impl-Picture::from_rgba", allocations),
   ("picture::impl-Picture::new", allocations),
   ("picture::impl-Picture::scaled", allocations),

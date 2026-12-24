@@ -62,6 +62,15 @@ IsCropped it left top width height part =
         → y < height
         → pixel_at part (pos x) (pos y) ≡ pixel_at it (left +ℤ pos x) (top +ℤ pos y))
 
+-- Each pixel is what the rule gives for its place.
+abbrev pub IsRuled {ℓ κ} :
+    {Rule : Type ℓ} (gives : Rule → ℕ × ℕ → Colour → Type κ) (rule : Rule) (width height : ℕ) → Pixels
+    → Type κ
+IsRuled gives rule width height it =
+    (it.width ≡ width)
+    × (it.height ≡ height)
+    × ((x y : ℕ) → x < width → y < height → gives rule (x, y) (pixel_at it (pos x) (pos y)))
+
 -- Where a picture keeps a pixel, if it has it.
 abbrev pub HoldsPixel : Pixels → (x y : ℤ) → Option ℕ → Type 0
 HoldsPixel it x y (some index) =
