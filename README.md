@@ -1,24 +1,23 @@
 # raisedot
 
-Draw dots and lines in the terminal from a Rattle program. A canvas packs eight dots into each character cell and renders to
-a string of Braille characters. The drawing is proved against a specification, including lines that leave the canvas.
+Draw lines and dots in a terminal from a [Rattle](https://github.com/anthropics/rattle) program. Every drawing call is proved to light the right dots, also when a line leaves the canvas.
 
-```text
-⠑⢄⠀⠀⠀⠀⡠⠊
-⠀⠀⠑⢄⡠⠊⠀⠀
-⠀⠀⡠⠊⠑⢄⠀⠀
-⡠⠊⠀⠀⠀⠀⠑⢄
-```
+[![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
+[![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#limits)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-```rattle
-//! Draws two crossing lines on a small canvas and prints it. `#[unconfined]` allows printing and, with it, the proofs say only
-//! that the program is safe.
+Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview that you build from source, which takes hours: see [Install](#install).
 
+![Two lines cross on a canvas of 16 by 16 dots, from corner to corner. One character is enlarged: it holds 2 by 4 dots.](docs/example.svg)
+
+## Example
+
+```rust
 #![targets("x86_64-linux")]
 
 use raisedot::Canvas;
 
-#[unconfined]
+#[unconfined] // allows printing
 fn main() {
     let mut canvas = Canvas::new(8, 4);
     canvas.line((0, 15), (15, 0));
@@ -27,105 +26,121 @@ fn main() {
 }
 ```
 
-## Usage
+It prints four lines of eight Braille characters, the picture above:
 
-raisedot is a Bazel module, fetched from GitHub. Rattle itself is a local checkout with its compiler built (see
-[Building and testing](#building-and-testing)), and the path names the `rattle/` folder in it. In `MODULE.bazel`:
+```text
+⠑⢄⠀⠀⠀⠀⡠⠊
+⠀⠀⠑⢄⡠⠊⠀⠀
+⠀⠀⡠⠊⠑⢄⠀⠀
+⡠⠊⠀⠀⠀⠀⠑⢄
+```
 
-```python
-bazel_dep(name = "rattle")
-local_path_override(module_name = "rattle", path = "/path/to/rattle/rattle")
+A canvas is sized in characters and drawn on in dots. A character is 2 dots wide and 4 high. The dot `(0, 0)` is at the top left, and `y` grows down.
 
+## Install
+
+First [build Rattle](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. Its README gives four to six hours on 12 cores, with 32 GiB of memory. You also need AVX2 and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`.
+
+Then make a folder with five files. `.bazelversion` and `.bazelrc` are copies of the ones in this repository, and `src/main.rt` is the example above. `MODULE.bazel` names both dependencies:
+
+```starlark
 bazel_dep(name = "raisedot")
-archive_override(
+git_override(
     module_name = "raisedot",
-    strip_prefix = "raisedot-0.1.0",
-    urls = ["https://github.com/BackendCat/raisedot/archive/refs/tags/v0.1.0.tar.gz"],
+    remote = "https://github.com/BackendCat/raisedot.git",
+    tag = "v0.1.1",
+)
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # the rattle/ folder in the checkout
+    path = "/path/to/rattle/rattle",
 )
 ```
 
-In `BUILD.bazel`:
+`BUILD.bazel` describes the program:
 
-```python
-load("@rattle//bazel:rules.bzl", "rattle_binary")
+```starlark
+load(
+    "@rattle//bazel:rules.bzl",
+    "rattle_binary",
+)
 
 rattle_binary(
-    name = "program",
+    name = "hello",
     deps = [
-        "@raisedot//:raisedot",
+        "@raisedot",
         "@rattle//library/std",
     ],
 )
 ```
 
-Copy `.bazelversion` and `.bazelrc` from this repository, and put the program above in `src/main.rt`. `bazel run //:program`
-proves it, compiles it and prints the picture.
+`bazel run //:hello` checks the proofs, compiles and prints the picture. The first run also checks Rattle's own library: some minutes, up to 14 GiB of memory.
 
-## API
+Without Rattle, `tools/plain-rust.sh` in a clone strips the contracts and runs the tests as plain Rust. That proves nothing.
 
-Sizes are in character cells, 2 dots wide and 4 high. Dots have `i32` coordinates, with (0, 0) at the top left and `y` growing
-down. Anything drawn off the canvas is cut at its edge.
+## Drawing
 
-| Call | |
+Coordinates are `i32` and may lie anywhere. What falls outside the canvas is not drawn.
+
+| Call | Effect |
 |---|---|
-| `Canvas::new(columns, rows)` | an empty canvas |
-| `columns()`, `rows()` | the size in cells |
-| `width()`, `height()` | the size in dots |
-| `set(x, y)`, `unset(x, y)`, `toggle(x, y)` | change one dot |
-| `is_set(x, y)` | whether a dot is lit; `false` off the canvas |
-| `line((x0, y0), (x1, y1))` | draws a line, both ends included |
-| `clear()` | turns every dot off |
-| `merge(&other)` | adds the dots of another canvas, of any size, with the top left corners together |
-| `render()` | the picture as a `String`, with a line break after each row |
-| `push_row(row, &mut text)` | appends one row without a line break, for programs that lay out rows themselves |
+| `Canvas::new(columns: u16, rows: u16)` | An empty canvas |
+| `line(start: (i32, i32), end: (i32, i32))` | Lights a straight line, both ends included |
+| `set(x, y)`, `unset(x, y)`, `toggle(x, y)` | Change one dot |
+| `is_set(x, y) -> bool` | Tells whether a dot is lit; `false` off the canvas |
+| `merge(&other)` | Adds the dots of another canvas, top left on top left |
+| `clear()` | Turns every dot off |
+| `render() -> String` | The text, with a line break after each row |
+| `push_row(row: u16, text: &mut String)` | Appends one row, without a line break |
+| `columns()`, `rows() -> u16` | The size in characters |
+| `width()`, `height() -> i32` | The size in dots |
 
-`push_row` requires `row < rows()`, and the proof of your program has to show it. A loop over `0..canvas.rows()` is enough, as in
-[`examples/framed`](examples/framed/src/main.rt).
+`push_row` is for text beside the picture, such as a frame. It is the only call with a condition: your program has to prove `row < canvas.rows()`. A loop over `0..canvas.rows()` does that, with the file in the next section, as in [`examples/framed`](examples/framed). A `usize` length for `new` needs `as u16`, which is a goal too: under 65,536.
+
+## Prove your own function
+
+Goals of your code, such as `push_row-requires` or an overflow in `canvas.height() - 1`, stay open unless the default tactic is on. Copy the four lines of [`proofs/Lib.antt`](examples/framed/proofs/Lib.antt) into your project. Then a function can promise something about the picture ([`examples/prove`](examples/prove)):
+
+```rust
+ghost { from Rattle.raisedot.specs use lit_at, on_canvas };
+
+fn mark_corner(canvas: &mut Canvas)
+    requires { on_canvas canvas.old 0 0 ≡ true }
+    ensures { lit_at canvas.new (pos 0) (pos 0) ≡ true }
+{
+    canvas.set(0, 0);
+}
+```
+
+Write `Rattle.raisedot.specs`, not the `specs.lit_at` of the messages: `specs` in your crate is your own. Dots in a clause are `ℤ`: `pos 0`, not `0`.
 
 ## Guarantees
 
-The compiler proves the following in every proved build:
+In a build with proofs, the compiler has checked these for every canvas and every pair of `i32` coordinates, not for a sample:
 
-- Every call returns, and none panics, as long as `push_row` gets a row that exists.
-- `line` lights exactly the dots of the line on the canvas. Each is within half a dot of the true line, there are no gaps, and
-  the direction does not matter.
-- Cutting a line at the edge moves none of its dots, wherever in `i32` its ends are.
-- `set`, `unset` and `toggle` change their own dot and no other.
-- `render` shows exactly the dots of the canvas, and every dot can be read back from the text.
-- `merge` adds exactly the dots of the other canvas that fall on this one.
-- Shapes drawn with `set`, `line` and `merge` can come in any order, and drawing one twice is the same as drawing it once.
-- Only `new`, `render` and `push_row` allocate memory. Drawing does not.
+- Every call returns, and none panics.
+- `line` lights the dots of the line and changes no others. It has no gaps, each dot is within half a dot of the true line, and swapping the ends gives the same dots. Cutting it at the edge moves none.
+- The text shows every dot of the canvas.
 
-Tests compare the dots with those of ratatui's line function on every line of a 14x14 grid and on 20,000 random lines. They
-also check the numbering of the dots against the Unicode names of all 256 Braille characters. Details and how to re-check:
-[docs/verification.md](docs/verification.md).
+A proof compares the code with a written description, here [`specs/Lib.antt`](specs/Lib.antt). It cannot tell whether that is what you want: one [test patch](tests/refused) puts the same rounding mistake into both, and only the tests, which compare with [ratatui](https://github.com/ratatui/ratatui), find it.
 
-## Limitations
+## Limits
 
-- x86-64 Linux is the only target.
+- There is no color, no text and no shape other than the line.
 - In a build without proofs, nothing checks the row given to `push_row`, and a wrong one reads other memory.
-- Running out of memory or stack aborts the program.
-- A line that leaves the canvas can have other dots than ratatui's `Line`, which clips it in floating point first.
-- The proofs rely on Rattle's compiler, a research preview whose front end is not verified.
-- How the dots look depends on the terminal's font.
+- A program that runs out of memory or stack aborts.
+- The Rattle compiler is not itself verified. Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what you trust.
+- The terminal's font needs the Braille characters, and a screen reader reads them as Braille letters.
 
-## Building and testing
+## Documentation
 
-The Rattle compiler has to be built from source, at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56` of
-https://github.com/anthropics/rattle. That takes three to six hours. Ours has the sha256
-`f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. You also need x86-64 Linux with
-AVX2, Bazelisk, 14 GiB of memory and 7 GB of disk.
-
-```sh
-mkdir -p .cache && ln -s /path/to/rattle .cache/upstream   # the folder that has rattle/ and antt/
-bazel build //:raisedot //examples/...
-bazel test //tests/...
-tools/check-all.sh                                         # everything, or what your machine has the tools for
-```
-
-The first proved build also proves Rattle's library and takes a few minutes.
+- [`docs/api.md`](docs/api.md): every call with its clauses, the lemmas for callers
+- [`docs/verification.md`](docs/verification.md): every theorem, what the proofs rest on, `tools/check-all.sh`
+- [`examples/`](examples): the programs above, with their output
+- [CHANGELOG](CHANGELOG.md), [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md)
 
 ## License
 
-MIT, see [LICENSE](LICENSE). `tests/oracle` transcribes three functions of ratatui, also MIT, with the license text in
-[`tests/oracle/LICENSE-ratatui`](tests/oracle/LICENSE-ratatui).
+[MIT](LICENSE). `tests/oracle` contains code from ratatui, also under [MIT](tests/oracle/LICENSE-ratatui).
