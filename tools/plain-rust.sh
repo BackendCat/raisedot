@@ -13,7 +13,7 @@ python3 tools/strip_clauses.py src $crate/src
 python3 tools/strip_clauses.py tests/demo/src $crate/examples
 mv $crate/examples/main.rs $crate/examples/demo.rs
 cp tests/model/src/lib.rs $crate/tests/model.rs
-cp tests/plain/src/{cropping.rs,ratatui.rs,expected.txt} $crate/tests/
+cp tests/plain/src/{cropping.rs,ratatui.rs,shapes.rs,expected.txt} $crate/tests/
 cat > $crate/Cargo.toml <<'TOML'
 [package]
 name = "raisedot"

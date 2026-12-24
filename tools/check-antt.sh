@@ -32,7 +32,7 @@ ln -s "$upstream/rattle/library/core/specs/Text/Utf8.antt" $src/core/specs/Text/
 # `Allows.antt` names the compiler's `RattleDescriptions`, so it is left out of the check.
 grep -v '^pub mod Allows$' specs/Lib.antt > $src/raisedot/specs.antt
 mkdir $src/raisedot/specs
-ln -s "$PWD/specs/Lemmas.antt" $src/raisedot/specs/Lemmas.antt
+ln -s "$PWD"/specs/{Shapes,Lemmas}.antt $src/raisedot/specs/
 cp -rs "$PWD/lemmas" $src/raisedot/specs/Lemmas
 
 # `Lib.antt`, `Invariants.antt` and `Canvas.antt` name what the compiler generates, so only the files beside them can

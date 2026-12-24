@@ -1,0 +1,191 @@
+-- The dots of each shape. A reader has to trust this file, as well as `Lib.antt`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.specs use Draws, Image, segment
+from RattleIntegers.Integer use
+    eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from native.Bool use leb, ltb
+from native.List use get_elem?, get_or, length
+from std.Bool use Bool, cond, false, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub Shape : Type 0
+Shape = ℤ → ℤ → Bool
+
+-- The dots of a shape that have a neighbour outside it: left, right, above or below.
+abbrev pub outline : Shape → Shape
+outline shape x y =
+    shape x y
+    && not (
+      (shape (x -ℤ pos 1) y && shape (x +ℤ pos 1) y)
+      && (shape x (y -ℤ pos 1) && shape x (y +ℤ pos 1)))
+
+-- ---- Rectangles
+
+-- Between two ends, both included, whichever is the lower one.
+abbrev pub between : (one other : ℤ) → ℤ → Bool
+between one other at = (leb_ℤ one at && leb_ℤ at other) || (leb_ℤ other at && leb_ℤ at one)
+
+abbrev pub box : (corner opposite : ℤ × ℤ) → Shape
+box (a, b) (c, d) x y = between a c x && between b d y
+
+-- ---- Ellipses
+
+abbrev pub squared : ℕ → ℕ
+squared n = n * n
+
+-- The dots nearer to the centre than the radii and half a dot. With `w` and `h` for the radii and half a dot, that is
+-- `across^2 / w^2 + down^2 / h^2 < 1`, multiplied out and doubled.
+abbrev pub in_oval : (width height across down : ℕ) → Bool
+in_oval width height across down =
+    ltb
+      (squared (2 * across) * squared (2 * height + 1) + squared (2 * down) * squared (2 * width + 1))
+      (squared (2 * width + 1) * squared (2 * height + 1))
+
+abbrev pub oval : (centre radii : ℤ × ℤ) → Shape
+oval (a, b) (pos width, pos height) x y =
+    in_oval width height (magnitude (x -ℤ a)) (magnitude (y -ℤ b))
+oval _ (pos _, negsuc _) _ _ = false
+oval _ (negsuc _, _) _ _ = false
+
+-- ---- Many points
+
+abbrev pub trail : (start : ℤ × ℤ) → List (ℤ × ℤ) → Shape
+trail start [] _ _ = false
+trail start (next ∷ rest) x y = segment start next x y || trail next rest x y
+
+-- The first point's line goes to itself, which is one dot.
+abbrev pub path : List (ℤ × ℤ) → Shape
+path [] _ _ = false
+path (first ∷ rest) x y = trail first (first ∷ rest) x y
+
+abbrev pub last_of : (first : ℤ × ℤ) → List (ℤ × ℤ) → ℤ × ℤ
+last_of first [] = first
+last_of first (next ∷ rest) = last_of next rest
+
+abbrev pub ring : List (ℤ × ℤ) → Shape
+ring [] _ _ = false
+ring (first ∷ rest) x y = trail (last_of first rest) (first ∷ rest) x y
+
+-- The first whole `x` on a side or to its right, in a row `y` that the side crosses.
+abbrev pub crossing : (upper lower : ℤ × ℤ) (y : ℤ) → ℤ
+crossing (a, b) (c, d) y =
+    let height = magnitude (d -ℤ b) in
+    let moved = magnitude (c -ℤ a) * magnitude (y -ℤ b) in
+    cond (leb_ℤ a c) (a +ℤ pos ((moved + height - 1) / height)) (a -ℤ pos (moved / height))
+
+-- Whether a side crosses the row of a dot at the dot or to its left. A side has its upper end and not its lower one, so a
+-- corner between two sides counts once.
+abbrev pub is_left : (one other : ℤ × ℤ) → Shape
+is_left (a, b) (c, d) x y =
+    (leb_ℤ b y && ltb_ℤ y d && leb_ℤ (crossing (a, b) (c, d) y) x)
+    || (leb_ℤ d y && ltb_ℤ y b && leb_ℤ (crossing (c, d) (a, b) y) x)
+
+abbrev pub is_other : (one other : Bool) → Bool
+is_other one other = cond one (not other) other
+
+abbrev pub odd_left : (start : ℤ × ℤ) → List (ℤ × ℤ) → Shape
+odd_left start [] _ _ = false
+odd_left start (next ∷ rest) x y = is_other (is_left start next x y) (odd_left next rest x y)
+
+abbrev pub enclosed : List (ℤ × ℤ) → Shape
+enclosed [] _ _ = false
+enclosed (first ∷ rest) x y = odd_left (last_of first rest) (first ∷ rest) x y
+
+abbrev pub area : List (ℤ × ℤ) → Shape
+area points x y = ring points x y || enclosed points x y
+
+-- ---- Curves. The control values of a cubic along one axis are kept times three, which makes a quadratic one of them.
+
+abbrev pub times : ℕ → ℤ → ℤ
+times zero _ = pos 0
+times (suc n) value = times n value +ℤ value
+
+abbrev pub tripled : (start first second end : ℤ) → List ℤ
+tripled start first second end = [ times 3 start, times 3 first, times 3 second, times 3 end ]
+
+abbrev pub raised : (start control end : ℤ) → List ℤ
+raised start control end =
+    [ times 3 start, start +ℤ times 2 control, times 2 control +ℤ end, times 3 end ]
+
+abbrev pub third_at : List ℤ → ℕ → ℤ
+third_at thirds i = get_or thirds i (pos 0)
+
+-- How far the controls are from lying evenly on a line. The curve strays from a chord by `bend / (4 * count ^ 2)` at most.
+abbrev pub bend : List ℤ → ℕ
+bend thirds =
+    let first = magnitude (third_at thirds 0 -ℤ times 2 (third_at thirds 1) +ℤ third_at thirds 2) in
+    let second = magnitude (third_at thirds 1 -ℤ times 2 (third_at thirds 2) +ℤ third_at thirds 3) in
+    cond (leb first second) second first
+
+-- The coordinate nearest to the curve after `step` of `count` equal steps of time; a half goes up. The lift keeps every
+-- number above zero, and does not change what is nearest.
+abbrev pub lifted : ℤ → ℕ
+lifted third = magnitude (third +ℤ pos (3 * 2 ^ 31))
+
+abbrev pub curve_at : (thirds : List ℤ) (step count : ℕ) → ℤ
+curve_at thirds step count =
+    let left = count - step in
+    let sum = left * left * left * lifted (third_at thirds 0)
+          + 3 * left * left * step * lifted (third_at thirds 1)
+          + 3 * left * step * step * lifted (third_at thirds 2)
+          + step * step * step * lifted (third_at thirds 3) in
+    let whole = count * count * count in
+    pos ((2 * sum + 3 * whole) / (6 * whole)) -ℤ pos (2 ^ 31)
+
+abbrev pub at_both : (across down : List ℤ) (step count : ℕ) → ℤ × ℤ
+at_both across down step count = (curve_at across step count, curve_at down step count)
+
+-- The first `done` of `count` lines along the curve.
+abbrev pub pieces : (across down : List ℤ) (count done : ℕ) → Shape
+pieces across down count zero _ _ = false
+pieces across down count (suc done) x y =
+    pieces across down count done x y
+    || segment (at_both across down done count) (at_both across down (suc done) count) x y
+
+-- As many lines as keep each within a quarter of a dot of the curve: one more than the whole root of `bend`.
+abbrev pub IsCount : (across down : List ℤ) → ℕ → Type 0
+IsCount across down zero = zero ≡ 1
+IsCount across down (suc root) =
+    let most = cond (leb (bend across) (bend down)) (bend down) (bend across) in
+    (root * root ≤ most) × (most < suc root * suc root)
+
+abbrev pub DrawsCurve : (across down : List ℤ) (before after : Image) → Type 0
+DrawsCurve across down before after =
+    (count : ℕ) × IsCount across down count × Draws (pieces across down count count) before after
+
+-- ---- For the private parts of the crate
+
+-- One row of dots.
+abbrev pub run : (left right y : ℤ) → Shape
+run left right y i j = (leb_ℤ left i && leb_ℤ i right) && eqb_ℤ j y
+
+-- How far an ellipse reaches to each side, `distance` rows away from its centre.
+abbrev pub Reaches : (radii : ℤ × ℤ) (distance : ℕ) → Option ℤ → Type 0
+Reaches radii distance (some half) =
+    (width height reach : ℕ)
+    × (radii ≡ (pos width, pos height))
+    × (half ≡ pos reach)
+    × (reach ≤ width)
+    × ((across : ℕ) → in_oval width height across distance ≡ leb across reach)
+Reaches radii distance none =
+    (across : ℕ) → oval (pos 0, pos 0) radii (pos across) (pos distance) ≡ false
+
+-- The dots from `x` up to and without `end` are all inside, or all outside.
+abbrev pub IsStretch : List (ℤ × ℤ) → (x y limit : ℤ) → Bool × ℤ → Type 0
+IsStretch points x y limit (is_inside, end) =
+    (x <ℤ end)
+    × (end ≤ℤ limit)
+    × ((at : ℤ) → x ≤ℤ at → at <ℤ end → enclosed points at y ≡ is_inside)
+
+-- Three times a coordinate, or as much as that.
+abbrev pub InThird : ℤ → Type 0
+InThird third = (pos 0 ≤ℤ third +ℤ pos (3 * 2 ^ 31)) × (third <ℤ pos (3 * 2 ^ 31))
+
+abbrev pub InThirds : List ℤ → Type 0
+InThirds thirds =
+    (length thirds ≡ 4)
+    × ((i : ℕ) (third : ℤ) → get_elem? thirds i ≡ some third
+        → InThird third)

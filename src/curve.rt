@@ -1,0 +1,87 @@
+//! Bezier curves, as lines through points of the exact curve.
+
+use crate::Canvas;
+
+ghost { from Rattle.raisedot.specs.Shapes use DrawsCurve, InThird, InThirds, curve_at, bend, lifted, raised, tripled };
+
+/// Three times the four control values of a cubic along one axis. A quadratic is a cubic too, and its values are whole only in
+/// thirds.
+type Thirds = [i64; 4];
+
+impl Canvas {
+    /// The curve from `start` to `end` that is pulled toward `control`.
+    pub fn quadratic(&mut self, start: (i32, i32), control: (i32, i32), end: (i32, i32))
+        ensures { DrawsCurve (raised start.0 control.0 end.0) (raised start.1 control.1 end.1) self.old self.new }
+    {
+        self.curve(raised(start.0, control.0, end.0), raised(start.1, control.1, end.1));
+    }
+
+    /// The curve that leaves `start` toward `first` and comes to `end` from `second`.
+    pub fn cubic(&mut self, start: (i32, i32), first: (i32, i32), second: (i32, i32), end: (i32, i32))
+        ensures { DrawsCurve (tripled start.0 first.0 second.0 end.0) (tripled start.1 first.1 second.1 end.1) self.old self.new }
+    {
+        self.curve(
+            tripled(start.0, first.0, second.0, end.0),
+            tripled(start.1, first.1, second.1, end.1),
+        );
+    }
+
+    fn curve(&mut self, across: Thirds, down: Thirds)
+        requires { InThirds across × InThirds down }
+        ensures { DrawsCurve across down self.old self.new }
+    {
+        // A piece strays from the curve by at most a quarter of a dot.
+        let count = bend(across).max(bend(down)).isqrt() + 1;
+        for i in 0..count {
+            let start = (at(across, i, count), at(down, i, count));
+            self.line(start, (at(across, i + 1, count), at(down, i + 1, count)));
+        }
+    }
+}
+
+fn raised(start: i32, control: i32, end: i32) -> Thirds
+    ensures { (result ≡ raised start control end) × InThirds result }
+{
+    let (start, control, end) = (start as i64, control as i64, end as i64);
+    [3 * start, start + 2 * control, 2 * control + end, 3 * end]
+}
+
+fn tripled(start: i32, first: i32, second: i32, end: i32) -> Thirds
+    ensures { (result ≡ tripled start first second end) × InThirds result }
+{
+    [3 * start as i64, 3 * first as i64, 3 * second as i64, 3 * end as i64]
+}
+
+/// How far the controls are from lying evenly on a line.
+fn bend(thirds: Thirds) -> u64
+    requires { InThirds thirds }
+    ensures { (result ≡ bend thirds) × (result < 2 ^ 36) }
+{
+    let first = (thirds[0] - 2 * thirds[1] + thirds[2]).unsigned_abs();
+    let second = (thirds[1] - 2 * thirds[2] + thirds[3]).unsigned_abs();
+    first.max(second)
+}
+
+/// The dot nearest to the curve after `step` of `count` equal steps of time. A half goes up.
+fn at(thirds: Thirds, step: u64, count: u64) -> i32
+    requires { InThirds thirds × (step ≤ count) × (0 < count) × (count ≤ 2 ^ 18) }
+    ensures { result ≡ curve_at thirds step count }
+{
+    let (done, left) = (step as u128, (count - step) as u128);
+    let sum = left * left * left * lifted(thirds[0])
+        + 3 * left * left * done * lifted(thirds[1])
+        + 3 * left * done * done * lifted(thirds[2])
+        + done * done * done * lifted(thirds[3]);
+    let whole = count as u128 * count as u128 * count as u128;
+    (((2 * sum + 3 * whole) / (6 * whole)) as i64 - LIFT) as i32
+}
+
+/// Added to a coordinate, it leaves nothing below zero, where a division would round the other way.
+const LIFT: i64 = 0x8000_0000;
+
+fn lifted(third: i64) -> u128
+    requires { InThird third }
+    ensures { result ≡ lifted third }
+{
+    (third + 3 * LIFT) as u128
+}

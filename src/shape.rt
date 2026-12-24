@@ -1,0 +1,108 @@
+//! Rectangles and ellipses. They are filled row by row, and an outline is what a fill has next to its outside.
+
+use crate::Canvas;
+use core::ops::Range;
+
+ghost { from Rattle.raisedot.specs.Shapes use Reaches, box, outline, oval, run };
+
+impl Canvas {
+    /// The outline of the rectangle between two opposite corners, both included.
+    pub fn rectangle(&mut self, corner: (i32, i32), opposite: (i32, i32))
+        ensures { specs.Draws (outline (box corner opposite)) self.old self.new }
+    {
+        self.fill_rectangle(corner, (opposite.0, corner.1));
+        self.fill_rectangle(corner, (corner.0, opposite.1));
+        self.fill_rectangle(opposite, (corner.0, opposite.1));
+        self.fill_rectangle(opposite, (opposite.0, corner.1));
+    }
+
+    /// Every dot of the rectangle between two opposite corners, both included.
+    pub fn fill_rectangle(&mut self, corner: (i32, i32), opposite: (i32, i32))
+        ensures { specs.Draws (box corner opposite) self.old self.new }
+    {
+        let (left, right) = (corner.0.min(opposite.0), corner.0.max(opposite.0));
+        let (top, bottom) = (corner.1.min(opposite.1), corner.1.max(opposite.1));
+        for y in top.max(0)..bottom.min(self.height() - 1) + 1 {
+            self.span(left, right, y);
+        }
+    }
+
+    /// The outline of `fill_circle`.
+    pub fn circle(&mut self, centre: (i32, i32), radius: i32)
+        ensures { specs.Draws (outline (oval centre (radius, radius))) self.old self.new }
+    {
+        self.ellipse(centre, (radius, radius));
+    }
+
+    /// Every dot nearer to the centre than `radius + 1/2`, so the circle is `2 * radius + 1` dots wide. A negative radius has
+    /// no dots.
+    pub fn fill_circle(&mut self, centre: (i32, i32), radius: i32)
+        ensures { specs.Draws (oval centre (radius, radius)) self.old self.new }
+    {
+        self.fill_ellipse(centre, (radius, radius));
+    }
+
+    /// The outline of `fill_ellipse`.
+    pub fn ellipse(&mut self, centre: (i32, i32), radii: (i32, i32))
+        ensures { specs.Draws (outline (oval centre radii)) self.old self.new }
+    {
+        for y in self.rows_around(centre.1, radii.1) {
+            let distance = y.abs_diff(centre.1);
+            if let Some(half) = half_width(radii, distance) {
+                // The next row outward is the shorter one of the two neighbours, and covers what is no outline here.
+                let covered = match half_width(radii, distance + 1) {
+                    Some(next) => next + 1,
+                    None => 0,
+                };
+                let inner = covered.min(half);
+                self.span(centre.0.saturating_sub(half), centre.0.saturating_sub(inner), y);
+                self.span(centre.0.saturating_add(inner), centre.0.saturating_add(half), y);
+            }
+        }
+    }
+
+    /// The ellipse with these radii across and down. Its size is `2 * radius + 1` dots each way.
+    pub fn fill_ellipse(&mut self, centre: (i32, i32), radii: (i32, i32))
+        ensures { specs.Draws (oval centre radii) self.old self.new }
+    {
+        for y in self.rows_around(centre.1, radii.1) {
+            if let Some(half) = half_width(radii, y.abs_diff(centre.1)) {
+                self.span(centre.0.saturating_sub(half), centre.0.saturating_add(half), y);
+            }
+        }
+    }
+
+    /// The canvas's rows of dots that are at most `radius` away from `centre`.
+    fn rows_around(&self, centre: i32, radius: i32) -> Range<i32> {
+        let radius = radius.max(0);
+        centre.saturating_sub(radius).max(0)..centre.saturating_add(radius).min(self.height() - 1) + 1
+    }
+
+    /// The dots of one row from `left` to `right`, both included.
+    pub(crate) fn span(&mut self, left: i32, right: i32, y: i32)
+        ensures { specs.Draws (run left right y) self.old self.new }
+    {
+        for x in left.max(0)..right.min(self.width() - 1) + 1 {
+            self.set(x, y);
+        }
+    }
+}
+
+/// How far an ellipse reaches to each side, in the row that is `distance` away from its centre. `None` if it has no dot there.
+fn half_width(radii: (i32, i32), distance: u32) -> Option<i32>
+    ensures { Reaches radii distance result }
+{
+    if radii.0 < 0 || radii.1 < 0 || distance > radii.1 as u32 {
+        return None;
+    }
+
+    // Everything is doubled, which makes `radius + 1/2` whole.
+    let width = 2 * radii.0 as u64 + 1;
+    let height = 2 * radii.1 as u64 + 1;
+    let down = 2 * distance as u64;
+    let (width_squared, height_squared) = (width as u128 * width as u128, height as u128 * height as u128);
+    let rest = height_squared - down as u128 * down as u128;
+    // The largest square of a doubled distance that is still inside.
+    let largest = (width_squared * rest - 1) / height_squared;
+    Some(((largest as u64).isqrt() / 2) as i32)
+}

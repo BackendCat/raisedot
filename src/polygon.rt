@@ -1,0 +1,95 @@
+//! Lines through many points.
+
+use crate::Canvas;
+
+ghost { from Rattle.raisedot.specs.Shapes use IsStretch, area, crossing, path, ring, trail };
+
+impl Canvas {
+    /// The lines from each point to the next. One point is one dot.
+    pub fn polyline(&mut self, points: &[(i32, i32)])
+        ensures { specs.Draws (path points.now) self.old self.new }
+    {
+        if points.len() > 0 {
+            self.trail(points[0], points);
+        }
+    }
+
+    /// The same lines, and the one from the last point back to the first.
+    pub fn polygon(&mut self, points: &[(i32, i32)])
+        ensures { specs.Draws (ring points.now) self.old self.new }
+    {
+        if points.len() > 0 {
+            self.trail(points[points.len() - 1], points);
+        }
+    }
+
+    /// The polygon's lines and what they enclose. Where a polygon crosses itself, a dot is inside if the number of sides
+    /// to its left is odd.
+    pub fn fill_polygon(&mut self, points: &[(i32, i32)])
+        ensures { specs.Draws (area points.now) self.old self.new }
+    {
+        self.polygon(points);
+        let width = self.width();
+        for y in 0..self.height() {
+            let mut x = 0;
+            while x < width {
+                let (is_inside, end) = stretch(points, x, y, width);
+                if is_inside {
+                    self.span(x, end - 1, y);
+                }
+                x = end;
+            }
+        }
+    }
+
+    fn trail(&mut self, start: (i32, i32), points: &[(i32, i32)])
+        ensures { specs.Draws (trail start points.now) self.old self.new }
+    {
+        let mut from = start;
+        for &to in points {
+            self.line(from, to);
+            from = to;
+        }
+    }
+}
+
+/// Whether the dot is inside, and where the dots to its right that are on the same side of every line end: at `limit` or before.
+fn stretch(points: &[(i32, i32)], x: i32, y: i32, limit: i32) -> (bool, i32)
+    requires { x <ℤ limit }
+    ensures { IsStretch points.now x y limit result }
+{
+    let mut is_inside = false;
+    let mut end = limit;
+    if points.len() == 0 {
+        return (is_inside, end);
+    }
+
+    let mut from = points[points.len() - 1];
+    for &to in points {
+        if (from.1 <= y) != (to.1 <= y) {
+            let crossing = if from.1 <= y { crossing(from, to, y) } else { crossing(to, from, y) };
+            if crossing <= x {
+                is_inside = !is_inside;
+            } else {
+                end = end.min(crossing);
+            }
+        }
+        from = to;
+    }
+    (is_inside, end)
+}
+
+/// The first dot of the row `y` that is on the side from `upper` to `lower`, or to its right.
+fn crossing(upper: (i32, i32), lower: (i32, i32), y: i32) -> i32
+    requires { (upper.1 ≤ℤ y) × (y <ℤ lower.1) }
+    ensures { result ≡ crossing upper lower y }
+{
+    let height = lower.1.abs_diff(upper.1) as u64;
+    // It fits: (2^32 - 1)^2 + 2^32 < 2^64.
+    let moved = lower.0.abs_diff(upper.0) as u64 * y.abs_diff(upper.1) as u64;
+    if upper.0 <= lower.0 {
+        (upper.0 as i64 + ((moved + height - 1) / height) as i64) as i32
+    } else {
+        (upper.0 as i64 - (moved / height) as i64) as i32
+    }
+}
