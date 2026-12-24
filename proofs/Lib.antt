@@ -9,6 +9,8 @@ pub mod Cells
 pub mod Joining
 pub mod Line
 pub mod Oval
+pub mod Picture
+pub mod Rows
 pub mod Shape
 
 pub ruleset default_tactic = (with_powers, append-nil, append_assoc, cell_index, text_length)

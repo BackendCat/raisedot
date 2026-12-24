@@ -1,0 +1,74 @@
+-- The goals of pictures and frames that the default tactic leaves.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Picture ⦃this_target : ThisTarget⦄ where
+from Rattle.raisedot.crate.needs use
+    frame-impl-Frame-at-returns-goal, frame-impl-Frame-put-returns-goal, picture-impl-Picture-at-returns-goal,
+    picture-impl-Picture-put-returns-goal
+from Rattle.raisedot.crate.proofs.Rows use
+    cell_kept, cell_missed, cell_put, cell_read, pixel_kept, pixel_missed, pixel_painted, pixel_read
+from Rattle.raisedot.specs.Frames use HoldsPixel, Paints, Puts, grid_of, pixels_of
+from Prim.Native.Nat use ◌*◌, ◌+◌
+from native.List use get_elem?, set
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub picture-impl-Picture-at-returns {𝓁} : picture-impl-Picture-at-returns-goal {𝓁}
+picture-impl-Picture-at-returns known =
+    let self = known.fields_of-self in
+    elim known.match-place.branch [
+      | inl way ↦
+          rw (way.value-is, self.is)
+            (pixel_read self.width self.height self.pixels known.args.x known.args.y way.in-Some.field-0 way.element-value.value
+              (rw (self.is, way.in-Some.is) at known.place.ensures.value)
+              (rw way.deref.ensures.value at way.element-value.is))
+      | inr way ↦
+          rw way.value-is
+            (pixel_missed known.args.self.now known.args.x known.args.y (rw way.in-None.is at known.place.ensures.value))
+    ]
+
+pub picture-impl-Picture-put-returns {𝓁} : picture-impl-Picture-put-returns-goal {𝓁}
+picture-impl-Picture-put-returns known =
+    let self = known.fields_of-self in
+    elim known.after-match-place.branch [
+      | inl way ↦
+          let written : known.after-match-place.self-pixels ≡ set self.pixels way.in-Some.field-0 known.args.colour =
+              way.self-pixels-is ∙ sym way.deref_mut.ensures.after ∙ way.end-value
+              ∙ ap (λ pixels. set pixels way.in-Some.field-0 known.args.colour) way.deref_mut.ensures.before in
+          rw (known.end-self, self.is, written)
+            (pixel_painted self.width self.height self.pixels known.args.x known.args.y way.in-Some.field-0 known.args.colour
+              known.invariant_of-self.sized (rw (self.is, way.in-Some.is) at known.place.ensures.value))
+      | inr way ↦
+          rw (known.end-self, way.self-pixels-is, self.is)
+            (pixel_kept _ known.args.x known.args.y known.args.colour (rw (self.is, way.in-None.is) at known.place.ensures.value))
+    ]
+
+pub frame-impl-Frame-at-returns {𝓁} : frame-impl-Frame-at-returns-goal {𝓁}
+frame-impl-Frame-at-returns known =
+    let self = known.fields_of-self in
+    rw self.is
+      (cell_read self.columns self.rows self.cells known.args.column known.args.row known.element-value.value
+        known.if-column-columns.is known.if-row-rows.is (rw known.deref.ensures.value at known.element-value.is))
+
+pub frame-impl-Frame-put-returns {𝓁} : frame-impl-Frame-put-returns-goal {𝓁}
+frame-impl-Frame-put-returns known =
+    let self = known.fields_of-self in
+    let index = known.args.row * self.columns + known.args.column in
+    elim known.after-if-column-columns.branch [
+      | inl way ↦
+          let written : known.after-if-column-columns.self-cells ≡ set self.cells index known.args.cell =
+              way.self-cells-is ∙ sym way.deref_mut.ensures.after ∙ way.end-value
+              ∙ ap (λ cells. set cells index known.args.cell) way.deref_mut.ensures.before in
+          rw (known.end-self, self.is, written)
+            (cell_put self.columns self.rows self.cells known.args.column known.args.row known.args.cell
+              known.invariant_of-self.sized way.if-column-columns.is way.if-row-rows.is)
+      | inr way ↦
+          rw (known.end-self, way.self-cells-is, self.is)
+            (cell_kept _ known.args.column known.args.row known.args.cell
+              (elim way.not-then-column-columns.branch [
+                | inl left ↦ inl left.if-column-columns.is
+                | inr below ↦ inr below.if-row-rows.is
+              ]))
+    ]

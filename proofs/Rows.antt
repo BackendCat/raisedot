@@ -1,0 +1,172 @@
+-- Lists that hold a rectangle row by row: a picture's pixels, a frame's cells.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.raisedot.specs.Frames use Changes, Grid, black, HoldsPixel, Paints, Pixels, Puts, cell_at, empty, grid_of, on_picture, pixel_at, pixels_of
+from Rattle.raisedot.types use colour-Rgb, frame-Cell
+from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use eqb, ltb
+from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, length, set
+from native.Nat use mul-le-mul_right
+from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub is_read : {A : Type 0} (items : List A) (index : ℕ) (other : A) {item : A}
+    → get_elem? items index ≡ some item
+    → get_or items index other ≡ item
+is_read [] index other found = absurd cc
+is_read (first ∷ rest) zero other found = cc
+is_read (first ∷ rest) (suc index) other found = is_read rest index other found
+
+pub in_list : (x y width height : ℕ) → x < width → y < height → y * width + x < width * height
+in_list x y width height left above =
+    let rows : suc y * width ≤ height * width = mul-le-mul_right width above in grind only (rows, left)
+
+pub same_place : (x y i j width : ℕ)
+    → x < width
+    → i < width
+    → y * width + x ≡ j * width + i
+    → (x ≡ i) × (y ≡ j)
+same_place x y i j width left inside same =
+    let rows : (y ≡ j) ⊎ ((suc y ≤ j) ⊎ (suc j ≤ y)) = grind in
+    elim rows [
+      | inl is ↦ (omega only (same, ap (λ row. row * width) is), is)
+      | inr apart ↦
+          elim apart [
+            | inl above ↦ absurd (grind only (left, same, mul-le-mul_right width above))
+            | inr below ↦ absurd (grind only (inside, same, mul-le-mul_right width below))
+          ]
+    ]
+
+-- One write, read back anywhere.
+pub read_back : {A : Type 0} (items : List A) (width height x y i j : ℕ) (new other : A)
+    → length items ≡ width * height
+    → x < width
+    → y < height
+    → i < width
+    → get_or (set items (y * width + x) new) (j * width + i) other
+      ≡ cond (eqb i x && eqb j y) new (get_or items (j * width + i) other)
+read_back items width height x y i j new other sized left above inside =
+    elim (split (y * width + x) (j * width + i)) [
+      | inl same ↦
+          let place : (x ≡ i) × (y ≡ j) = same_place x y i j width left inside same in
+          let test : (eqb i x && eqb j y) ≡ true = grind only (place.0, place.1) in
+          rw test
+            (subst (λ at. get_or (set items (y * width + x) new) at other ≡ new) same
+              (get_or-set_same items (y * width + x) new other (subst (λ size. y * width + x < size) (sym sized) (in_list x y width height left above))))
+      | inr apart ↦
+          let test : (eqb i x && eqb j y) ≡ false = differ (λ one two. apart (rw (one, two) refl)) in
+          rw test (get_or-set-ne items (y * width + x) (j * width + i) new other apart)
+    ]
+  where
+    split : (one two : ℕ) → (one ≡ two) ⊎ (one ≢ two)
+    split one two = grind
+
+    differ : (i ≡ x → j ≡ y → ⊥) → (eqb i x && eqb j y) ≡ false
+    differ apart = grind
+
+within_width : (x y width height : ℕ) → (ltb x width && ltb y height) ≡ true → x < width
+within_width x y width height inside = grind
+
+within_height : (x y width height : ℕ) → (ltb x width && ltb y height) ≡ true → y < height
+within_height x y width height inside = grind
+
+-- What a reader sees after a write, if it sees `other` outside.
+seen_write : {A : Type 0} (inside here : Bool) (after before new other : A)
+    → (inside ≡ true → after ≡ cond here new before)
+    → cond inside after other ≡ cond (inside && here) new (cond inside before other)
+seen_write true here after before new other written = written refl
+seen_write false here after before new other written = refl
+
+-- ---- Pictures
+
+pub pixel_read : (width height : ℕ) (pixels : List colour-Rgb) (x y : ℤ) (index : ℕ) (colour : colour-Rgb)
+    → HoldsPixel (pixels_of width height pixels) x y (some index)
+    → get_elem? pixels index ≡ some colour
+    → colour ≡ pixel_at (pixels_of width height pixels) x y
+pixel_read width height pixels x y index colour (i, j, is_x, is_y, inside, is_index) found =
+    rw (is_x, is_y, inside) (sym (is_read pixels (j * width + i) black (subst (λ at. get_elem? pixels at ≡ some colour) is_index found)))
+
+pub pixel_missed : (it : Pixels) (x y : ℤ) → HoldsPixel it x y none → black ≡ pixel_at it x y
+pixel_missed it (pos x) (pos y) missed = rw (missed x y refl refl) refl
+pixel_missed it (pos x) (negsuc y) missed = refl
+pixel_missed it (negsuc x) _ missed = refl
+
+pub pixel_painted : (width height : ℕ) (pixels : List colour-Rgb) (x y : ℤ) (index : ℕ) (colour : colour-Rgb)
+    → length pixels ≡ width * height
+    → HoldsPixel (pixels_of width height pixels) x y (some index)
+    → Paints x y colour (pixels_of width height pixels) (pixels_of width height (set pixels index colour))
+pixel_painted width height pixels x y index colour sized (a, b, is_x, is_y, inside, is_index) =
+    (refl, refl,
+      λ i j.
+        rw (is_x, is_y, is_index)
+          (seen_write _ (eqb_ℤ (pos i) (pos a) && eqb_ℤ (pos j) (pos b)) _ (get_or pixels (j * width + i) black) colour black
+            (λ on.
+              rw (same_test i a, same_test j b) at
+                (read_back pixels width height a b i j colour black sized (within_width a b width height inside)
+                  (within_height a b width height inside) (within_width i j width height on)))))
+  where
+    same_test : (one other : ℕ) → eqb one other ≡ eqb_ℤ (pos one) (pos other)
+    same_test one other = grind (integers)
+
+pub pixel_kept : (it : Pixels) (x y : ℤ) (colour : colour-Rgb)
+    → HoldsPixel it x y none
+    → Paints x y colour it it
+pixel_kept it x y colour missed = (refl, refl, λ i j. by_cases (on_picture it i j) _ _ (pixel_at it (pos i) (pos j)) (at_place i j))
+  where
+    at_place : (i j : ℕ) → (eqb_ℤ (pos i) x && eqb_ℤ (pos j) y) ≡ true → on_picture it i j ≡ false
+    at_place i j here = missed i j (grind (integers, here)) (grind (integers, here))
+
+    by_cases : (inside here : Bool) (new was : colour-Rgb)
+        → (here ≡ true → inside ≡ false)
+        → was ≡ cond (inside && here) new was
+    by_cases false here new was _ = refl
+    by_cases true false new was _ = refl
+    by_cases true true new was never = absurd (false≢true (sym (never refl)))
+
+-- ---- Frames
+
+pub cell_read : (columns rows : ℕ) (cells : List frame-Cell) (column row : ℕ) (cell : frame-Cell)
+    → column < columns
+    → row < rows
+    → get_elem? cells (row * columns + column) ≡ some cell
+    → cell ≡ cell_at (grid_of columns rows cells) column row
+cell_read columns rows cells column row cell left above found =
+    rw (is_inside column row columns rows left above) (sym (is_read cells (row * columns + column) empty found))
+  where
+    is_inside : (x y width height : ℕ) → x < width → y < height → (ltb x width && ltb y height) ≡ true
+    is_inside x y width height one other = grind
+
+outside_is : (x y width height : ℕ) → (width ≤ x) ⊎ (height ≤ y) → (ltb x width && ltb y height) ≡ false
+outside_is x y width height outside = grind
+
+pub cell_missed : (it : Grid) (column row : ℕ)
+    → (it.columns ≤ column) ⊎ (it.rows ≤ row)
+    → empty ≡ cell_at it column row
+cell_missed it column row outside =
+    rw (outside_is column row it.columns it.rows outside) refl
+
+pub cell_put : (columns rows : ℕ) (cells : List frame-Cell) (column row : ℕ) (cell : frame-Cell)
+    → length cells ≡ columns * rows
+    → column < columns
+    → row < rows
+    → Puts column row cell (grid_of columns rows cells) (grid_of columns rows (set cells (row * columns + column) cell))
+cell_put columns rows cells column row cell sized left above = (refl, refl,
+    λ i j.
+      seen_write _ (eqb i column && eqb j row) _ (get_or cells (j * columns + i) empty) cell empty
+        (λ on. read_back cells columns rows column row i j cell empty sized left above (within_width i j columns rows on)))
+
+pub cell_kept : (it : Grid) (column row : ℕ) (cell : frame-Cell)
+    → (it.columns ≤ column) ⊎ (it.rows ≤ row)
+    → Puts column row cell it it
+cell_kept it column row cell outside = (refl, refl, λ i j. by_cases i j (cell_at it i j))
+  where
+    never : (i j : ℕ) → ((ltb i it.columns && ltb j it.rows) && (eqb i column && eqb j row)) ≡ false
+    never i j = grind
+
+    by_cases : (i j : ℕ) (was : frame-Cell)
+        → was ≡ cond ((ltb i it.columns && ltb j it.rows) && (eqb i column && eqb j row)) cell was
+    by_cases i j was = rw (never i j) refl
