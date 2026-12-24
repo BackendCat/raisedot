@@ -1,7 +1,7 @@
 #!/bin/bash
 # Each patch beside this file breaks the crate in one way. The proved build must refuse it, and at the place that
 # `expected.txt` names: a build that fails elsewhere shows that the promise is not what stopped it.
-# `builds` patches are for what no proof can see: the build passes, and the plain-Rust tests must fail.
+# `builds` patches are for what no proof can see: the build passes, and the plain-Rust test that is named must fail.
 #
 # Usage: tests/refused/run.sh [NAME..]            the proved build of each patched copy (needs the Rattle compiler)
 #        tests/refused/run.sh --now [NAME..]      without the compiler: what the AnTT check and the plain-Rust tests say
@@ -55,8 +55,10 @@ check_proved() { # check_proved NAME OUTCOME PLACE
     echo "ok   $1: refused at $3"
   else
     [ $built -eq 0 ] || { echo "FAIL $1: the build was expected to pass"; return 1; }
-    ! passes tools/plain-rust.sh || { echo "FAIL $1: the tests did not notice"; return 1; }
-    echo "ok   $1: built, and the tests failed"
+    log=$repo/.scratch/refused-$1-tests.log
+    (cd "$copy" && tools/plain-rust.sh --no-fail-fast) >"$log" 2>&1
+    grep -qE "^test $3 \.\.\. FAILED" "$log" || { echo "FAIL $1: the test $3 did not notice, see $log"; return 1; }
+    echo "ok   $1: built, and the test $3 failed"
   fi
 }
 

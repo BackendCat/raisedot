@@ -1,5 +1,5 @@
-# patch | outcome | where the proved build must stop (a regular expression on its output)
-# `refused`: the proved build fails there. `builds`: it passes, and the plain-Rust tests must fail.
+# patch | outcome | where the proved build must stop (a regular expression on its output), or the test that must fail
+# `refused`: the proved build fails there. `builds`: it passes, and that plain-Rust test fails.
 set_overwrites_the_cell | refused | `.bit_or way.element-value.value way.in-Some.field-0.1.` .expected.
 place_forgets_the_right_edge | refused | `impl-Canvas-place` has goals
 place_swaps_two_dot_weights | refused | `impl-Canvas-place` has goals
@@ -7,7 +7,7 @@ weights_swapped_in_code_and_spec | refused | symbol_is_dots|upper_bit
 symbol_repeats_a_weight | refused | symbol_is_dots
 line_stops_one_dot_short | refused | `line-impl-Canvas-line` has goals
 drift_rounds_halves_up_in_code | refused | `line-drift` has goals
-drift_rounds_halves_up_in_code_and_spec | builds | -
+drift_rounds_halves_up_in_code_and_spec | builds | every_line_of_a_small_canvas_is_ratatuis
 line_clips_its_ends_first | refused | `line-impl-Canvas-line` has goals
 line_keeps_a_temporary_vec | refused | goal vec!from_zero-_spare-effects
 an_empty_cell_is_a_space | refused | `symbol` has goals
@@ -23,9 +23,9 @@ show_forgets_that_the_cursor_stayed_behind | refused | `known.loop-column.is_in_
 ink_is_sent_as_paper | refused | `screen-impl-Pen-take_ink` has goals
 show_sends_no_change_at_all | refused | goal returns-then-is_known
 a_control_character_is_sent | refused | `frame-impl-Cell-look` has goals
-a_short_row_is_taken | refused | `raw-impl-RawPixels-has_all` has goals
-the_last_row_is_not_counted | refused | `raw-impl-RawPixels-has_all` has goals
-rows_are_read_without_their_gaps | builds | -
+a_short_row_is_taken | refused | `raw-has_pixels` has goals
+the_last_row_is_not_counted | refused | `raw-has_pixels` has goals
+rows_are_read_without_their_gaps | builds | a_stream_gives_the_picture_that_a_whole_copy_gives
 a_thin_picture_fits_into_nothing | refused | `picture-fitted_size` has goals
 a_wide_character_counts_as_one_column | refused | `columns-is_one_column` has goals
 a_spelled_character_loses_its_number | refused | encode_all .unicode 63.
