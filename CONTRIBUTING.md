@@ -2,7 +2,7 @@
 
 ## Before a change
 
-- Open an issue first for a change of a promise: a clause in `src/`, a definition in `specs/Lib.antt`, a theorem in
+- Open an issue first for a change of a promise: a clause in `src/`, a definition in `specs/`, a theorem in
   `lemmas/`. Making a promise weaker, or adding a precondition, breaks callers' proofs. A stronger clause breaks none.
 - The README's list of guarantees is the list of what is proved. Do not add a sentence that no clause, lemma or test backs.
 
@@ -18,7 +18,7 @@ tools/check-all.sh
 ```
 
 It runs the documents' examples, the AnTT check of the definitions and lemmas, the plain-Rust tests, the comparison with
-ratatui, the proved build with its tests, and the 15 planted bugs. It prints one line for each step, and says which steps it
+ratatui, the proved build with its tests, and the planted bugs. It prints one line for each step, and says which steps it
 skipped because a tool is missing. A change is ready when no step fails, and when you say which steps were skipped.
 
 ## Rules

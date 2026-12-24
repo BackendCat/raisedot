@@ -31,7 +31,8 @@ Each type is made from the one before it.
 Why there are four and not one:
 
 - A **Canvas** has only lit and dark dots. So a shape is one function from a dot to yes or no, and one clause, `Draws shape`, covers
-  all of them. An outline is defined once, for every filled shape: its dots that have a neighbour outside.
+  all of them. The outline of a rectangle, a circle and an ellipse is defined once: the dots of the filled
+  shape that have a neighbour outside. That of a polygon is the lines between its points.
 - A cell can show one ink. Colour therefore belongs to the **Frame**, and a drawing in several colours is several canvases,
   laid over each other. They are also the layers that `topmost` looks through for a click.
 - A **Picture** has a colour for each pixel, which no cell can show. The three looks each give up something else: `blocks` keeps

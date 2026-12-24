@@ -112,7 +112,7 @@ cleared or flipped when the shape holds it, and is as it was otherwise. A shape 
 Only `new`, `push_row` and `render` allocate; the proofs check it. Every call returns and none panics, as long as
 `push_row` gets a row that exists.
 
-`specs/Shapes.antt` has the shapes. `outline shape` is one definition for all: the dots of a shape that have a neighbour outside
+`specs/Shapes.antt` has the shapes. `outline shape` is one definition for rectangles, circles and ellipses: the dots of a shape that have a neighbour outside
 it, to the left, right, above or below. So an outline has no dot that its filled shape lacks.
 
 `topmost(layers: &[Canvas], column: u16, row: u16) -> Option<usize>` has the clause `IsTopmost layers.now column row result`:

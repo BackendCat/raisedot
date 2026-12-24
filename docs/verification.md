@@ -26,7 +26,7 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   moves no dot: the clause adds the dots of `segment` that are on the canvas and no others.
 - Every other shape has exactly the dots of its definition in `specs/Shapes.antt`: `box` and `oval` by one inequality each,
   `path` and `ring` by the segments of `line`, `area` by the ring and the odd number of sides to the left, and `outline` once
-  for all of them. The code works row by row and is much faster than the definitions; the proofs join the two.
+  for `box` and `oval`. The code works row by row and is much faster than the definitions; the proofs join the two.
 - A curve is a row of segments through points of the exact curve, each rounded to the nearest dot, a half upwards. How many
   segments there are follows from how far the controls bend. The rule is chosen so that a segment strays from the true curve by
   a quarter of a dot at most in `x` and a quarter in `y`, before rounding; that bound is a known estimate for such curves, and
@@ -183,7 +183,7 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 
 | Step | What it runs | Needs |
 |---|---|---|
-| `docs` | the documents show the examples as they are, and the picture in the README is what `examples/clock` prints | `python3` |
+| `docs` | the documents show the examples as they are, and the picture in the README is what `examples/evening` prints | `python3` |
 | `rules` | no build rule turns proofs off, except `tests/plain`, which is run and not proved | `grep` |
 | `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures and frames, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |

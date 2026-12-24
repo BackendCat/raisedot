@@ -8,7 +8,9 @@ Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle):
 
 Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview that you build from source, which takes hours: see [Install](#install).
 
-![A round clock face of teal dots with two amber hands, and the digits 12 and 10:10 in between.](docs/example.svg)
+![A sailing boat with two white sails and a red hull, all of dots, on a sea at sunset in blocks of colour. Three birds are curves, and a line of text says: shapes, pictures and text in cells.](docs/evening.svg)
+
+[`examples/evening`](examples/evening) prints this.
 
 ## Example
 
@@ -34,7 +36,7 @@ fn main() {
 }
 ```
 
-It prints eight lines of characters, in the colours of the picture above:
+It prints eight lines of characters, a teal clock face with amber hands:
 
 ```text
    ⡠⠔⠒⠉⠉⠉⠑⠒⠤⡀   
@@ -117,7 +119,7 @@ A look is one function from a `Picture` to what shows it. [`examples/looks`](exa
 
 | Look | Call | What it keeps |
 |---|---|---|
-| Blocks | `Frame::blocks(&picture)` | Two colours in each cell, the most detail that characters have |
+| Blocks | `Frame::blocks(&picture)` | Two colours in each cell, the most colour that characters have |
 | Dots | `Frame::dots(&picture)` | The light of each pixel as dots, and one colour in each cell |
 | Letters | `Frame::ascii(&picture, ASCII_RAMP)` | One brightness and one colour in each cell. The ramp can be yours |
 | Lines | `view.lines(&model, camera)` of the crate `solid` | The outline and sharp edges of a model, for `Canvas::line` |
@@ -137,7 +139,11 @@ for frame in frames {
 }
 ```
 
-The first `show` returns the whole frame, each later one only the cells that changed, and an unchanged frame gives an empty text. Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, when the user asks with Ctrl+L, and at every change of the window's size, even if the frame stays as large as it was. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
+The first `show` returns the whole frame, each later one only the cells that changed, and an unchanged frame gives an empty text.
+
+**A whole frame clears the whole display first.** So print `\x1b[?1049h` at the start, which gives your program a screen of its own, and `\x1b[?1049l` at the end, which brings the old one back. For a few lines among others, such as a progress bar, print `frame.render()` instead.
+
+Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, when the user asks with Ctrl+L, and at every change of the window's size, even if the frame stays as large as it was. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
 
 ## In a TUI
 
@@ -187,7 +193,7 @@ A proof compares the code with a written description: here `Lib`, `Shapes`, `Fra
 - No sixel images, and no octants, the finer blocks of Unicode 16, which few fonts have yet.
 - Each character has to be one column wide. Most Chinese characters and emoji are two, and shift the rest of their row.
 - Colours are 24-bit, with no fallback for terminals of 256 colours.
-- That promise is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
+- The promise of `show` is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
 - `Canvas::push_row` has a condition, `row < canvas.rows()`. A build with proofs refuses a caller that could break it.
 - A program that runs out of memory or stack aborts.
 - The Rattle compiler is not itself verified. Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what you trust.
