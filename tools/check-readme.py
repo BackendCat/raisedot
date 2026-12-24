@@ -1,10 +1,13 @@
-"""Checks that the README shows the examples and their output exactly as the files have them."""
+"""Checks that the documents show the examples and their output exactly as the files have them."""
 import pathlib
 
-shown = ('examples/hello/src/main.rt', 'examples/hello/expected.txt',
-         'examples/framed/src/main.rt', 'examples/framed/proofs/Lib.antt', 'examples/framed/expected.txt')
-readme = pathlib.Path('README.md').read_text()
-missing = [name for name in shown if f'\n{pathlib.Path(name).read_text()}```\n' not in readme]
-if missing:
-    raise SystemExit(f'README.md does not show {", ".join(missing)} as it is')
-print('the README shows the examples and their output as they are')
+shown = {
+    'README.md': ('examples/hello/src/main.rt', 'examples/hello/expected.txt'),
+    'docs/verification.md': ('examples/framed/src/main.rt', 'examples/framed/proofs/Lib.antt', 'examples/framed/expected.txt'),
+}
+for document, names in shown.items():
+    text = pathlib.Path(document).read_text()
+    missing = [name for name in names if f'\n{pathlib.Path(name).read_text()}```\n' not in text]
+    if missing:
+        raise SystemExit(f'{document} does not show {", ".join(missing)} as it is')
+print('README.md and docs/verification.md show the examples and their output as they are')
