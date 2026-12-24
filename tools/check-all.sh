@@ -55,7 +55,8 @@ step_antt() {
 
 step_plain() {
   command -v cargo >/dev/null && command -v python3 >/dev/null || { echo "no cargo or python3"; return $skipped; }
-  tools/plain-rust.sh && python3 tools/check-braille-names.py && (cd tests/oracle && cargo test --offline) || return 1
+  tools/plain-rust.sh && python3 tools/check-braille-names.py && python3 tools/check-columns.py \
+    && (cd tests/oracle && cargo test --offline) || return 1
   (cd tests/oracle && cargo run --offline --quiet) | cmp - tests/plain/src/expected.txt
 }
 
@@ -83,6 +84,7 @@ step_proved() {
   for example in clock evening framed hello looks moving prove shader; do
     "$bin/examples/$example/$example" | cmp - "$repo/examples/$example/expected.txt" || return 1
   done
+  "$bin/examples/stream/stream" 4 4 <"$repo/examples/stream/frames.rgb" | cmp - "$repo/examples/stream/expected.txt"
 }
 
 step_refused() {

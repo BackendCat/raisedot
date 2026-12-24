@@ -1,0 +1,42 @@
+//! A film in the terminal, from frames of raw RGB on standard input. Try it with one that ffmpeg draws:
+//!
+//!     ffmpeg -nostdin -v fatal -re -f lavfi -i testsrc=size=1280x720:rate=25 -f rawvideo -pix_fmt rgb24 - | stream 1280 720
+
+#![dialect(Rust)]
+
+use raisedot::{Frame, PixelFormat, RawPixels, Screen};
+use std::io::{self, Read, Write};
+use std::signal::{Signal, Signals};
+use std::{env, process, thread};
+
+fn main() {
+    let mut sizes = env::args().skip(1).filter_map(|word| word.parse::<u16>().ok()).filter(|&size| size > 0);
+    let (Some(width), Some(height)) = (sizes.next(), sizes.next()) else {
+        eprintln!("usage: stream WIDTH HEIGHT < FRAMES");
+        process::exit(2);
+    };
+
+    // Ctrl+C would end the program at once, and leave the terminal without its screen and its cursor.
+    let interrupt = Signals::new(&[Signal::Interrupt]).unwrap();
+    thread::spawn(move || {
+        interrupt.wait().unwrap();
+        // The lock keeps a frame from following.
+        let mut terminal = io::stdout().lock();
+        terminal.write_all(Screen::LEAVE.as_bytes()).unwrap();
+        terminal.flush().unwrap();
+        process::exit(130);
+    });
+
+    let row_bytes = width as usize * PixelFormat::Rgb.bytes();
+    let mut bytes = vec![0; height as usize * row_bytes];
+    let mut screen = Screen::new();
+    print!("{}", Screen::ENTER);
+    while io::stdin().read_exact(&mut bytes).is_ok() {
+        let film = RawPixels { bytes: &bytes, width, height, row_bytes, format: PixelFormat::Rgb };
+        // A terminal of 80 by 24 cells has room for this.
+        let Some(picture) = film.fitted(160, 96) else { break };
+        print!("{}", screen.show(Frame::blocks(&picture)));
+        io::stdout().flush().unwrap();
+    }
+    print!("{}", Screen::LEAVE);
+}

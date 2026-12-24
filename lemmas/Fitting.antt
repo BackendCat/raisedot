@@ -1,8 +1,7 @@
 -- The size of a fitted picture is within the one that was asked for.
 
-from Prim.Native.Nat use ℕ, max, ◌*◌, ◌/◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌≤◌
 from Rattle.raisedot.specs.Frames use fitted_size
-from std.Path use ◌≡◌
 
 pub fitted_fits : (own_width own_height width height : ℕ)
     → let size = fitted_size own_width own_height width height in
