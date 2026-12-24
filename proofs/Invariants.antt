@@ -10,14 +10,16 @@ from Rattle.raisedot.crate.given use
     picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
     line-impl-Canvas-line-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
-    shape-impl-Canvas-span_around-given, topmost-given
+    shape-impl-Canvas-span_around-given, topmost-given, polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given,
+    polygon-stretch-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Line use before
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
+from Rattle.raisedot.crate.proofs.Polygon use FilledUpTo, StretchLeft, TrailLeft
 from Rattle.raisedot.crate.proofs.Raster use CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, TopmostUpTo, WritesUpTo, scanned
 from Rattle.raisedot.specs.Frames use Tints, shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, oval, outline, pieces, run
-from RattleIntegers.Integer use ◌+ℤ◌
+from RattleIntegers.Integer use magnitude, pos, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
 from native.List use length
 from std.List use ◌++◌
 from std.Bool use false, true
@@ -169,4 +171,31 @@ dither-impl-Canvas-dither = record {
       Draws (before true (shade now.args.picture.now) now.y) now.args.self.old now.self.old;
   loop-x = λ now.
       Draws (scanned (shade now.args.picture.now) now.x now.y) now.args.self.old now.self.old;
+}
+
+-- ---- Polygons
+
+abbrev pub polygon-impl-Canvas-trail {𝓁} : polygon-impl-Canvas-trail-given {𝓁, _}
+polygon-impl-Canvas-trail = record {
+  loop-to = λ now.
+      TrailLeft now.args.start now.from now.args.points.now now.to-iterator now.args.self.old
+        now.self.old;
+}
+
+abbrev pub polygon-stretch {𝓁} : polygon-stretch-given {𝓁, _}
+polygon-stretch = record {
+  loop-to = λ now.
+      StretchLeft now.from now.args.points.now now.to-iterator now.args.x now.args.y now.args.limit
+        now.is_inside now.end;
+}
+
+abbrev pub polygon-impl-Canvas-fill_polygon {𝓁} : polygon-impl-Canvas-fill_polygon-given {𝓁, _}
+polygon-impl-Canvas-fill_polygon = record {
+  loop-y = λ now.
+      Draws (FilledUpTo now.args.points.now (pos 0) now.y) now.args.self.old now.self.old;
+  loop-x = λ now.
+      (pos 0 ≤ℤ now.x)
+      × (now.x ≤ℤ now.width)
+      × Draws (FilledUpTo now.args.points.now now.x now.y) now.args.self.old now.self.old;
+  loop-x-measure = λ now. magnitude (now.width -ℤ now.x);
 }

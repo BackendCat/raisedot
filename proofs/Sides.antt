@@ -1,0 +1,59 @@
+-- The goals of polygons that the default tactic leaves.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Sides ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from Rattle.raisedot.crate.needs use
+    polygon-crossing-cast-result-then-upper-lower-2-goal,
+    polygon-impl-Canvas-polygon-returns-goal, polygon-impl-Canvas-trail-loop-to-preserved-goal,
+    polygon-impl-Canvas-trail-returns-goal, polygon-stretch-loop-to-init-goal
+from Rattle.raisedot.crate.proofs.Joining use draws_nothing
+from Rattle.raisedot.crate.proofs.Polygon use
+    crossing_between, enclosed_from_last, lands, ring_from_last, ring_of_none, trail_done, trail_next
+from Rattle.raisedot.specs use Draws
+from Rattle.raisedot.specs.Shapes use ring
+from RattleIntegers.Integer use magnitude, pos, ◌-ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from std.List use []
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub polygon-impl-Canvas-polygon-returns {𝓁} : polygon-impl-Canvas-polygon-returns-goal {𝓁}
+polygon-impl-Canvas-polygon-returns known =
+    elim known.if-len-gt0.branch [
+      | inl way ↦
+          ring_from_last known.args.points.now way.element-points.value known.args.self.old known.args.self.new
+            (rw way.len-then-len-gt0.ensures.value at way.element-points.is) way.trail.ensures.value
+      | inr way ↦ rw way.end-self (ring_of_none known.args.points.now known.args.self.old (rw known.len.ensures.value at way.if-len-gt0.is))
+    ]
+
+pub polygon-impl-Canvas-trail-loop-to-preserved {𝓁} : polygon-impl-Canvas-trail-loop-to-preserved-goal {𝓁}
+polygon-impl-Canvas-trail-loop-to-preserved known =
+    let taken = (rw known.in-Some.is at known.next.ensures.value).lower in
+    trail_next known.args.start known.loop-to.from known.in-Some.field-0.now known.args.points.now known.borrow-next.new
+      known.args.self.old known.loop-to.self known.borrow-line.new (rw taken at known.loop-to.invariant) known.line.ensures.value
+
+pub polygon-impl-Canvas-trail-returns {𝓁} : polygon-impl-Canvas-trail-returns-goal {𝓁}
+polygon-impl-Canvas-trail-returns known =
+    let taken = (rw known.in-None.is at known.next.ensures.value).lower in
+    rw known.end-self
+      (trail_done known.args.start known.loop-to.from known.args.points.now known.args.self.old known.loop-to.self
+        (rw taken.0 at known.loop-to.invariant))
+
+pub polygon-stretch-loop-to-init {𝓁} : polygon-stretch-loop-to-init-goal {𝓁}
+polygon-stretch-loop-to-init known =
+    rw known.into_iter.ensures.value
+      (known.requires, grind only (integers),
+        λ at _ _.
+          enclosed_from_last known.args.points.now known.element-points.value at known.args.y
+            (rw known.len-2.ensures.value at known.element-points.is))
+
+pub polygon-crossing-cast-result-then-upper-lower-2 {𝓁} : polygon-crossing-cast-result-then-upper-lower-2-goal {𝓁}
+polygon-crossing-cast-result-then-upper-lower-2 known =
+    let few : (known.moved.result + known.height.result - 1) / known.height.result
+        ≤ magnitude (known.args.lower.0 -ℤ known.args.upper.0) =
+        rw (known.moved.is, known.height.is, known.abs_diff.ensures.value, known.abs_diff-2.ensures.value, known.abs_diff-3.ensures.value)
+          (crossing_between known.args.upper.0 known.args.upper.1 known.args.lower.0 known.args.lower.1 known.args.y
+            known.if-upper-lower.is known.requires.0 known.requires.1) in
+    let within = lands _ _ _ known.if-upper-lower.is few in
+    (grind only (integers, within, known.ranges.upper-field-0), grind only (integers, within, known.ranges.lower-field-0))

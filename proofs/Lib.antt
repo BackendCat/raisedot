@@ -10,8 +10,10 @@ pub mod Joining
 pub mod Line
 pub mod Oval
 pub mod Picture
+pub mod Polygon
 pub mod Raster
 pub mod Rows
 pub mod Shape
+pub mod Sides
 
 pub ruleset default_tactic = (with_powers, append-nil, append_assoc, cell_index, text_length)
