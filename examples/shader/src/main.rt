@@ -33,11 +33,10 @@ fn main() {
     }
 
     let mut screen = Screen::new();
-    print!("{}", Screen::ENTER);
     for step in 0..120u8 {
         print!("{}", screen.show(frame(step as f32 / 30.0)));
         io::stdout().flush().unwrap();
         sleep(Duration::from_millis(33));
     }
-    print!("{}", Screen::LEAVE);
+    println!();
 }
