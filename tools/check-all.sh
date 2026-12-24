@@ -80,7 +80,7 @@ step_proved() {
   bin=$($bazel info bazel-bin)/$out
   "$bin/tests/app/app" || { echo "the test program exited with $?"; return 1; }
   "$bin/tests/demo/demo" | cmp - "$repo/tests/demo/expected.txt" || return 1
-  for example in clock framed hello looks moving prove shader; do
+  for example in clock evening framed hello looks moving prove shader; do
     "$bin/examples/$example/$example" | cmp - "$repo/examples/$example/expected.txt" || return 1
   done
 }
