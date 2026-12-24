@@ -1,0 +1,13 @@
+diff --git a/src/raw.rt b/src/raw.rt
+index b2924bf..9a8d087 100644
+--- a/src/raw.rt
++++ b/src/raw.rt
+@@ -84,7 +84,7 @@ impl RawPixels<'_> {
+         requires has { HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format) }
+         requires inside { (x < self.now.width) × (y < self.now.height) }
+     {
+-        let start = y as usize * self.row_bytes + x as usize * self.format.bytes();
++        let start = y as usize * (self.width as usize * self.format.bytes()) + x as usize * self.format.bytes();
+         let (first, green, last) = (self.bytes[start], self.bytes[start + 1], self.bytes[start + 2]);
+         match self.format {
+             PixelFormat::Rgb => Rgb::new(first, green, last),

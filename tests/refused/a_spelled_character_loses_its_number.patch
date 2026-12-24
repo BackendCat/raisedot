@@ -1,0 +1,13 @@
+diff --git a/src/columns.rt b/src/columns.rt
+index d2c2838..e59da07 100644
+--- a/src/columns.rt
++++ b/src/columns.rt
+@@ -16,7 +16,7 @@ pub fn one_column(text: &str) -> String
+         if is_one_column(symbol) {
+             shown.push(symbol);
+         } else {
+-            spell(symbol.escape_unicode(), &mut shown);
++            spell('?'.escape_unicode(), &mut shown);
+         }
+     }
+     shown

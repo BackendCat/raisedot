@@ -1,0 +1,12 @@
+diff --git a/src/columns.rt b/src/columns.rt
+index d2c2838..9a30704 100644
+--- a/src/columns.rt
++++ b/src/columns.rt
+@@ -43,6 +43,7 @@ fn is_one_column(symbol: char) -> bool
+         0x400..=0x482 | 0x48a..=0x52f => true,
+         // Dashes, quotes, a bullet, an ellipsis, and the signs for euro and number.
+         0x2010..=0x2015 | 0x2018..=0x201f | 0x2022 | 0x2026 | 0x20ac | 0x2116 => true,
++        0x4e00..=0x9fff => true,
+         _ => false,
+     }
+ }

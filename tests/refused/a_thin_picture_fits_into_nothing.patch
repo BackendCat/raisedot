@@ -1,0 +1,13 @@
+diff --git a/src/picture.rt b/src/picture.rt
+index 769c8be..43e07cc 100644
+--- a/src/picture.rt
++++ b/src/picture.rt
+@@ -164,7 +164,7 @@ pub(crate) fn fitted_size(own_width: u16, own_height: u16, width: u16, height: u
+     let across = own_width as u32 * height as u32;
+     let down = own_height as u32 * width as u32;
+     if across <= down {
+-        ((across / own_height as u32).max(1) as u16, height)
++        ((across / own_height as u32) as u16, height)
+     } else {
+         (width, (down / own_width as u32).max(1) as u16)
+     }

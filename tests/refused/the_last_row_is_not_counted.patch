@@ -1,0 +1,13 @@
+diff --git a/src/raw.rt b/src/raw.rt
+index b2924bf..66cf6de 100644
+--- a/src/raw.rt
++++ b/src/raw.rt
+@@ -75,7 +75,7 @@ impl RawPixels<'_> {
+             return true;
+         }
+         match self.row_bytes.checked_mul(self.height as usize - 1) {
+-            Some(before) => before <= self.bytes.len() && row <= self.bytes.len() - before,
++            Some(before) => before <= self.bytes.len(),
+             None => false,
+         }
+     }

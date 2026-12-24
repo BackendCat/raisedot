@@ -1,0 +1,13 @@
+diff --git a/src/screen.rt b/src/screen.rt
+index a132eff..f840075 100644
+--- a/src/screen.rt
++++ b/src/screen.rt
+@@ -226,7 +226,7 @@ impl Pen {
+         ensures { (self.new.out ≡ self.old.out ++ of_natural number) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+     {
+         if number >= 10 {
+-            self.number(number / 10);
++            self.number(number / 100);
+         }
+         self.out.push((b'0' + (number % 10) as u8) as char);
+     }

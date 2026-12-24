@@ -23,3 +23,10 @@ show_forgets_that_the_cursor_stayed_behind | refused | `known.loop-column.is_in_
 ink_is_sent_as_paper | refused | `screen-impl-Pen-take_ink` has goals
 show_sends_no_change_at_all | refused | goal returns-then-is_known
 a_control_character_is_sent | refused | `frame-impl-Cell-look` has goals
+a_short_row_is_taken | refused | `raw-impl-RawPixels-has_all` has goals
+the_last_row_is_not_counted | refused | `raw-impl-RawPixels-has_all` has goals
+rows_are_read_without_their_gaps | builds | -
+a_thin_picture_fits_into_nothing | refused | `picture-fitted_size` has goals
+a_wide_character_counts_as_one_column | refused | `columns-is_one_column` has goals
+a_spelled_character_loses_its_number | refused | encode_all .unicode 63.
+a_number_loses_a_digit | refused | it asks for .known.args.self.new.out
