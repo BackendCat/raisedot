@@ -23,10 +23,15 @@ class "<b>solid</b>, a crate of its own" as Solid {
   models, camera, light
   $dim("render, View::lines")
 }
+class "<b>pixels</b>, a crate of its own" as Pixels {
+  images for kitty's protocol
+  $dim("Projector::show")
+}
 
 Solid --> Picture : render(..).into_picture()
 Picture --> Canvas : dither
 Picture --> Frame : blocks, dots, ascii
+Picture --> Pixels : show(&picture, ..)
 Canvas --> Frame : draw(&canvas, ink)
 Frame --> Screen : show(frame)
 @enduml

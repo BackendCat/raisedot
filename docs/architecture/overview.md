@@ -25,7 +25,7 @@ Each type is made from the one before it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/img/dark/parts.svg">
-  <img src="diagrams/img/light/parts.svg" alt="Five types. The crate solid, with models, camera and light, makes a Picture, a colour for each pixel. A Picture becomes a Canvas of dots by dither, or a Frame by blocks, dots and ascii. A Canvas goes into a Frame, a character and two colours for each cell, by draw. A Frame goes to a Screen, which remembers the frame that the terminal shows, by show.">
+  <img src="diagrams/img/light/parts.svg" alt="Four types and two crates beside them. The crate solid, with models, camera and light, makes a Picture, a colour for each pixel. A Picture becomes a Canvas of dots by dither, an image in the crate pixels by show, or a Frame by blocks, dots and ascii. A Canvas goes into a Frame, a character and two colours for each cell, by draw. A Frame goes to a Screen, which remembers the frame that the terminal shows, by show.">
 </picture>
 
 Why there are four and not one:
