@@ -81,9 +81,11 @@ impl Frame {
     {
         let mut column = column;
         for symbol in text.chars() {
-            let paper = self.at(column, row).paper;
-            self.put(column, row, Cell { symbol, ink, paper });
-            column = column.saturating_add(1);
+            if column < self.columns {
+                let paper = self.at(column, row).paper;
+                self.put(column, row, Cell { symbol, ink, paper });
+                column += 1;
+            }
         }
     }
 
@@ -124,11 +126,9 @@ impl Frame {
     pub fn paste(&mut self, column: u16, row: u16, other: &Frame)
         ensures { Pastes column row other.now self.old self.new }
     {
-        for down in 0..other.rows {
-            for across in 0..other.columns {
-                if let (Some(column), Some(row)) = (column.checked_add(across), row.checked_add(down)) {
-                    self.put(column, row, other.at(across, down));
-                }
+        for down in 0..other.rows.min(self.rows.saturating_sub(row)) {
+            for across in 0..other.columns.min(self.columns.saturating_sub(column)) {
+                self.put(column + across, row + down, other.at(across, down));
             }
         }
     }

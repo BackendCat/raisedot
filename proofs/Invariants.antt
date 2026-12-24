@@ -10,11 +10,11 @@ from Rattle.raisedot.crate.given use
     picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
     line-impl-Canvas-line-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
-    shape-impl-Canvas-span_around-given
+    shape-impl-Canvas-span_around-given, topmost-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Line use before
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
-from Rattle.raisedot.crate.proofs.Raster use CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, WritesUpTo, scanned
+from Rattle.raisedot.crate.proofs.Raster use CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, TopmostUpTo, WritesUpTo, scanned
 from Rattle.raisedot.specs.Frames use Tints, shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, oval, outline, pieces, run
 from RattleIntegers.Integer use ◌+ℤ◌
@@ -106,6 +106,12 @@ picture-impl-Picture-scaled = record {
 }
 
 -- ---- Frames
+
+abbrev pub topmost {𝓁} : topmost-given {𝓁, _}
+topmost = record {
+  loop-i = λ now.
+      TopmostUpTo now.i now.args.layers.now now.args.column now.args.row now.found;
+}
 
 abbrev pub frame-impl-Frame-write {𝓁} : frame-impl-Frame-write-given {𝓁, _}
 frame-impl-Frame-write = record {

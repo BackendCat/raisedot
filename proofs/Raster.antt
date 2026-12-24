@@ -1,174 +1,26 @@
 -- Loops that go over a rectangle row by row and change one cell or one pixel at a time.
 
-from Prim.Native.Nat use min, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌
-from Rattle.core.specs.Text.Utf8 use encode_all
+from Prim.Native.Nat use bit_or, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Text.Utf8 use encode, encode_all
 from Rattle.raisedot.specs.Frames use
-    Changes, Grid, Paints, Pixels, Puts, Tints, Writes, black, cell_at, has_dot, joined, on_frame, on_picture, pixel_at, symbol_at
+    Changes, Grid, IsTopmost, Paints, Pixels, Puts, Tints, Writes, black, cell_at, even, has_dot, joined, on_frame, on_picture, pixel_at, symbol_at
 from Rattle.raisedot.specs use Image
 from Rattle.raisedot.types use colour-Rgb, frame-Cell
+from Rattle.raisedot.crate.proofs.Rows use in_list
 from RattleIntegers.Integer use eqb_ℤ, ltb_ℤ,  pos, ℤ, ◌+ℤ◌
 from RattleIntegers.Proofs.Integer use integers
+from native.Bits use bit_or-div-two-pow, bit_or-mod-two-pow
 from native.Bool use eqb, leb, ltb
 from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌, ◌||◌
-from native.List use length
-from std.List use List, ◌++◌
-from std.Logic use inl, inr, ◌⊎◌
-from std.Option use Option
+from native.List use elements, get_elem?, get_elem?-eq-none, get_or, get_or-replicate, length, lengths
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 -- The places before `(column, row)`, in the order of reading.
 abbrev pub raster : (column row : ℕ) → (i j : ℕ) → Bool
 raster column row i j = ltb j row || (eqb j row && ltb i column)
-
--- ---- Frames
-
-pub changes_none : (is_there : (column row : ℕ) → Bool) (new : (column row : ℕ) → frame-Cell) (it : Grid)
-    → ((i j : ℕ) → on_frame it i j ≡ true → is_there i j ≡ false)
-    → Changes is_there new it it
-changes_none is_there new it never =
-    (refl, refl, λ i j. by_cases (on_frame it i j) (is_there i j) (new i j) (cell_at it i j) (never i j))
-  where
-    by_cases : (inside there : Bool) (new was : frame-Cell)
-        → (inside ≡ true → there ≡ false)
-        → was ≡ cond (inside && there) new was
-    by_cases false there new was _ = refl
-    by_cases true false new was _ = refl
-    by_cases true true new was never = absurd (false≢true (sym (never refl)))
-
-pub changes_as : (one other : (column row : ℕ) → Bool) (new : (column row : ℕ) → frame-Cell) (before after : Grid)
-    → Changes one new before after
-    → ((i j : ℕ) → on_frame before i j ≡ true → one i j ≡ other i j)
-    → Changes other new before after
-changes_as one other new before after changed same =
-    (changed.0, changed.1,
-      λ i j.
-        changed.2 i j
-        ∙ by_cases (on_frame before i j) (one i j) (other i j) (new i j) (cell_at before i j) (same i j))
-  where
-    by_cases : (inside one other : Bool) (new was : frame-Cell)
-        → (inside ≡ true → one ≡ other)
-        → cond (inside && one) new was ≡ cond (inside && other) new was
-    by_cases false one other new was _ = refl
-    by_cases true one other new was same = ap (λ there. cond there new was) (same refl)
-
--- One more cell.
-pub changes_more : (is_there : (column row : ℕ) → Bool) (new : (column row : ℕ) → frame-Cell)
-    (before now after : Grid) (column row : ℕ) (cell : frame-Cell)
-    → Changes is_there new before now
-    → Puts column row cell now after
-    → cell ≡ new column row
-    → Changes (λ i j. is_there i j || (eqb i column && eqb j row)) new before after
-changes_more is_there new before now after column row cell changed round is_new =
-    (changed.0 ∙ round.0, changed.1 ∙ round.1,
-      λ i j.
-        round.2 i j
-        ∙ by_cases (on_frame before i j) (is_there i j) (on_frame now i j) (eqb i column && eqb j row) (new i j)
-            (cell_at now i j) (cell_at before i j) (rw (changed.0, changed.1) refl) (changed.2 i j)
-            (λ here. is_new ∙ sym (at_place i j here)))
-  where
-    at_place : (i j : ℕ) → (eqb i column && eqb j row) ≡ true → new i j ≡ new column row
-    at_place i j here =
-        let same : (i ≡ column) × (j ≡ row) = grind only (here) in rw (same.0, same.1) refl
-
-    by_cases : (inside there still_inside here : Bool) (put seen was : frame-Cell)
-        → still_inside ≡ inside
-        → seen ≡ cond (inside && there) put was
-        → (here ≡ true → cell ≡ put)
-        → cond (still_inside && here) cell seen ≡ cond (inside && (there || here)) put was
-    by_cases false there still_inside here put seen was same is_seen _ = rw same is_seen
-    by_cases true true still_inside false put seen was same is_seen _ = rw same is_seen
-    by_cases true false still_inside false put seen was same is_seen _ = rw same is_seen
-    by_cases true true still_inside true put seen was same is_seen is_put = rw same (is_put refl)
-    by_cases true false still_inside true put seen was same is_seen is_put = rw same (is_put refl)
-
--- A cell that no round has reached is what it was.
-pub still : (is_there : (column row : ℕ) → Bool) (new : (column row : ℕ) → frame-Cell) (before now : Grid) (i j : ℕ)
-    → Changes is_there new before now
-    → is_there i j ≡ false
-    → cell_at now i j ≡ cell_at before i j
-still is_there new before now i j changed never =
-    changed.2 i j ∙ by_cases (on_frame before i j) (is_there i j) (new i j) (cell_at before i j) never
-  where
-    by_cases : (inside there : Bool) (new was : frame-Cell)
-        → there ≡ false
-        → cond (inside && there) new was ≡ was
-    by_cases false there new was _ = refl
-    by_cases true there new was is = rw is refl
-
-pub tints_more : (before now after : Grid) (column row : ℕ) (cell : frame-Cell)
-    → Tints before now
-    → Puts column row cell now after
-    → cell.symbol ≡ (cell_at now column row).symbol
-    → cell.paper ≡ (cell_at now column row).paper
-    → Tints before after
-tints_more before now after column row cell tinted round same_symbol same_paper =
-    (tinted.0 ∙ round.0, tinted.1 ∙ round.1,
-      λ i j. ap (λ it. it.symbol) (round.2 i j) ∙ keeps (λ it. it.symbol) i j same_symbol ∙ tinted.2 i j,
-      λ i j. ap (λ it. it.paper) (round.2 i j) ∙ keeps (λ it. it.paper) i j same_paper ∙ tinted.3 i j)
-  where
-    by_cases : {B : Type 0} (field : frame-Cell → B) (inside here : Bool) (seen : frame-Cell)
-        → (here ≡ true → field cell ≡ field seen)
-        → field (cond (inside && here) cell seen) ≡ field seen
-    by_cases field false here seen _ = refl
-    by_cases field true false seen _ = refl
-    by_cases field true true seen same = same refl
-
-    keeps : {B : Type 0} (field : frame-Cell → B) (i j : ℕ)
-        → field cell ≡ field (cell_at now column row)
-        → field (cond (on_frame now i j && (eqb i column && eqb j row)) cell (cell_at now i j)) ≡ field (cell_at now i j)
-    keeps field i j same =
-        by_cases field (on_frame now i j) (eqb i column && eqb j row) (cell_at now i j)
-          (λ here.
-            let place : (i ≡ column) × (j ≡ row) = grind only (here) in
-            rw (place.0, place.1) same)
-
-pub tints_none : (it : Grid) → Tints it it
-tints_none it = (refl, refl, λ _ _. refl, λ _ _. refl)
-
--- ---- The order of reading
-
-pub raster_start : (i j : ℕ) → raster 0 0 i j ≡ false
-raster_start i j = grind
-
-pub raster_next : (column row i j : ℕ)
-    → (raster column row i j || (eqb i column && eqb j row)) ≡ raster (column + 1) row i j
-raster_next column row i j = grind
-
--- At the end of a row.
-pub raster_row : (column row i j : ℕ) → i < column → raster column row i j ≡ raster 0 (row + 1) i j
-raster_row column row i j inside = grind
-
-pub raster_ahead : (column row : ℕ) → raster column row column row ≡ false
-raster_ahead column row = grind
-
-pub raster_end : (column row i j : ℕ) → j < row → raster column row i j ≡ true
-raster_end column row i j inside = grind
-
--- ---- Pictures
-
-pub painted_there : (before after : Pixels) (x y : ℕ) (colour : colour-Rgb)
-    → Paints (pos x) (pos y) colour before after
-    → on_picture before x y ≡ true
-    → pixel_at after (pos x) (pos y) ≡ colour
-painted_there before after x y colour painted inside =
-    painted.2 x y ∙ rw (inside, same_place x y) refl
-  where
-    same_place : (x y : ℕ) → (eqb_ℤ (pos x) (pos x) && eqb_ℤ (pos y) (pos y)) ≡ true
-    same_place x y = grind (integers)
-
-pub painted_elsewhere : (before after : Pixels) (x y i j : ℕ) (colour : colour-Rgb)
-    → Paints (pos x) (pos y) colour before after
-    → (eqb i x && eqb j y) ≡ false
-    → pixel_at after (pos i) (pos j) ≡ pixel_at before (pos i) (pos j)
-painted_elsewhere before after x y i j colour painted apart =
-    painted.2 i j ∙ by_cases (on_picture before i j) _ (pixel_at before (pos i) (pos j)) (other_place apart)
-  where
-    other_place : (eqb i x && eqb j y) ≡ false → (eqb_ℤ (pos i) (pos x) && eqb_ℤ (pos j) (pos y)) ≡ false
-    other_place apart = grind (integers)
-
-    by_cases : (inside here : Bool) (was : colour-Rgb) → here ≡ false → cond (inside && here) colour was ≡ was
-    by_cases false here was _ = refl
-    by_cases true here was is = rw is refl
 
 -- ---- What the loops keep
 
@@ -211,5 +63,233 @@ abbrev pub WritesUpTo : (rest : List ℕ) (at column row : ℕ) (text : List ℕ
 WritesUpTo rest at column row text ink before now =
     (done : List ℕ)
     × (text ≡ encode_all done ++ rest)
-    × (at ≡ min (column + length done) 0xffff)
+    × ((at ≡ column + length done) ⊎ ((before.columns ≤ at) × (at ≤ column + length done)))
     × Writes column row done ink before now
+
+encode_more : (done : List ℕ) (c : ℕ) → encode_all (done ++ [ c ]) ≡ encode_all done ++ encode c
+encode_more [] c = append-nil (encode c)
+encode_more (first ∷ done) c = ap (λ rest. encode first ++ rest) (encode_more done c) ∙ sym (append_assoc (encode first) (encode_all done) (encode c))
+
+text_more : (done text rest : List ℕ) (c : ℕ)
+    → text ≡ encode_all done ++ (encode c ++ rest)
+    → text ≡ encode_all (done ++ [ c ]) ++ rest
+text_more done text rest c is =
+    is ∙ sym (append_assoc (encode_all done) (encode c) rest) ∙ ap (λ front. front ++ rest) (sym (encode_more done c))
+
+-- One cell of a text, in the frame before and after a round.
+abbrev pub written_at : (column row : ℕ) (symbols : List ℕ) (ink : Option colour-Rgb) (inside : Bool) (was : frame-Cell) (i j : ℕ) → frame-Cell
+written_at column row symbols ink inside was i j =
+    cond (inside && (eqb j row && (leb column i && ltb (i - column) (length symbols))))
+      (record { symbol = get_or symbols (i - column) 0x20; ink = ink; paper = was.paper }) was
+
+written_last : (column row c : ℕ) (done : List ℕ) (ink : Option colour-Rgb) (inside : Bool) (was seen : frame-Cell)
+    → seen ≡ written_at column row done ink inside was (column + length done) row
+    → cond inside (record { symbol = c; ink = ink; paper = seen.paper }) seen
+      ≡ written_at column row (done ++ [ c ]) ink inside was (column + length done) row
+written_last column row c done ink inside was seen is_seen =
+    let old_test : (eqb row row && (leb column (column + length done) && ltb (column + length done - column) (length done))) ≡ false = grind in
+    let new_test : (eqb row row && (leb column (column + length done) && ltb (column + length done - column) (length (done ++ [ c ])))) ≡ true =
+        grind (lengths) in
+    let symbol : get_or (done ++ [ c ]) (column + length done - column) 0x20 ≡ c = grind (elements, lengths) in
+    let old : seen ≡ was = is_seen ∙ rw old_test (ignored inside _ was) in
+    rw (new_test, symbol, old) (last inside _ was)
+  where
+    ignored : (inside : Bool) (new was : frame-Cell) → cond (inside && false) new was ≡ was
+    ignored true new was = refl
+    ignored false new was = refl
+
+    last : (inside : Bool) (new was : frame-Cell) → cond inside new was ≡ cond (inside && true) new was
+    last true new was = refl
+    last false new was = refl
+
+written_else : (column row c i j : ℕ) (done : List ℕ) (ink : Option colour-Rgb) (inside : Bool) (was : frame-Cell)
+    → (inside ≡ true → j ≡ row → i ≢ column + length done)
+    → written_at column row done ink inside was i j ≡ written_at column row (done ++ [ c ]) ink inside was i j
+written_else column row c i j done ink false was apart = refl
+written_else column row c i j done ink true was apart =
+    let more : length (done ++ [ c ]) ≡ length done + 1 = grind only (lengths) in
+    let same_test : (eqb j row && (leb column i && ltb (i - column) (length (done ++ [ c ]))))
+        ≡ (eqb j row && (leb column i && ltb (i - column) (length done))) =
+        rw more (later (length done) (apart refl)) in
+    rw same_test (chosen _ (λ is. ap (λ symbol. record { symbol = symbol; ink = ink; paper = was.paper }) (kept is)))
+  where
+    later : (count : ℕ) → (j ≡ row → i ≢ column + count)
+        → (eqb j row && (leb column i && ltb (i - column) (count + 1)))
+          ≡ (eqb j row && (leb column i && ltb (i - column) count))
+    later count apart = grind
+
+    kept : (eqb j row && (leb column i && ltb (i - column) (length done))) ≡ true
+        → get_or done (i - column) 0x20 ≡ get_or (done ++ [ c ]) (i - column) 0x20
+    kept is =
+        let near : i - column < length done = grind only (is) in grind only (elements, near)
+
+    chosen : {one other : frame-Cell} (test : Bool) → (test ≡ true → one ≡ other) → cond test one was ≡ cond test other was
+    chosen true same = same refl
+    chosen false same = refl
+
+written_here : (before now next : Grid) (column row c : ℕ) (done : List ℕ) (ink : Option colour-Rgb) (cell : frame-Cell)
+    → Writes column row done ink before now
+    → Puts (column + length done) row cell now next
+    → cell ≡ record { symbol = c; ink = ink; paper = (cell_at now (column + length done) row).paper }
+    → cell_at next (column + length done) row
+      ≡ written_at column row (done ++ [ c ]) ink (on_frame before (column + length done) row)
+          (cell_at before (column + length done) row) (column + length done) row
+written_here before now next column row c done ink cell changed round is_cell =
+    let at : ℕ = column + length done in
+    let here : (eqb at at && eqb row row) ≡ true = grind in
+    let inside : (on_frame now at row && (eqb at at && eqb row row)) ≡ on_frame before at row =
+        rw (here, changed.0, changed.1) (always _) in
+    round.2 at row
+    ∙ ap (λ test. cond test cell (cell_at now at row)) inside
+    ∙ ap (λ cell. cond (on_frame before at row) cell (cell_at now at row)) is_cell
+    ∙ written_last column row c done ink (on_frame before at row) (cell_at before at row) (cell_at now at row) (changed.2 at row)
+  where
+    always : (test : Bool) → (test && true) ≡ test
+    always true = refl
+    always false = refl
+
+pub writes_more : (before now next : Grid) (at column row c : ℕ) (text rest : List ℕ) (ink : Option colour-Rgb) (cell : frame-Cell)
+    → WritesUpTo (encode c ++ rest) at column row text ink before now
+    → Puts at row cell now next
+    → cell ≡ record { symbol = c; ink = ink; paper = (cell_at now at row).paper }
+    → at < now.columns
+    → WritesUpTo rest (at + 1) column row text ink before next
+writes_more before now next at column row c text rest ink cell (done, is_text, is_at, changed) round is_cell inside =
+    let exact : at ≡ column + length done = grind only (is_at, inside, changed.0) in
+    (done ++ [ c ], text_more done text rest c is_text, inl (grind only (exact, lengths)),
+      (changed.0 ∙ round.0, changed.1 ∙ round.1,
+        λ i j.
+          let split : ((eqb i at && eqb j row) ≡ true) ⊎ ((eqb i at && eqb j row) ≡ false) = grind in
+          elim split [
+            | inl here ↦
+                let place : (i ≡ column + length done) × (j ≡ row) = grind only (here, exact) in
+                rw (place.0, place.1)
+                  (written_here before now next column row c done ink cell changed
+                    (subst (λ at. Puts at row cell now next) exact round)
+                    (subst (λ at. cell ≡ record { symbol = c; ink = ink; paper = (cell_at now at row).paper }) exact is_cell))
+            | inr other ↦
+                round.2 i j ∙ rw other (ignored (on_frame now i j)) ∙ changed.2 i j
+                ∙ written_else column row c i j done ink (on_frame before i j) (cell_at before i j)
+                    (λ _ is_row is_column. grind only (other, is_row, is_column, exact))
+          ]))
+  where
+    ignored : {seen : frame-Cell} (inside : Bool) → cond (inside && false) cell seen ≡ seen
+    ignored true = refl
+    ignored false = refl
+
+pub writes_past : (before now : Grid) (at column row c : ℕ) (text rest : List ℕ) (ink : Option colour-Rgb)
+    → WritesUpTo (encode c ++ rest) at column row text ink before now
+    → now.columns ≤ at
+    → WritesUpTo rest at column row text ink before now
+writes_past before now at column row c text rest ink (done, is_text, is_at, changed) outside =
+    let more : length (done ++ [ c ]) ≡ length done + 1 = grind only (lengths) in
+    let past : before.columns ≤ at = grind only (outside, changed.0) in
+    (done ++ [ c ], text_more done text rest c is_text, inr (past, grind only (is_at, more)),
+      (changed.0, changed.1,
+        λ i j.
+          changed.2 i j
+          ∙ written_else column row c i j done ink (on_frame before i j) (cell_at before i j)
+              (λ inside _ same. grind only (inside, same, is_at, past))))
+
+-- ---- Dots over dots
+
+pub joined_dots : (below dots : ℕ)
+    → 0x2800 ≤ below
+    → below ≤ 0x28ff
+    → 0x2800 ≤ dots
+    → dots ≤ 0x28ff
+    → (bit_or below dots ≡ joined below dots) × (bit_or below dots ≤ 0x28ff)
+joined_dots below dots from upto dots_from dots_upto =
+    let is_braille : (leb 0x2800 below && leb below 0x28ff) ≡ true = grind only (from, upto) in
+    let one : below / 2 ^ 8 ≡ 0x28 = omega only (from, upto) in
+    let other : dots / 2 ^ 8 ≡ 0x28 = omega only (dots_from, dots_upto) in
+    let high : bit_or below dots / 2 ^ 8 ≡ 0x28 = bit_or-div-two-pow 8 below dots ∙ rw (one, other) refl in
+    let low : bit_or below dots % 2 ^ 8 ≡ bit_or (below % 2 ^ 8) (dots % 2 ^ 8) = bit_or-mod-two-pow 8 below dots in
+    (rw is_braille (omega only (high, low)), omega only (high))
+
+-- ---- The topmost layer
+
+-- Among the layers before `end`.
+abbrev pub TopmostUpTo : (end : ℕ) → List Image → (column row : ℕ) → Option ℕ → Type 0
+TopmostUpTo end layers column row (some found) =
+    (found < end)
+    × ((it : Image) × (get_elem? layers found ≡ some it) × (has_dot it column row ≡ true))
+    × ((i : ℕ) (it : Image) → found < i → i < end → get_elem? layers i ≡ some it → has_dot it column row ≡ false)
+TopmostUpTo end layers column row none =
+    (i : ℕ) (it : Image) → i < end → get_elem? layers i ≡ some it → has_dot it column row ≡ false
+
+pub topmost_found : (layers : List Image) (i column row : ℕ) (it : Image)
+    → get_elem? layers i ≡ some it
+    → symbol_at it column row ≢ 0x2800
+    → TopmostUpTo (i + 1) layers column row (some i)
+topmost_found layers i column row it here dots =
+    (omega, (it, here, grind only (dots)), λ other _ above below _. absurd (omega only (above, below)))
+
+pub topmost_passed : (layers : List Image) (i column row : ℕ) (it : Image) (found : Option ℕ)
+    → TopmostUpTo i layers column row found
+    → get_elem? layers i ≡ some it
+    → symbol_at it column row ≡ 0x2800
+    → TopmostUpTo (i + 1) layers column row found
+topmost_passed layers i column row it (some found) (before, is, others) here dark =
+    (omega only (before), is, λ other layer above below at.
+      elim (split other below) [
+        | inl earlier ↦ others other layer above earlier at
+        | inr same ↦ dark_there same at
+      ])
+  where
+    split : (other : ℕ) → other < i + 1 → (other < i) ⊎ (other ≡ i)
+    split other below = omega
+
+    dark_there : {other : ℕ} {layer : Image} → other ≡ i → get_elem? layers other ≡ some layer → has_dot layer column row ≡ false
+    dark_there {other} {layer} same at =
+        let equal : it ≡ layer = cc (here, at, same) in subst (λ layer. has_dot layer column row ≡ false) equal (grind only (dark))
+topmost_passed layers i column row it none others here dark =
+    λ other layer below at.
+      elim (split other below) [
+        | inl earlier ↦ others other layer earlier at
+        | inr same ↦ dark_there same at
+      ]
+  where
+    split : (other : ℕ) → other < i + 1 → (other < i) ⊎ (other ≡ i)
+    split other below = omega
+
+    dark_there : {other : ℕ} {layer : Image} → other ≡ i → get_elem? layers other ≡ some layer → has_dot layer column row ≡ false
+    dark_there {other} {layer} same at =
+        let equal : it ≡ layer = cc (here, at, same) in subst (λ layer. has_dot layer column row ≡ false) equal (grind only (dark))
+
+pub topmost_all : (layers : List Image) (end column row : ℕ) (found : Option ℕ)
+    → TopmostUpTo end layers column row found
+    → length layers ≤ end
+    → IsTopmost layers column row found
+topmost_all layers end column row (some found) (_, is, others) all =
+    (is, λ i it above at. others i it above (inside i at) at)
+  where
+    inside : (i : ℕ) {it : Image} → get_elem? layers i ≡ some it → i < end
+    inside i at = grind (elements, get_elem?-eq-none)
+topmost_all layers end column row none others all = λ i it at. others i it (inside i at) at
+  where
+    inside : (i : ℕ) {it : Image} → get_elem? layers i ≡ some it → i < end
+    inside i at = grind (elements, get_elem?-eq-none)
+
+-- ---- Before the first round
+
+pub nothing_cropped : (it : Pixels) (left top : ℤ) (width height : ℕ)
+    → CroppedUpTo 0 0 it left top width height (even width height black)
+nothing_cropped it left top width height =
+    (refl, refl, λ i j across down.
+      let start : raster 0 0 i j ≡ false = grind in
+      let on : (ltb i width && ltb j height) ≡ true = grind only (across, down) in
+      rw (start, on) (get_or-replicate black black (width * height) (in_list i j width height across down)))
+
+pub nothing_written : (text : List ℕ) (column row : ℕ) (ink : Option colour-Rgb) (it : Grid)
+    → WritesUpTo text column column row text ink it it
+nothing_written text column row ink it =
+    ([], refl, inl omega,
+      (refl, refl, λ i j. by_cases (on_frame it i j) _ (cell_at it i j) (none_there i j)))
+  where
+    none_there : (i j : ℕ) → (eqb j row && (leb column i && ltb (i - column) (let none : List ℕ = [] in length none))) ≡ false
+    none_there i j = grind
+
+    by_cases : (inside there : Bool) {new : frame-Cell} (was : frame-Cell) → there ≡ false → was ≡ cond (inside && there) new was
+    by_cases true there was is = rw is refl
+    by_cases false there was is = refl

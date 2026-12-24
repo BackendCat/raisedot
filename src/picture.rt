@@ -89,7 +89,8 @@ impl Picture {
         let mut part = Picture::new(width, height, Rgb::BLACK);
         for y in 0..height {
             for x in 0..width {
-                if let (Some(from_x), Some(from_y)) = (left.checked_add(x as i32), top.checked_add(y as i32)) {
+                let (from_x, from_y) = (left.saturating_add(x as i32), top.saturating_add(y as i32));
+                if from_x < self.width() && from_y < self.height() {
                     part.put(x as i32, y as i32, self.at(from_x, from_y));
                 }
             }

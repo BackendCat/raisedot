@@ -2,14 +2,22 @@
 
 from RattleGenerated.Prelude use ThisTarget
 mod Picture ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Text.Utf8 use encode
 from Rattle.raisedot.crate.needs use
+    frame-impl-Frame-write-loop-symbol-init-goal, frame-impl-Frame-write-loop-symbol-preserved-goal,
+    frame-joined-returns-goal, impl-Canvas-symbol-returns-goal,
+    picture-impl-Picture-cropped-loop-y-init-goal, topmost-returns-goal,
     frame-impl-Frame-at-returns-goal, frame-impl-Frame-put-returns-goal, picture-impl-Picture-at-returns-goal,
     picture-impl-Picture-put-returns-goal
+from Rattle.raisedot.crate.proofs.Cells use cell_symbol
+from Rattle.raisedot.crate.proofs.Raster use joined_dots, nothing_cropped, nothing_written, topmost_all, writes_more, writes_past
 from Rattle.raisedot.crate.proofs.Rows use
-    cell_kept, cell_missed, cell_put, cell_read, pixel_kept, pixel_missed, pixel_painted, pixel_read
+    cell_kept, cell_missed, cell_put, cell_read, pixel_kept, pixel_missed, is_read, pixel_painted, pixel_read
 from Rattle.raisedot.specs.Frames use HoldsPixel, Paints, Puts, grid_of, pixels_of
-from Prim.Native.Nat use ◌*◌, ◌+◌
-from native.List use get_elem?, set
+from Prim.Native.Nat use bit_or, ◌*◌, ◌+◌, ◌≤◌
+from native.Bool use ltb
+from native.List use get_elem?, get_or, set
+from std.Bool use true, ◌&&◌
 from std.List use List
 from std.Logic use inl, inr, ◌⊎◌
 from std.Option use none, some
@@ -72,3 +80,58 @@ frame-impl-Frame-put-returns known =
                 | inr below ↦ inr below.if-row-rows.is
               ]))
     ]
+
+pub frame-impl-Frame-write-loop-symbol-init {𝓁} : frame-impl-Frame-write-loop-symbol-init-goal {𝓁}
+frame-impl-Frame-write-loop-symbol-init known =
+    rw known.chars.ensures.same
+      (nothing_written known.args.text.now known.args.column known.args.row known.args.ink known.args.self.old)
+
+pub frame-impl-Frame-write-loop-symbol-preserved {𝓁} : frame-impl-Frame-write-loop-symbol-preserved-goal {𝓁}
+frame-impl-Frame-write-loop-symbol-preserved known =
+    let self = known.fields_of-self in
+    let c = known.in-Some.field-0 in
+    let taken = (rw known.in-Some.is at known.next.ensures.value).lower in
+    let before = rw taken.1 at known.loop-symbol.invariant in
+    elim known.if-column-columns.branch [
+      | inl way ↦
+          rw (way.self-is, way.column-is, way.column.is)
+            (writes_more known.args.self.old known.loop-symbol.self way.borrow-put.new known.loop-symbol.column known.args.column
+              known.args.row c known.args.text.now known.borrow-next.new known.args.ink _ before way.put.ensures.value (ap (λ it. record { symbol = c; ink = known.args.ink; paper = it.paper }) way.at-paper.ensures.value)
+              (rw self.is way.if-column-columns.is))
+      | inr way ↦
+          rw (way.self-is, way.column-is)
+            (writes_past known.args.self.old known.loop-symbol.self known.loop-symbol.column known.args.column
+              known.args.row c known.args.text.now known.borrow-next.new known.args.ink before (rw self.is way.if-column-columns.is))
+    ]
+
+pub frame-joined-returns {𝓁} : frame-joined-returns-goal {𝓁}
+frame-joined-returns known =
+    let below : 10240 ≤ known.args.below = rw known.below.is at known.if-below-lt10240.is in
+    let upto : known.args.below ≤ 0x28ff = rw known.below.is at known.if-below.is in
+    let code = bit_or known.args.below known.args.dots in
+    let is = joined_dots known.args.below known.args.dots below upto known.requires.0 known.requires.1 in
+    let found : known.from_u32.result ≡ some code =
+        (rw known.below.is at known.from_u32.ensures.value code).1 (refl, inl (omega only (is.1))) in
+    (rw found at known.unwrap_or.ensures.chooses) ∙ is.0
+
+pub impl-Canvas-symbol-returns {𝓁} : impl-Canvas-symbol-returns-goal {𝓁}
+impl-Canvas-symbol-returns known =
+    let self = known.fields_of-self in
+    let byte : get_or self.cells (known.args.row * self.columns + known.args.column) 0 ≡ known.element-value.value =
+        is_read self.cells (known.args.row * self.columns + known.args.column) 0
+          (rw known.deref.ensures.value at known.element-value.is) in
+    let on : (ltb known.args.column self.columns && ltb known.args.row self.rows) ≡ true =
+        grind only (known.if-column-columns.is, known.if-row-rows.is) in
+    rw (self.is, on, known.symbol-2.ensures.value, ← byte)
+      (sym
+        (cell_symbol self.columns self.rows self.cells known.args.row known.args.column known.if-column-columns.is
+          (rw byte known.ranges-value.value)))
+
+pub topmost-returns {𝓁} : topmost-returns-goal {𝓁}
+topmost-returns known =
+    topmost_all known.args.layers.now known.loop-i.i known.args.column known.args.row known.loop-i.found known.loop-i.invariant (rw known.len.ensures.value at known.loop-i-test.is)
+
+pub picture-impl-Picture-cropped-loop-y-init {𝓁} : picture-impl-Picture-cropped-loop-y-init-goal {𝓁}
+picture-impl-Picture-cropped-loop-y-init known =
+    rw known.new-part.ensures.value
+      (nothing_cropped known.args.self.now known.args.left known.args.top known.args.width known.args.height)
