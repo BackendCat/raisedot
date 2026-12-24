@@ -10,6 +10,7 @@ pub mod Joining
 pub mod Line
 pub mod Oval
 pub mod Picture
+pub mod Raster
 pub mod Rows
 pub mod Shape
 

@@ -51,12 +51,14 @@ impl Picture {
 
     pub fn width(&self) -> i32
         ensures { result ≡ pos self.now.width }
+        ensures fits { self.now.width < 2 ^ 16 }
     {
         self.width as i32
     }
 
     pub fn height(&self) -> i32
         ensures { result ≡ pos self.now.height }
+        ensures fits { self.now.height < 2 ^ 16 }
     {
         self.height as i32
     }

@@ -4,7 +4,7 @@ use crate::{Canvas, Picture, Rgb};
 use std::marker::Model;
 
 ghost { from Rattle.core.specs.Text.Utf8 use encode_all };
-ghost { from Rattle.raisedot.specs.Frames use Grid, Lays, Pastes, Puts, Tints, Writes, cell_at, grid_of, bare };
+ghost { from Rattle.raisedot.specs.Frames use Grid, Lays, Pastes, Puts, Tints, Writes, cell_at, bare, grid_of, joined };
 
 /// The first Braille character, which has no dots. The low eight bits of the others are their dots.
 const NO_DOTS: u32 = 0x2800;
@@ -135,7 +135,10 @@ impl Frame {
 }
 
 /// The dots of both, or only the new ones over a character that is no Braille.
-fn joined(below: char, dots: char) -> char {
+fn joined(below: char, dots: char) -> char
+    requires { (0x2800 ≤ dots) × (dots ≤ 0x28ff) }
+    ensures { result ≡ joined below dots }
+{
     let below = below as u32;
     if below < NO_DOTS || below > NO_DOTS + 0xff {
         return dots;

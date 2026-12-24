@@ -3,7 +3,7 @@
 -- limit that Rattle has for freeing. It also covers allocating without an abort, which the derived `Drop` does not do.
 
 from Prim.Native.String use String
-from RattleDescriptions.Mode use Allowance, allocations, fallible_allocations, no_more
+from RattleDescriptions.Mode use Allowance, allocations, fallible_allocations, no_more, unrestricted
 from std.List use List, [], ◌∷◌
 
 abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
@@ -13,6 +13,8 @@ allowances = [
   ("impl-Canvas::push_row", allocations),
   ("impl-Canvas::render", allocations),
   ("Canvas::impl-Drop", fallible_allocations),
+  ("colour::impl-crate-fmt-Debug-for-Rgb", unrestricted),
+  ("frame::impl-crate-fmt-Debug-for-Cell", unrestricted),
   ("blocks::impl-Frame::blocks", allocations),
   ("looks::impl-Frame::ascii", allocations),
   ("looks::impl-Frame::dots", allocations),

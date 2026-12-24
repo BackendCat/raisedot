@@ -28,8 +28,8 @@ impl Frame {
         for row in 0..frame.rows() {
             for column in 0..frame.columns() {
                 let (x, y) = (2 * column as i32, 4 * row as i32);
-                let brightness = picture.average((x, y), (x + 2, y + 4)).strongest() as u64;
-                let step = (brightness * ramp.len() as u64 / 256) as usize;
+                let brightness = picture.average((x, y), (x + 2, y + 4)).strongest() as u128;
+                let step = (brightness * ramp.len() as u128 / 256) as usize;
                 let symbol = ramp.get(step).copied().unwrap_or(' ');
                 frame.put(column, row, Cell { symbol, ..Cell::EMPTY });
             }
