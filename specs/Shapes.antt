@@ -192,7 +192,7 @@ IsStretch points x y limit (is_inside, end) =
 
 -- Three times a coordinate, or as much as that.
 abbrev pub InThird : ℤ → Type 0
-InThird third = (pos 0 ≤ℤ third +ℤ pos (3 * 2 ^ 31)) × (third <ℤ pos (3 * 2 ^ 31))
+InThird third = (pos 0 ≤ℤ third +ℤ pos (3 * 2 ^ 31)) × (third +ℤ pos 3 ≤ℤ pos (3 * 2 ^ 31))
 
 abbrev pub InThirds : List ℤ → Type 0
 InThirds thirds =

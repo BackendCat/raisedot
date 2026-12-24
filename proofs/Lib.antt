@@ -6,10 +6,12 @@ from Rattle.raisedot.specs.Lemmas.Text use text_length
 from std.List use append-nil, append_assoc
 pub mod Canvas
 pub mod Cells
+pub mod Curve
 pub mod Joining
 pub mod Line
 pub mod Oval
 pub mod Picture
+pub mod Pieces
 pub mod Polygon
 pub mod Raster
 pub mod Rows

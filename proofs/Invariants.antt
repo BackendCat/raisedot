@@ -4,7 +4,7 @@ from Prim.Native.Nat use ◌*◌, ◌+◌, ◌≤◌
 from Rattle.core.specs.Text.Utf8 use encode_all
 from Rattle.raisedot.crate.given use
     edit-impl-Canvas-merge-given, impl-Canvas-push_row-given, impl-Canvas-render-given,
-    blocks-impl-Frame-blocks-given, blocks-impl-Part-of-given, dither-impl-Canvas-dither-given,
+    blocks-impl-Frame-blocks-given, curve-impl-Canvas-curve-given, blocks-impl-Part-of-given, dither-impl-Canvas-dither-given,
     frame-impl-Frame-draw-given, frame-impl-Frame-paste-given, frame-impl-Frame-tint-given, frame-impl-Frame-write-given,
     looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
     picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
@@ -198,4 +198,12 @@ polygon-impl-Canvas-fill_polygon = record {
       × (now.x ≤ℤ now.width)
       × Draws (FilledUpTo now.args.points.now now.x now.y) now.args.self.old now.self.old;
   loop-x-measure = λ now. magnitude (now.width -ℤ now.x);
+}
+
+-- ---- Curves
+
+abbrev pub curve-impl-Canvas-curve {𝓁} : curve-impl-Canvas-curve-given {𝓁, _}
+curve-impl-Canvas-curve = record {
+  loop-i = λ now.
+      Draws (pieces now.args.across now.args.down now.count now.i) now.args.self.old now.self.old;
 }

@@ -1,0 +1,87 @@
+-- How large the numbers of a curve get.
+
+from Prim.Native.Nat use max, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.specs.Shapes use InThird, bend, lifted, times
+from RattleIntegers.Integer use magnitude, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use leb
+from native.Nat use div-lt_iff_lt-mul, mul-le-mul, mul-le-mul_left, mul-pos
+from std.Bool use cond
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- The largest lifted number.
+abbrev pub most : ℕ
+most = 12884901885
+
+pub lifted_most : (third : ℤ) → InThird third → lifted third ≤ most
+lifted_most third (above, below) = grind only (integers, above, below)
+
+abbrev pub cube : ℕ → ℕ
+cube n = n * n * n
+
+pub cube_most : (count : ℕ) → count ≤ 2 ^ 18 → cube count ≤ 2 ^ 54
+cube_most count few =
+    mul-le-mul {n₁ = count * count} {m₁ = count} {n₂ = 2 ^ 36} {m₂ = 2 ^ 18}
+      (mul-le-mul {n₁ = count} {m₁ = count} {n₂ = 2 ^ 18} {m₂ = 2 ^ 18} few few) few
+
+-- The four weights add up to the cube, so the sum is at most the cube times the largest number.
+abbrev pub weighed : (left done a b c d : ℕ) → ℕ
+weighed left done a b c d =
+    left * left * left * a + 3 * left * left * done * b + 3 * left * done * done * c + done * done * done * d
+
+spread : (left done value : ℕ)
+    → cube (left + done) * value
+      ≡ left * left * left * value + 3 * left * left * done * value + 3 * left * done * done * value + done * done * done * value
+spread left done value = omega
+
+pub weighed_most : (left done count a b c d : ℕ)
+    → left + done ≡ count
+    → a ≤ most
+    → b ≤ most
+    → c ≤ most
+    → d ≤ most
+    → weighed left done a b c d ≤ cube count * most
+weighed_most left done count a b c d all a_most b_most c_most d_most =
+    let one = mul-le-mul_left (left * left * left) a_most in
+    let two = mul-le-mul_left (3 * left * left * done) b_most in
+    let three = mul-le-mul_left (3 * left * done * done) c_most in
+    let four = mul-le-mul_left (done * done * done) d_most in
+    rw (← all, spread left done most) (omega only (one, two, three, four))
+
+pub nearest_most : (sum whole : ℕ)
+    → 0 < whole
+    → sum ≤ whole * most
+    → (2 * sum + 3 * whole) / (6 * whole) < 2 ^ 32
+nearest_most sum whole some bound =
+    (div-lt_iff_lt-mul (omega only (some))).1 (omega only (some, bound))
+
+pub cube_some : (count : ℕ) → 0 < count → 0 < cube count
+cube_some count some = mul-pos (mul-pos some some) some
+
+pub weighed_fits : (left done count a b c d : ℕ)
+    → left + done ≡ count
+    → count ≤ 2 ^ 18
+    → a ≤ most
+    → b ≤ most
+    → c ≤ most
+    → d ≤ most
+    → weighed left done a b c d < 2 ^ 100
+weighed_fits left done count a b c d all few a_most b_most c_most d_most =
+    let sum = weighed_most left done count a b c d all a_most b_most c_most d_most in
+    let whole = cube_most count few in
+    omega only (sum, whole)
+
+abbrev pub bent : (one two three : ℤ) → ℕ
+bent one two three = magnitude (one -ℤ times 2 two +ℤ three)
+
+pub bent_most : (one two three : ℤ) → InThird one → InThird two → InThird three → bent one two three < 2 ^ 36
+bent_most one two three one_in two_in three_in = grind only (integers, one_in, two_in, three_in)
+
+pub bent_is : (one two three : ℤ) → magnitude (one -ℤ pos 2 *ℤ two +ℤ three) ≡ bent one two three
+bent_is one two three = ap (λ twice. magnitude (one -ℤ twice +ℤ three)) (grind only (integers))
+
+pub larger : (one other : ℕ) {limit : ℕ}
+    → one < limit
+    → other < limit
+    → (max one other ≡ cond (leb one other) other one) × (max one other < limit)
+larger one other one_in other_in = (grind, grind)
