@@ -1,0 +1,12 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -113,6 +113,9 @@
+ fn symbol(cell: u8) -> char
+     ensures { result ≡ 0x2800 + cell }
+ {
++    if cell == 0 {
++        return ' ';
++    }
+     match char::from_u32(0x2800 + cell as u32) {
+         Some(symbol) => symbol,
+         None => unreachable!(),

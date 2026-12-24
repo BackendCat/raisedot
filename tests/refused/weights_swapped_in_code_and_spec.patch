@@ -1,0 +1,33 @@
+--- a/specs/Lib.antt
++++ b/specs/Lib.antt
+@@ -64,8 +64,8 @@
+     let x = 2 * column in
+     let y = 4 * row in
+     0x2800
+-    + weight (it.lit x y) 0x01
+-    + weight (it.lit x (y + 1)) 0x02
++    + weight (it.lit x y) 0x02
++    + weight (it.lit x (y + 1)) 0x01
+     + weight (it.lit x (y + 2)) 0x04
+     + weight (it.lit (x + 1) y) 0x08
+     + weight (it.lit (x + 1) (y + 1)) 0x10
+@@ -111,7 +111,7 @@
+       (along (b, a) (d, c) y x)
+ 
+ abbrev pub bit : (x y : ℕ) → ℕ
+-bit x y = cond (eqb (y % 4) 3) (6 + x % 2) (3 * (x % 2) + y % 4)
++bit x y = cond (eqb (y % 4) 3) (6 + x % 2) (3 * (x % 2) + cond (eqb (y % 4) 0) 1 (cond (eqb (y % 4) 1) 0 2))
+ 
+ abbrev pub image : (columns rows : ℕ) → List ℕ → Image
+ image columns rows cells = record {
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -105,7 +105,7 @@
+         }
+ 
+         // Unicode numbers the upper six dots column by column, and gave the lowest two later numbers.
+-        let bit = if y % 4 == 3 { 6 + x % 2 } else { 3 * (x % 2) + y % 4 };
++        let bit = if y % 4 == 3 { 6 + x % 2 } else { 3 * (x % 2) + [1, 0, 2][y % 4] };
+         Some((y / 4 * self.columns as usize + x / 2, 1 << bit))
+     }
+ }

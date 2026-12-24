@@ -1,0 +1,93 @@
+-- Small pictures that show what the definitions answer where a reader may doubt it.
+
+from Prim.Native.Nat use ℕ
+from Rattle.raisedot.specs use
+    Draws, Erases, Flips, Image, blank, dot, image, lit_at, on_canvas, read_dot
+from RattleIntegers.Integer use pos, ℤ
+from native.Bits use test_bit
+from std.Bool use Bool, false, false≢true, true, ◌&&◌
+from std.List use [], ◌∷◌
+from std.Path use ap, refl, sym, ◌≡◌
+
+-- ---- Light off the canvas
+
+-- One cell, with every dot of the plane lit.
+abbrev stray : Image
+stray = record { columns = 1; rows = 1; lit = λ _ _. true }
+
+pub stray_light_is_not_seen :
+    (lit_at stray (pos 1) (pos 3) ≡ true) × (lit_at stray (pos 50) (pos 50) ≡ false)
+stray_light_is_not_seen = (refl, refl)
+
+pub erasing_off_the_canvas_does_nothing : Erases (dot (pos 50) (pos 50)) stray stray
+erasing_off_the_canvas_does_nothing = ((refl, refl), λ x y. grind)
+
+-- ---- A dot out of the text
+
+-- U+2881 and a line break: the first and the last dot of one cell.
+pub two_dots_are_read :
+    (read_dot 1 [ 0xe2, 0xa2, 0x81, 0x0a ] 0 0 ≡ true)
+    × (read_dot 1 [ 0xe2, 0xa2, 0x81, 0x0a ] 1 3 ≡ true)
+    × (read_dot 1 [ 0xe2, 0xa2, 0x81, 0x0a ] 1 0 ≡ false)
+unfolding test_bit
+two_dots_are_read = (refl, refl, refl)
+
+-- ---- Order matters to `unset` and `toggle`
+
+abbrev corner : ℤ → ℤ → Bool
+corner = dot (pos 0) (pos 0)
+
+abbrev dark : Image
+dark = blank 1 1
+
+abbrev lit : Image
+lit = record { columns = 1; rows = 1; lit = λ x y. on_canvas dark x y && corner (pos x) (pos y) }
+
+pub lit_is_not_dark : (lit_at lit (pos 0) (pos 0) ≡ true) × (lit_at dark (pos 0) (pos 0) ≡ false)
+lit_is_not_dark = (refl, refl)
+
+pub draw_then_unset : Draws corner dark lit × Erases corner lit dark
+draw_then_unset = (((refl, refl), λ x y. grind), ((refl, refl), λ x y. grind))
+
+pub unset_then_draw : Erases corner dark dark × Draws corner dark lit
+unset_then_draw = (((refl, refl), λ x y. grind), ((refl, refl), λ x y. grind))
+
+pub draw_then_toggle : Draws corner dark lit × Flips corner lit dark
+draw_then_toggle = (((refl, refl), λ x y. grind), ((refl, refl), λ x y. grind))
+
+pub toggle_then_draw : Flips corner dark lit × Draws corner lit lit
+toggle_then_draw = (((refl, refl), λ x y. grind), ((refl, refl), λ x y. grind))
+
+-- ---- Wrong results that the clauses refuse. A cell's byte has the weight 1 for its dot (0, 0) and 8 for (1, 0).
+
+pub setting_keeps_the_other_dots :
+    Draws (dot (pos 1) (pos 0)) (image 1 1 [ 1 ]) (image 1 1 [ 8 ]) → ⊥
+unfolding test_bit
+setting_keeps_the_other_dots drawn = false≢true (drawn.1 0 0)
+
+pub unsetting_clears_its_dot : Erases (dot (pos 0) (pos 0)) (image 1 1 [ 3 ]) (image 1 1 [ 1 ]) → ⊥
+unfolding test_bit
+unsetting_clears_its_dot erased = false≢true (sym (erased.1 0 0))
+
+pub toggling_clears_a_lit_dot : Flips (dot (pos 0) (pos 0)) (image 1 1 [ 1 ]) (image 1 1 [ 1 ]) → ⊥
+unfolding test_bit
+toggling_clears_a_lit_dot flipped = false≢true (sym (flipped.1 0 0))
+
+pub merging_keeps_a_dot_of_both :
+    Draws (lit_at (image 1 1 [ 1 ])) (image 1 1 [ 1 ]) (image 1 1 [ 0 ]) → ⊥
+unfolding test_bit
+merging_keeps_a_dot_of_both merged = false≢true (merged.1 0 0)
+
+pub clearing_leaves_no_dot : image 1 1 [ 1 ] ≡ blank 1 1 → ⊥
+unfolding test_bit
+clearing_leaves_no_dot cleared = false≢true (sym (ap (λ it. it.lit 0 0) cleared))
+
+-- A canvas 2,049 cells wide, with every dot of the plane lit.
+abbrev wide : Image
+wide = record { columns = 2049; rows = 1; lit = λ _ _. true }
+
+pub unsetting_reaches_far_dots : Erases (dot (pos 4097) (pos 0)) wide wide → ⊥
+unsetting_reaches_far_dots erased = false≢true (sym (erased.1 4097 0))
+
+pub the_last_i32_is_dark : true ≡ lit_at stray (pos 2147483647) (pos 0) → ⊥
+the_last_i32_is_dark lit = false≢true (sym lit)

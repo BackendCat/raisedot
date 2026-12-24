@@ -1,0 +1,22 @@
+--- a/specs/Lib.antt
++++ b/specs/Lib.antt
+@@ -91,7 +91,7 @@
+ -- The nearest whole number to `short * step / long`. A half goes down. A line of one dot has `long ≡ 0`,
+ -- and `n / 0` is 0.
+ abbrev pub drift : (short long step : ℕ) → ℕ
+-drift short long step = (short * step + (long - 1) / 2) / long
++drift short long step = (short * step + long / 2) / long
+ 
+ abbrev pub toward : (start end : ℤ) (distance : ℕ) → ℤ
+ toward start end distance = cond (leb_ℤ start end) (start +ℤ pos distance) (start -ℤ pos distance)
+--- a/src/line.rt
++++ b/src/line.rt
+@@ -40,7 +40,7 @@
+         return 0;
+     }
+     // It fits: (2^32 - 1)^2 + 2^31 < 2^64.
+-    let moved = (short as u64 * step as u64 + (long as u64 - 1) / 2) / long as u64;
++    let moved = (short as u64 * step as u64 + long as u64 / 2) / long as u64;
+     moved as u32
+ }
+ 

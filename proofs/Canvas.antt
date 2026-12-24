@@ -1,0 +1,205 @@
+-- The goals that the default tactic leaves: what the code's steps on bytes do to the picture.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Canvas ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.core.specs.Text.Utf8 use encode, encode_all
+from Rattle.raisedot.crate.needs use
+    edit-impl-Canvas-clear-returns-goal, edit-impl-Canvas-merge-loop-column-preserved-goal,
+    edit-impl-Canvas-merge-loop-row-preserved-goal, edit-impl-Canvas-merge-returns-goal,
+    edit-impl-Canvas-toggle-returns-goal, edit-impl-Canvas-unset-returns-goal,
+    impl-Canvas-is_set-returns-goal, impl-Canvas-new-returns-goal,
+    impl-Canvas-push_row-loop-column-preserved-goal, impl-Canvas-set-returns-goal,
+    symbol-returns-goal, symbol-unreachable!abort-allowed-goal
+from Rattle.raisedot.crate.proofs.Cells use
+    IsShared, byte_at, cell_joined, cell_symbol, changes_cells, complement_is_bit_not, joined_draws,
+    placed_draws, placed_erases, placed_flips, placed_is_lit, rewritten, row_joined, unplaced_draws,
+    unplaced_erases, unplaced_flips, unplaced_is_dark, zeros_are_blank
+from Rattle.raisedot.specs use Draws, Erases, Flips, dot, symbol, symbols
+from Rattle.raisedot.specs.Lemmas.Text use symbols_next
+from RattleLanguage.Target use address_space
+from native.List use get_or, length, set
+from std.List use append_assoc
+from std.Logic use inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub symbol-unreachable!abort-allowed {𝓁} : symbol-unreachable!abort-allowed-goal {𝓁}
+symbol-unreachable!abort-allowed known = absurd (
+    cc (known.in-None.is,
+      (known.from_u32.ensures.value (0x2800 + known.args.cell)).1 (refl, inl omega)))
+
+pub symbol-returns {𝓁} : symbol-returns-goal {𝓁}
+symbol-returns known = ((known.from_u32.ensures.value known.in-Some.field-0).0 known.in-Some.is).0
+
+pub impl-Canvas-new-returns {𝓁} : impl-Canvas-new-returns-goal {𝓁}
+impl-Canvas-new-returns known =
+    rw known.vec!from_zero.ensures.elements (zeros_are_blank known.args.columns known.args.rows)
+
+pub edit-impl-Canvas-clear-returns {𝓁} : edit-impl-Canvas-clear-returns-goal {𝓁}
+edit-impl-Canvas-clear-returns known =
+    let self = known.fields_of-self in
+    rw (known.end-self, self.is, ← known.deref_mut.ensures.after, known.fill_bytes.ensures.value,
+        known.deref_mut.ensures.before, known.invariant_of-self.sized)
+      (zeros_are_blank self.columns self.rows)
+
+pub impl-Canvas-is_set-returns {𝓁} : impl-Canvas-is_set-returns-goal {𝓁}
+impl-Canvas-is_set-returns known =
+    let self = known.fields_of-self in
+    elim known.match-place.branch [
+      | inl way ↦
+          let index = way.in-Some.field-0.0 in
+          let mask = way.in-Some.field-0.1 in
+          let byte : get_or self.cells index 0 ≡ way.element-value.value =
+            ap (λ it. get_or it index 0) (sym way.deref.ensures.value)
+            ∙ byte_at way.deref.result.now index way.element-value.is in
+          rw (way.value-is, ← byte, self.is)
+            (placed_is_lit self.columns self.rows self.cells known.args.x known.args.y index mask
+              (rw (self.is, way.in-Some.is) at known.place.ensures.value))
+      | inr way ↦ rw way.value-is (
+          sym (
+            unplaced_is_dark known.args.self.now known.args.x known.args.y
+              (rw way.in-None.is at known.place.ensures.value)))
+    ]
+
+pub impl-Canvas-set-returns {𝓁} : impl-Canvas-set-returns-goal {𝓁}
+impl-Canvas-set-returns known =
+    let self = known.fields_of-self in
+    let x = known.args.x in
+    let y = known.args.y in
+    elim known.after-match-place.branch [
+      | inl way ↦
+          let index = way.in-Some.field-0.0 in
+          let mask = way.in-Some.field-0.1 in
+          changes_cells (Draws (dot x y)) self.is
+            (rewritten (λ byte. bit_or byte mask) way.deref_mut.ensures.before way.element-value.is
+              way.end-value (way.deref_mut.ensures.after ∙ sym way.self-cells-is))
+            known.end-self
+            (placed_draws self.columns self.rows self.cells known.invariant_of-self.sized x y index
+              mask (rw (self.is, way.in-Some.is) at known.place.ensures.value))
+      | inr way ↦
+          changes_cells (Draws (dot x y)) self.is way.self-cells-is known.end-self
+            (unplaced_draws _ x y (rw (self.is, way.in-None.is) at known.place.ensures.value))
+    ]
+
+pub edit-impl-Canvas-unset-returns {𝓁} : edit-impl-Canvas-unset-returns-goal {𝓁}
+edit-impl-Canvas-unset-returns known =
+    let self = known.fields_of-self in
+    let x = known.args.x in
+    let y = known.args.y in
+    elim known.after-match-place.branch [
+      | inl way ↦
+          let index = way.in-Some.field-0.0 in
+          let mask = way.in-Some.field-0.1 in
+          changes_cells (Erases (dot x y)) self.is
+            (rewritten (λ byte. bit_and byte (2 ^ 8 - 1 - mask)) way.deref_mut.ensures.before
+              way.element-value.is way.end-value
+              (way.deref_mut.ensures.after ∙ sym way.self-cells-is))
+            known.end-self
+            (rw (complement_is_bit_not mask way.ranges-mask.mask) (
+              placed_erases self.columns self.rows self.cells known.invariant_of-self.sized x y
+                index mask (rw (self.is, way.in-Some.is) at known.place.ensures.value)))
+      | inr way ↦
+          changes_cells (Erases (dot x y)) self.is way.self-cells-is known.end-self
+            (unplaced_erases _ x y (rw (self.is, way.in-None.is) at known.place.ensures.value))
+    ]
+
+pub edit-impl-Canvas-toggle-returns {𝓁} : edit-impl-Canvas-toggle-returns-goal {𝓁}
+edit-impl-Canvas-toggle-returns known =
+    let self = known.fields_of-self in
+    let x = known.args.x in
+    let y = known.args.y in
+    elim known.after-match-place.branch [
+      | inl way ↦
+          let index = way.in-Some.field-0.0 in
+          let mask = way.in-Some.field-0.1 in
+          changes_cells (Flips (dot x y)) self.is
+            (rewritten (λ byte. bit_xor byte mask) way.deref_mut.ensures.before way.element-value.is
+              way.end-value (way.deref_mut.ensures.after ∙ sym way.self-cells-is))
+            known.end-self
+            (placed_flips self.columns self.rows self.cells known.invariant_of-self.sized x y index
+              mask (rw (self.is, way.in-Some.is) at known.place.ensures.value))
+      | inr way ↦
+          changes_cells (Flips (dot x y)) self.is way.self-cells-is known.end-self
+            (unplaced_flips _ x y (rw (self.is, way.in-None.is) at known.place.ensures.value))
+    ]
+
+pub impl-Canvas-push_row-loop-column-preserved {𝓁} :
+    impl-Canvas-push_row-loop-column-preserved-goal {𝓁}
+impl-Canvas-push_row-loop-column-preserved known =
+    let self = known.fields_of-self in
+    let row = known.args.row in
+    let column = known.loop-column.column in
+    let inside : column < self.columns = known.loop-column-test.is in
+    let next : (column + 1) % address_space known.target ≡ suc column = grind in
+    let byte : get_or self.cells (row * self.columns + column) 0 ≡ known.element-value.value =
+      ap (λ it. get_or it (row * self.columns + column) 0) (sym known.deref.ensures.value)
+      ∙ byte_at known.deref.result.now (row * self.columns + column)
+          (rw known.first.is at known.element-value.is) in
+    let shown : symbol known.args.self.now row column ≡ known.symbol.result =
+      rw (self.is, known.symbol.ensures.value, ← byte)
+        (cell_symbol self.columns self.rows self.cells row column inside
+          (rw byte known.ranges-value.value)) in
+    rw (next, known.push.ensures.value, known.loop-column.invariant,
+        symbols_next known.args.self.now row column, shown)
+      (append_assoc known.args.text.old (encode_all (symbols known.args.self.now row column))
+        (encode known.symbol.result))
+
+pub edit-impl-Canvas-merge-loop-column-preserved {𝓁} :
+    edit-impl-Canvas-merge-loop-column-preserved-goal {𝓁}
+edit-impl-Canvas-merge-loop-column-preserved known =
+    let self = known.fields_of-self in
+    let other = known.fields_of-other in
+    let now = known.loop-column.self-cells in
+    let row = known.loop-row.row in
+    let column = known.loop-column.column in
+    let ours = row * self.columns + column in
+    let theirs = row * other.columns + column in
+    let next : (column + 1) % address_space known.target ≡ column + 1 = grind in
+    let inside : column < self.columns =
+      grind (known.loop-column-test.is, known.shared_columns.is, known.min.ensures.value) in
+    let byte : get_or other.cells theirs 0 ≡ known.element-value.value =
+      ap (λ it. get_or it theirs 0) (sym known.deref.ensures.value)
+      ∙ byte_at known.deref.result.now theirs
+          (rw known.first_theirs.is at known.element-value.is) in
+    let stored : ours < length now =
+      rw (known.deref_mut.ensures.before, known.first.is) at
+        (at_bound known.deref_mut.result.old (known.first.result + column)
+          known.element-value-2.is) in
+    let written : known.borrow-deref_mut.new ≡ set now ours
+          (bit_or (get_or now ours 0) (get_or other.cells theirs 0)) =
+      rw byte (
+        rewritten (λ byte. bit_or byte known.element-value.value) known.deref_mut.ensures.before
+          (rw known.first.is at known.element-value-2.is) (rw known.first.is at known.end-value)
+          known.deref_mut.ensures.after) in
+    rw (next, written)
+      (cell_joined self.columns other.columns row column known.loop-row.self-cells other.cells now
+        inside stored known.loop-column.invariant)
+
+pub edit-impl-Canvas-merge-loop-row-preserved {𝓁} :
+    edit-impl-Canvas-merge-loop-row-preserved-goal {𝓁}
+edit-impl-Canvas-merge-loop-row-preserved known =
+    let self = known.fields_of-self in
+    let other = known.fields_of-other in
+    let row = known.loop-row.row in
+    let next : (row + 1) % address_space known.target ≡ row + 1 = grind in
+    let all : known.loop-column.column ≡ known.shared_columns.result =
+      omega (known.loop-column-test.is, known.loop-column.is-between) in
+    rw next (
+      row_joined self.columns other.columns known.shared_columns.result row self.cells other.cells
+        known.loop-row.self-cells known.loop-column.self-cells known.loop-row.invariant
+        (rw all at known.loop-column.invariant))
+
+pub edit-impl-Canvas-merge-returns {𝓁} : edit-impl-Canvas-merge-returns-goal {𝓁}
+edit-impl-Canvas-merge-returns known =
+    let self = known.fields_of-self in
+    let other = known.fields_of-other in
+    let across : IsShared known.shared_columns.result self.columns other.columns =
+      grind (known.shared_columns.is, known.min.ensures.value) in
+    let down : IsShared known.loop-row.row self.rows other.rows =
+      grind (known.loop-row-test.is, known.loop-row.is-between, known.min-2.ensures.value) in
+    rw (known.end-self, self.is, other.is)
+      (joined_draws self.columns self.rows other.columns other.rows known.shared_columns.result
+        known.loop-row.row self.cells other.cells known.loop-row.self-cells
+        known.invariant_of-self.sized known.invariant_of-other.sized across down
+        known.loop-row.invariant)

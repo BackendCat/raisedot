@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -100,7 +100,7 @@
+         }
+ 
+         let (x, y) = (x as usize, y as usize);
+-        if x >= 2 * self.columns as usize || y >= 4 * self.rows as usize {
++        if y >= 4 * self.rows as usize {
+             return None;
+         }
+ 

@@ -1,0 +1,16 @@
+-- What each function may do besides computing. The first entry holds for every function that has none of its own, so only
+-- the ones below it touch the heap: those that make a canvas or a text, and the end of a canvas. That one has the narrowest
+-- limit that Rattle has for freeing. It also covers allocating without an abort, which the derived `Drop` does not do.
+
+from Prim.Native.String use String
+from RattleDescriptions.Mode use Allowance, allocations, fallible_allocations, no_more
+from std.List use List, [], ◌∷◌
+
+abbrev pub allowances {𝓁} : List (String × Allowance {𝓁})
+allowances = [
+  ("", no_more),
+  ("impl-Canvas::new", allocations),
+  ("impl-Canvas::push_row", allocations),
+  ("impl-Canvas::render", allocations),
+  ("Canvas::impl-Drop", fallible_allocations),
+]

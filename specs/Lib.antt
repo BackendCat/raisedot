@@ -1,0 +1,147 @@
+-- What the canvas promises: a picture of dots, its text, and the dots of a line. A reader has to trust this file.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌^◌
+from Rattle.core.specs.Text.Utf8 use encode_all
+from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌
+pub from RattleIntegers.Integer use magnitude
+from native.Bits use test_bit
+from native.Bool use eqb, ltb
+from native.List use get_or
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+-- What each function may do besides computing: also to be read and trusted.
+pub mod Allows
+-- Theorems about the definitions below. AnTT checks them, so a reader can skip their proofs.
+pub mod Lemmas
+
+pub record Image : Type 0 where
+  pub columns : ℕ
+  pub rows : ℕ
+  pub lit : (x y : ℕ) → Bool
+
+abbrev pub on_canvas : Image → (x y : ℕ) → Bool
+on_canvas it x y = ltb x (2 * it.columns) && ltb y (4 * it.rows)
+
+abbrev pub blank : (columns rows : ℕ) → Image
+blank columns rows = record { columns = columns; rows = rows; lit = λ _ _. false }
+
+-- What a reader of the canvas sees. An `Image` may be lit off its canvas, and that light is not seen.
+abbrev pub lit_at : Image → ℤ → ℤ → Bool
+lit_at it (pos x) (pos y) = on_canvas it x y && it.lit x y
+lit_at it (pos x) (negsuc y) = false
+lit_at it (negsuc x) _ = false
+
+abbrev pub SameSize : (one other : Image) → Type 0
+SameSize one other = (one.columns ≡ other.columns) × (one.rows ≡ other.rows)
+
+-- Adds the shape's dots that are on the canvas, and changes nothing else.
+abbrev pub Draws : (shape : ℤ → ℤ → Bool) (before after : Image) → Type 0
+Draws shape before after =
+    SameSize before after
+    × ((x y : ℕ)
+        → after.lit x y ≡ (before.lit x y || (on_canvas before x y && shape (pos x) (pos y))))
+
+abbrev pub Erases : (shape : ℤ → ℤ → Bool) (before after : Image) → Type 0
+Erases shape before after =
+    SameSize before after
+    × ((x y : ℕ)
+        → after.lit x y ≡ (before.lit x y && not (on_canvas before x y && shape (pos x) (pos y))))
+
+abbrev pub Flips : (shape : ℤ → ℤ → Bool) (before after : Image) → Type 0
+Flips shape before after =
+    SameSize before after
+    × ((x y : ℕ)
+        → after.lit x y
+          ≡ cond (on_canvas before x y && shape (pos x) (pos y)) (not (before.lit x y))
+              (before.lit x y))
+
+abbrev pub dot : (x y : ℤ) → ℤ → ℤ → Bool
+dot x y i j = eqb_ℤ i x && eqb_ℤ j y
+
+abbrev pub weight : Bool → ℕ → ℕ
+weight is_lit value = cond is_lit value 0
+
+abbrev pub symbol : Image → (row column : ℕ) → ℕ
+symbol it row column =
+    let x = 2 * column in
+    let y = 4 * row in
+    0x2800
+    + weight (it.lit x y) 0x01
+    + weight (it.lit x (y + 1)) 0x02
+    + weight (it.lit x (y + 2)) 0x04
+    + weight (it.lit (x + 1) y) 0x08
+    + weight (it.lit (x + 1) (y + 1)) 0x10
+    + weight (it.lit (x + 1) (y + 2)) 0x20
+    + weight (it.lit x (y + 3)) 0x40
+    + weight (it.lit (x + 1) (y + 3)) 0x80
+
+-- The first `count` symbols of a row.
+abbrev pub symbols : Image → (row count : ℕ) → List ℕ
+symbols it row zero = []
+symbols it row (suc count) = symbols it row count ++ [ symbol it row count ]
+
+abbrev pub row_text : Image → (row : ℕ) → List ℕ
+row_text it row = encode_all (symbols it row it.columns)
+
+abbrev pub rows_text : Image → (count : ℕ) → List ℕ
+rows_text it zero = []
+rows_text it (suc row) = rows_text it row ++ (row_text it row ++ [ 0x0a ])
+
+abbrev pub text : Image → List ℕ
+text it = rows_text it it.rows
+
+-- The nearest whole number to `short * step / long`. A half goes down. A line of one dot has `long ≡ 0`,
+-- and `n / 0` is 0.
+abbrev pub drift : (short long step : ℕ) → ℕ
+drift short long step = (short * step + (long - 1) / 2) / long
+
+abbrev pub toward : (start end : ℤ) (distance : ℕ) → ℤ
+toward start end distance = cond (leb_ℤ start end) (start +ℤ pos distance) (start -ℤ pos distance)
+
+-- The dots `(i, j)` of a line whose long side is its first coordinate, from its lower end up.
+abbrev pub ascending : (start end : ℤ × ℤ) → ℤ → ℤ → Bool
+ascending (a, b) (c, d) i j =
+    (leb_ℤ a i && leb_ℤ i c)
+    && eqb_ℤ j (toward b d (drift (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) (magnitude (i -ℤ a))))
+
+abbrev pub along : (start end : ℤ × ℤ) → ℤ → ℤ → Bool
+along start end = cond (leb_ℤ start.0 end.0) (ascending start end) (ascending end start)
+
+abbrev pub segment : (start end : ℤ × ℤ) → ℤ → ℤ → Bool
+segment (a, b) (c, d) x y =
+    cond (ltb (magnitude (d -ℤ b)) (magnitude (c -ℤ a))) (along (a, b) (c, d) x y)
+      (along (b, a) (d, c) y x)
+
+abbrev pub bit : (x y : ℕ) → ℕ
+bit x y = cond (eqb (y % 4) 3) (6 + x % 2) (3 * (x % 2) + y % 4)
+
+abbrev pub image : (columns rows : ℕ) → List ℕ → Image
+image columns rows cells = record {
+  columns = columns;
+  rows = rows;
+  lit = λ x y. ltb x (2 * columns) && test_bit (get_or cells (y / 4 * columns + x / 2) 0) (bit x y);
+}
+
+-- A symbol's character, from its three bytes of UTF-8.
+abbrev pub read_symbol : (bytes : List ℕ) (start : ℕ) → ℕ
+read_symbol bytes start =
+    get_or bytes start 0 % 0x10 * 0x1000
+    + get_or bytes (start + 1) 0 % 0x40 * 0x40
+    + get_or bytes (start + 2) 0 % 0x40
+
+-- A dot, from the text of a canvas `columns` cells wide. The low eight bits of a cell's character are its dots.
+abbrev pub read_dot : (columns : ℕ) (bytes : List ℕ) (x y : ℕ) → Bool
+read_dot columns bytes x y =
+    test_bit (read_symbol bytes (y / 4 * (3 * columns + 1) + 3 * (x / 2))) (bit x y)
+
+-- For the private parts of the crate: where the canvas keeps a dot, if it has it.
+abbrev pub Places : Image → (x y : ℤ) → Option (ℕ × ℕ) → Type 0
+Places it x y (some (index, mask)) =
+    (i j : ℕ) × (x ≡ pos i)
+    × (y ≡ pos j)
+    × (on_canvas it i j ≡ true)
+    × (index ≡ j / 4 * it.columns + i / 2)
+    × (mask ≡ 2 ^ bit i j)
+Places it x y none = (i j : ℕ) → x ≡ pos i → y ≡ pos j → on_canvas it i j ≡ false

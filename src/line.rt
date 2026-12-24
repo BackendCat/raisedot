@@ -1,0 +1,59 @@
+//! Straight lines. Each dot comes from its own step and not from the dot before it, so a line can start
+//! where the canvas does.
+
+use crate::Canvas;
+
+impl Canvas {
+    /// Every dot of the line from `start` to `end`, both included, that is on the canvas.
+    pub fn line(&mut self, start: (i32, i32), end: (i32, i32))
+        ensures { specs.Draws (specs.segment start end) self.old self.new }
+    {
+        let steep = end.0.abs_diff(start.0) <= end.1.abs_diff(start.1);
+        // From here on, `.0` is the coordinate along the line's longer side.
+        let (turned_start, turned_end) =
+            if steep { ((start.1, start.0), (end.1, end.0)) } else { (start, end) };
+        let (low, high) = if turned_start.0 <= turned_end.0 {
+            (turned_start, turned_end)
+        } else {
+            (turned_end, turned_start)
+        };
+
+        let long = high.0.abs_diff(low.0);
+        let short = high.1.abs_diff(low.1);
+
+        let size = if steep { self.height() } else { self.width() };
+        for i in low.0.max(0)..high.0.min(size - 1) + 1 {
+            let j = toward(low.1, high.1, drift(short, long, i.abs_diff(low.0)));
+            if steep {
+                self.set(j, i);
+            } else {
+                self.set(i, j);
+            }
+        }
+    }
+}
+
+/// How far the line has moved along its short side.
+fn drift(short: u32, long: u32, step: u32) -> u32
+    requires { short ≤ long × step ≤ long }
+    ensures is { result ≡ specs.drift short long step }
+    ensures within { result ≤ short }
+{
+    if long == 0 {
+        return 0;
+    }
+    // It fits: (2^32 - 1)^2 + 2^31 < 2^64.
+    let moved = (short as u64 * step as u64 + (long as u64 - 1) / 2) / long as u64;
+    moved as u32
+}
+
+fn toward(start: i32, end: i32, distance: u32) -> i32
+    requires { distance ≤ specs.magnitude (end -ℤ start) }
+    ensures { result ≡ specs.toward start end distance }
+{
+    if start <= end {
+        (start as i64 + distance as i64) as i32
+    } else {
+        (start as i64 - distance as i64) as i32
+    }
+}

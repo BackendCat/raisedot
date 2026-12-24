@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use with_powers
+from Rattle.raisedot.crate.proofs.Cells use cell_index
+from Rattle.raisedot.specs.Lemmas.Text use text_length
+from std.List use append-nil, append_assoc
+pub mod Canvas
+pub mod Cells
+pub mod Line
+
+pub ruleset default_tactic = (with_powers, append-nil, append_assoc, cell_index, text_length)

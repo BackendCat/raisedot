@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -105,7 +105,7 @@
+         }
+ 
+         // Unicode numbers the upper six dots column by column, and gave the lowest two later numbers.
+-        let bit = if y % 4 == 3 { 6 + x % 2 } else { 3 * (x % 2) + y % 4 };
++        let bit = if y % 4 == 3 { 6 + x % 2 } else { 3 * (x % 2) + [1, 0, 2][y % 4] };
+         Some((y / 4 * self.columns as usize + x / 2, 1 << bit))
+     }
+ }

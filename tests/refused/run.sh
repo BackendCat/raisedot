@@ -1,0 +1,78 @@
+#!/bin/bash
+# Each patch beside this file breaks the crate in one way. The proved build must refuse it, and at the place that
+# `expected.txt` names: a build that fails elsewhere shows that the promise is not what stopped it.
+# `builds` patches are for what no proof can see: the build passes, and the plain-Rust tests must fail.
+#
+# Usage: tests/refused/run.sh [NAME..]            the proved build of each patched copy (needs the Rattle compiler)
+#        tests/refused/run.sh --now [NAME..]      without the compiler: what the AnTT check and the plain-Rust tests say
+# `--now` gives no verdict, only a table. The exit status is 1 if any patch went another way than `expected.txt` says.
+#
+# RATTLE_WORKSPACE names another Bazel workspace that depends on this one as `raisedot`, to share its proofs of the
+# library. Without it the patched copy, `.scratch/refused`, is a workspace of its own and proves the library again, which
+# takes about 7 GB more. BAZEL is the command to call.
+set -uo pipefail
+
+repo=$(realpath "$(dirname "$0")/../..")
+mode=proved
+if [ "${1:-}" = --now ]; then mode=now; shift; fi
+
+copy=$repo/.scratch/refused
+
+fresh_copy() { # fresh_copy PATCH -- the tracked files with the patch applied
+  rm -rf "$copy"
+  mkdir -p "$copy"
+  (cd "$repo" && git ls-files -z | grep -zv '^tests/refused/' | xargs -0 cp --parents -t "$copy")
+  [ -e "$repo/.cache/upstream" ] && mkdir -p "$copy/.cache" && ln -s "$(realpath "$repo/.cache/upstream")" "$copy/.cache/upstream"
+  (cd "$copy" && git apply "$repo/tests/refused/$1.patch")
+}
+
+proved_build() {
+  if [ "${RATTLE_WORKSPACE:-}" ]; then
+    cd "$RATTLE_WORKSPACE" && ${BAZEL:-bazel} build --override_module=raisedot="$copy" @raisedot//:raisedot @raisedot//tests/app
+  else
+    cd "$copy" && ${BAZEL:-bazel} build //:raisedot //tests/app
+  fi
+}
+
+passes() { # passes COMMAND.. -- in the patched copy, without its output
+  (cd "$copy" && "$@" >/dev/null 2>&1)
+}
+
+verdict() { "$@" && echo passes || echo FAILS; }
+
+show_now() { # show_now NAME OUTCOME
+  printf '%-42s %-8s AnTT %-6s plain-Rust tests %s\n' "$1" "$2" \
+    "$(verdict passes tools/check-antt.sh --no-cache)" "$(verdict passes tools/plain-rust.sh)"
+}
+
+check_proved() { # check_proved NAME OUTCOME PLACE
+  local log=$repo/.scratch/refused-$1.log built=0
+  (proved_build) >"$log" 2>&1 || built=$?
+  if [ "$2" = refused ]; then
+    [ $built -ne 0 ] || { echo "FAIL $1: the build passed"; return 1; }
+    grep -qE "$3" "$log" || { echo "FAIL $1: refused, but not at $3"; return 1; }
+    echo "ok   $1: refused at $3"
+  else
+    [ $built -eq 0 ] || { echo "FAIL $1: the build was expected to pass"; return 1; }
+    ! passes tools/plain-rust.sh || { echo "FAIL $1: the tests did not notice"; return 1; }
+    echo "ok   $1: built, and the tests failed"
+  fi
+}
+
+patches=$(grep -v '^#' "$repo/tests/refused/expected.txt")
+for name in "$@"; do
+  grep -q "^$name |" <<<"$patches" || { echo "FAIL $name: expected.txt has no such patch"; exit 1; }
+done
+
+failed=0
+while IFS="|" read -r name outcome place; do
+  name=$(echo $name); outcome=$(echo $outcome); place=$(echo $place)
+  [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name" && continue
+  fresh_copy "$name" || { echo "FAIL $name: the patch does not apply"; failed=1; continue; }
+
+  case $mode in
+    now) show_now "$name" "$outcome" ;;
+    proved) check_proved "$name" "$outcome" "$place" || failed=1 ;;
+  esac
+done <<<"$patches"
+exit $failed

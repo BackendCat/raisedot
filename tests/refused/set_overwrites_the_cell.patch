@@ -1,0 +1,11 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -63,7 +63,7 @@
+         ensures { specs.Draws (specs.dot x y) self.old self.new }
+     {
+         if let Some((index, mask)) = self.place(x, y) {
+-            self.cells[index] |= mask;
++            self.cells[index] = mask;
+         }
+     }
+ 

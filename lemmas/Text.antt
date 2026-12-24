@@ -1,0 +1,241 @@
+-- The text has a known length, and it shows every dot of the canvas.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Text.Utf8 use encode, encode_all
+from Rattle.raisedot.specs use
+    Image, SameSize, bit, on_canvas, read_dot, read_symbol, row_text, rows_text, symbol, symbols,
+    text, weight
+from native.Bits use test_bit, test_bit_def
+from native.Bool use ltb
+from native.List use drop, elements, length, length-append, take, take-append_of_le, take-length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+encode_all_append :
+    (front back : List ℕ) → encode_all (front ++ back) ≡ encode_all front ++ encode_all back
+encode_all_append [] _ = refl
+encode_all_append (c ∷ rest) back =
+    ap (λ it. encode c ++ it) (encode_all_append rest back)
+    ∙ sym (append_assoc (encode c) (encode_all rest) (encode_all back))
+
+pub symbols_next : (it : Image) (row count : ℕ)
+    → encode_all (symbols it row (suc count))
+      ≡ encode_all (symbols it row count) ++ encode (symbol it row count)
+symbols_next it row count =
+    encode_all_append (symbols it row count) [ symbol it row count ]
+    ∙ ap (λ last. encode_all (symbols it row count) ++ last)
+        (append-nil (encode (symbol it row count)))
+
+-- ---- Its length
+
+three_bytes : (it : Image) (row column : ℕ) → length (encode (symbol it row column)) ≡ 3
+three_bytes it row column = grind
+
+row_length : (it : Image) (row count : ℕ) → length (encode_all (symbols it row count)) ≡ 3 * count
+row_length it row zero = refl
+row_length it row (suc count) =
+    ap length (encode_all_append (symbols it row count) [ symbol it row count ])
+    ∙ grind (length-append, append-nil, row_length it row count, three_bytes it row count)
+
+rows_length : (it : Image) (count : ℕ) → length (rows_text it count) ≡ count * (3 * it.columns + 1)
+rows_length it zero = grind
+rows_length it (suc row) = grind (length-append, rows_length it row, row_length it row it.columns)
+
+pub text_length : (it : Image) → length (text it) ≡ it.rows * (3 * it.columns + 1)
+text_length it = rows_length it it.rows
+
+-- ---- One symbol shows its eight dots
+
+abbrev InBlock : ℕ → Type 0
+InBlock code = (0x2800 ≤ code) × (code < 0x2900)
+
+pub in_block : (it : Image) (row column : ℕ) → InBlock (symbol it row column)
+in_block it row column = (omega, grind)
+
+weight_at_most : (is : Bool) (value : ℕ) → weight is value ≤ value
+weight_at_most true value = omega
+weight_at_most false value = omega
+
+-- The heaviest dot of a sum can be told from the rest, as the lighter ones together weigh less.
+heaviest : (a b : Bool) (least value rest rest' : ℕ)
+    → (least ≤ rest) × (rest < least + value)
+    → (least ≤ rest') × (rest' < least + value)
+    → rest + weight a value ≡ rest' + weight b value
+    → (a ≡ b) × (rest ≡ rest')
+heaviest true true least value rest rest' small small' is = (refl, omega)
+heaviest true false least value rest rest' small small' is = absurd omega
+heaviest false true least value rest rest' small small' is = absurd omega
+heaviest false false least value rest rest' small small' is = (refl, omega)
+
+abbrev pub first_dots : (count : ℕ) (dots : ℕ → Bool) → ℕ
+first_dots zero dots = 0x2800
+first_dots (suc count) dots = first_dots count dots + weight (dots count) (2 ^ count)
+
+few_dots : (count : ℕ) (dots : ℕ → Bool)
+    → (0x2800 ≤ first_dots count dots) × (first_dots count dots < 0x2800 + 2 ^ count)
+few_dots zero dots = (omega, omega)
+few_dots (suc count) dots =
+    let fewer = few_dots count dots in
+    let last = weight_at_most (dots count) (2 ^ count) in (omega, omega)
+
+same_dots : (count : ℕ) (dots others : ℕ → Bool)
+    → first_dots count dots ≡ first_dots count others
+    → (n : ℕ) → n < count
+    → dots n ≡ others n
+same_dots zero dots others is n inside = absurd omega
+same_dots (suc count) dots others is n inside =
+    let parts =
+      heaviest (dots count) (others count) 0x2800 (2 ^ count) (first_dots count dots)
+        (first_dots count others) (few_dots count dots) (few_dots count others) is in
+    let place : (n < count) ⊎ (count ≡ n) = omega in
+    elim place [
+      | inl before ↦ same_dots count dots others parts.1 n before
+      | inr last ↦ subst (λ it. dots it ≡ others it) last parts.0
+    ]
+
+-- The dots of a cell in the order of their weights.
+abbrev pub cell_dot : (it : Image) (row column : ℕ) → ℕ → Bool
+cell_dot it row column n =
+    cond (ltb n 6) (it.lit (2 * column + n / 3) (4 * row + n % 3))
+      (it.lit (2 * column + (n - 6)) (4 * row + 3))
+
+pub symbol_is_dots :
+    (it : Image) (row column : ℕ) → symbol it row column ≡ first_dots 8 (cell_dot it row column)
+symbol_is_dots it row column = grind
+
+-- The bits of a number, laid out as dots, give its low digits back.
+pub low_bits : (count byte : ℕ) → first_dots count (test_bit byte) ≡ 0x2800 + byte % 2 ^ count
+low_bits zero byte = grind
+low_bits (suc count) byte = grind (low_bits count byte, test_bit_def byte count)
+
+cell_dot_is : (it : Image) (x y : ℕ) → cell_dot it (y / 4) (x / 2) (bit x y) ≡ it.lit x y
+cell_dot_is it x y = grind
+
+-- ---- Where to read a dot
+
+-- What stands before a row or a symbol, and what after it.
+rows_split : (it : Image) (count row : ℕ)
+    → row < count
+    → (rest : List ℕ) × (rows_text it count ≡ rows_text it row ++ (row_text it row ++ rest))
+rows_split it zero row inside = absurd omega
+rows_split it (suc count) row inside =
+    let place : (row < count) ⊎ (count ≡ row) = omega in
+    elim place [
+      | inl before ↦
+          let split_before = rows_split it count row before in
+          let after = row_text it count ++ [ 0x0a ] in
+          (split_before.0 ++ after,
+            ap (λ front. front ++ after) split_before.1
+              ∙ append_assoc (rows_text it row) (row_text it row ++ split_before.0) after
+              ∙ ap (λ back. rows_text it row ++ back)
+                  (append_assoc (row_text it row) split_before.0 after))
+      | inr last ↦ ([ 0x0a ], rw last refl)
+    ]
+
+symbols_split : (it : Image) (row count column : ℕ)
+    → column < count
+    → (rest : List ℕ) × (encode_all (symbols it row count)
+        ≡ encode_all (symbols it row column) ++ (encode (symbol it row column) ++ rest))
+symbols_split it row zero column inside = absurd omega
+symbols_split it row (suc count) column inside =
+    let place : (column < count) ⊎ (count ≡ column) = omega in
+    let last_symbol = encode (symbol it row count) in
+    elim place [
+      | inl before ↦
+          let split_before = symbols_split it row count column before in
+          (split_before.0 ++ last_symbol,
+            symbols_next it row count
+              ∙ ap (λ front. front ++ last_symbol) split_before.1
+              ∙ append_assoc (encode_all (symbols it row column))
+                  (encode (symbol it row column) ++ split_before.0) last_symbol
+              ∙ ap (λ back. encode_all (symbols it row column) ++ back)
+                  (append_assoc (encode (symbol it row column)) split_before.0 last_symbol))
+      | inr last ↦ ([],
+          symbols_next it row count
+            ∙ rw last (
+                ap (λ back. encode_all (symbols it row column) ++ back)
+                  (sym (append-nil (encode (symbol it row column))))))
+    ]
+
+between : (front middle back : List ℕ) (before size : ℕ)
+    → before ≡ length front
+    → size ≡ length middle
+    → take size (drop before (front ++ (middle ++ back))) ≡ middle
+between [] middle back before size is_before is_size =
+    rw is_before
+      (rw is_size (take-append_of_le (length middle) middle back omega ∙ take-length middle))
+between (x ∷ front) middle back before size is_before is_size =
+    rw is_before (between front middle back (length front) size refl is_size)
+
+pub symbol_in_text : (it : Image) (row column : ℕ)
+    → row < it.rows
+    → column < it.columns
+    → take 3 (drop (row * (3 * it.columns + 1) + 3 * column) (text it))
+      ≡ encode (symbol it row column)
+symbol_in_text it row column in_rows in_columns =
+    let rows = rows_split it it.rows row in_rows in
+    let symbols_of_row = symbols_split it row it.columns column in_columns in
+    let earlier_rows = rows_text it row in
+    let earlier = encode_all (symbols it row column) in
+    let own = encode (symbol it row column) in
+    let is_split : text it ≡ (earlier_rows ++ earlier) ++ (own ++ (symbols_of_row.0 ++ rows.0)) =
+      rows.1
+      ∙ ap (λ front. earlier_rows ++ (front ++ rows.0)) symbols_of_row.1
+      ∙ ap (λ back. earlier_rows ++ back)
+          (append_assoc earlier (own ++ symbols_of_row.0) rows.0
+            ∙ ap (λ back. earlier ++ back) (append_assoc own symbols_of_row.0 rows.0))
+      ∙ sym (append_assoc earlier_rows earlier (own ++ (symbols_of_row.0 ++ rows.0))) in
+    ap (λ all. take 3 (drop (row * (3 * it.columns + 1) + 3 * column) all)) is_split
+    ∙ between (earlier_rows ++ earlier) own (symbols_of_row.0 ++ rows.0) _ 3
+        (sym (
+          length-append earlier_rows earlier
+          ∙ ap (λ it. it + length earlier) (rows_length it row)
+          ∙ ap (λ size. row * (3 * it.columns + 1) + size) (row_length it row column)))
+        (sym (three_bytes it row column))
+
+read_in_place : (bytes : List ℕ) (start : ℕ)
+    → read_symbol bytes start ≡ read_symbol (take 3 (drop start bytes)) 0
+read_in_place bytes start = grind elements
+
+read_encoded : (code : ℕ) → InBlock code → read_symbol (encode code) 0 ≡ code
+read_encoded code block = grind
+
+symbol_read : (it : Image) (row column : ℕ)
+    → row < it.rows
+    → column < it.columns
+    → read_symbol (text it) (row * (3 * it.columns + 1) + 3 * column) ≡ symbol it row column
+symbol_read it row column in_rows in_columns =
+    read_in_place (text it) (row * (3 * it.columns + 1) + 3 * column)
+    ∙ ap (λ bytes. read_symbol bytes 0) (symbol_in_text it row column in_rows in_columns)
+    ∙ read_encoded (symbol it row column) (in_block it row column)
+
+symbol_bit : (it : Image) (row column n : ℕ)
+    → n < 8
+    → test_bit (symbol it row column) n ≡ cell_dot it row column n
+symbol_bit it row column n small =
+    let code = symbol it row column in
+    let block = in_block it row column in
+    same_dots 8 (test_bit code) (cell_dot it row column)
+      (low_bits 8 code ∙ omega only block ∙ symbol_is_dots it row column) n small
+
+pub dot_in_text : (it : Image) (x y : ℕ)
+    → on_canvas it x y ≡ true
+    → read_dot it.columns (text it) x y ≡ it.lit x y
+dot_in_text it x y inside =
+    let in_rows : y / 4 < it.rows = grind in
+    let in_columns : x / 2 < it.columns = grind in
+    ap (λ code. test_bit code (bit x y)) (symbol_read it (y / 4) (x / 2) in_rows in_columns)
+    ∙ symbol_bit it (y / 4) (x / 2) (bit x y) grind
+    ∙ cell_dot_is it x y
+
+pub text_shows_all : (one other : Image)
+    → SameSize one other
+    → text one ≡ text other
+    → (x y : ℕ) → on_canvas one x y ≡ true
+    → one.lit x y ≡ other.lit x y
+text_shows_all one other same equal x y inside =
+    sym (dot_in_text one x y inside)
+    ∙ (λ i. read_dot (same.0 i) (equal i) x y)
+    ∙ dot_in_text other x y (rw (sym same.0, sym same.1) inside)

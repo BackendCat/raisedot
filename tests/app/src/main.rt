@@ -1,0 +1,29 @@
+//! A verified program that uses the canvas. A library's contracts count only through such a program's verdict.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use raisedot::Canvas;
+
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let mut canvas = Canvas::new(8, 4);
+    canvas.set(3, 5);
+    canvas.line((-4, 0), (20, 15));
+
+    let mut text = canvas.render();
+    if 0 < canvas.rows() && 0 < canvas.columns() {
+        canvas.push_row(0, &mut text);
+    }
+    // `line` takes no dot away.
+    let kept = canvas.is_set(3, 5);
+
+    let mut other = Canvas::new(3, 6);
+    other.toggle(other.width() - 1, other.height() - 1);
+    other.toggle(3, 5);
+    other.unset(3, 5);
+    canvas.merge(&other);
+    canvas.clear();
+    if kept && !canvas.is_set(3, 5) { 0 } else { 1 }
+}

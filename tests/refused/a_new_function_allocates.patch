@@ -1,0 +1,13 @@
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -64,6 +64,10 @@ impl Canvas {
+         4 * self.rows as i32
+     }
+ 
++    pub fn spare(&self) {
++        let _spare = vec![0u8; 1];
++    }
++
+     /// Off the canvas it is `false`.
+     pub fn is_set(&self, x: i32, y: i32) -> bool
+         ensures { result ≡ specs.lit_at self.now x y }

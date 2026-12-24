@@ -1,0 +1,16 @@
+--- a/src/line.rt
++++ b/src/line.rt
+@@ -18,10 +18,11 @@ impl Canvas {
+             (turned_end, turned_start)
+         };
+ 
++        let size = if steep { self.height() } else { self.width() };
++        let (low, high) = ((low.0.max(0), low.1.max(0)), (high.0.min(size - 1), high.1.min(size)));
++
+         let long = high.0.abs_diff(low.0);
+         let short = high.1.abs_diff(low.1);
+-
+-        let size = if steep { self.height() } else { self.width() };
+         for i in low.0.max(0)..high.0.min(size - 1) + 1 {
+             let j = toward(low.1, high.1, drift(short, long, i.abs_diff(low.0)));
+             if steep {

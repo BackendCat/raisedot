@@ -1,0 +1,14 @@
+//! Draws two crossing lines on a small canvas and prints it. `#[unconfined]` allows printing and, with it, the proofs say only
+//! that the program is safe.
+
+#![targets("x86_64-linux")]
+
+use raisedot::Canvas;
+
+#[unconfined]
+fn main() {
+    let mut canvas = Canvas::new(8, 4);
+    canvas.line((0, 15), (15, 0));
+    canvas.line((0, 0), (15, 15));
+    print!("{}", canvas.render());
+}

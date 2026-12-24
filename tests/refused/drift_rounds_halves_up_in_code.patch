@@ -1,0 +1,11 @@
+--- a/src/line.rt
++++ b/src/line.rt
+@@ -40,7 +40,7 @@
+         return 0;
+     }
+     // It fits: (2^32 - 1)^2 + 2^31 < 2^64.
+-    let moved = (short as u64 * step as u64 + (long as u64 - 1) / 2) / long as u64;
++    let moved = (short as u64 * step as u64 + long as u64 / 2) / long as u64;
+     moved as u32
+ }
+ 

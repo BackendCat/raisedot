@@ -1,0 +1,195 @@
+-- The loop of `line`: it goes up the line's long side, one dot at a time, over the part that is on the canvas.
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.specs use
+    Draws, Image, SameSize, along, ascending, dot, drift, on_canvas, segment, toward
+from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use ltb
+from native.Nat use mul-le-mul
+from std.Bool use Bool, cond, false, false≢true, not, true, ◌&&◌, ◌||◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- The part of a shape before the line `i`, a column, or a row if the line is steep.
+abbrev pub before : (steep : Bool) (shape : ℤ → ℤ → Bool) (i : ℤ) → ℤ → ℤ → Bool
+before steep shape i x y = shape x y && ltb_ℤ (cond steep y x) i
+
+-- The loop may start at `first` if no dot of the shape on the canvas comes before it.
+pub draws_none : (steep : Bool) (shape : ℤ → ℤ → Bool) (it : Image) (first : ℤ)
+    → ((x y : ℕ)
+        → on_canvas it x y ≡ true
+        → shape (pos x) (pos y) ≡ true
+        → ltb_ℤ (cond steep (pos y) (pos x)) first ≡ false)
+    → Draws (before steep shape first) it it
+draws_none steep shape it first none = ((refl, refl),
+    λ x y. by_cases (on_canvas it x y) (shape (pos x) (pos y)) _ (it.lit x y) (none x y))
+  where
+    by_cases : (inside lit early was : Bool)
+        → (inside ≡ true → lit ≡ true → early ≡ false)
+        → was ≡ (was || (inside && (lit && early)))
+    by_cases inside lit early was never = grind
+
+next_line : (at i : ℤ) → ltb_ℤ at (i +ℤ pos 1) ≡ (ltb_ℤ at i || eqb_ℤ at i)
+next_line at i = grind integers
+
+on_line : (at i : ℤ) → eqb_ℤ at i ≡ true → at ≡ i
+on_line at i is = grind integers
+
+-- `here`: the dot `(x, y)` is on the round's line. `there`: it is where the shape has its dot on that line.
+joins : (was now next inside still_inside lit early here there later drawn : Bool)
+    → now ≡ (was || (inside && (lit && early)))
+    → next ≡ (now || (still_inside && drawn))
+    → still_inside ≡ inside
+    → drawn ≡ (here && there)
+    → later ≡ (early || here)
+    → (here ≡ true → lit ≡ there)
+    → next ≡ (was || (inside && (lit && later)))
+joins was now next inside still_inside lit early here there later drawn is_now is_next same_place
+      is_drawn is_later same =
+    grind
+
+same_canvas :
+    (one other : Image) (x y : ℕ) → SameSize one other → on_canvas other x y ≡ on_canvas one x y
+same_canvas one other x y same = rw (same.0, same.1) refl
+
+-- One round draws the only dot of the shape on the line `i`.
+pub draws_next : (steep : Bool) (shape : ℤ → ℤ → Bool) (start now next : Image) (i j : ℤ)
+    → ((other : ℤ) → shape (cond steep other i) (cond steep i other) ≡ eqb_ℤ other j)
+    → Draws (before steep shape i) start now
+    → Draws (dot (cond steep j i) (cond steep i j)) now next
+    → Draws (before steep shape (i +ℤ pos 1)) start next
+draws_next false shape start now next i j only_dot drawn round = ((drawn.0.0 ∙ round.0.0,
+      drawn.0.1 ∙ round.0.1),
+    λ x y.
+      joins (start.lit x y) (now.lit x y) (next.lit x y) (on_canvas start x y) (on_canvas now x y)
+        (shape (pos x) (pos y)) (ltb_ℤ (pos x) i) (eqb_ℤ (pos x) i) (eqb_ℤ (pos y) j)
+        (ltb_ℤ (pos x) (i +ℤ pos 1)) (dot i j (pos x) (pos y)) (drawn.1 x y) (round.1 x y)
+        (same_canvas start now x y drawn.0) refl (next_line (pos x) i)
+        λ is. ap (λ at. shape at (pos y)) (on_line (pos x) i is) ∙ only_dot (pos y))
+draws_next true shape start now next i j only_dot drawn round = ((drawn.0.0 ∙ round.0.0,
+      drawn.0.1 ∙ round.0.1),
+    λ x y.
+      joins (start.lit x y) (now.lit x y) (next.lit x y) (on_canvas start x y) (on_canvas now x y)
+        (shape (pos x) (pos y)) (ltb_ℤ (pos y) i) (eqb_ℤ (pos y) i) (eqb_ℤ (pos x) j)
+        (ltb_ℤ (pos y) (i +ℤ pos 1)) (dot j i (pos x) (pos y)) (drawn.1 x y) (round.1 x y)
+        (same_canvas start now x y drawn.0) (swapped (eqb_ℤ (pos x) j) _) (next_line (pos y) i)
+        λ is. ap (λ at. shape (pos x) at) (on_line (pos y) i is) ∙ only_dot (pos x))
+  where
+    swapped : (one other : Bool) → (one && other) ≡ (other && one)
+    swapped one other = grind
+
+-- The loop may stop at `last` if no dot of the shape on the canvas is there or after it.
+pub draws_rest : (steep : Bool) (shape : ℤ → ℤ → Bool) (start now : Image) (last : ℤ)
+    → ((x y : ℕ)
+        → on_canvas start x y ≡ true
+        → shape (pos x) (pos y) ≡ true
+        → ltb_ℤ (cond steep (pos y) (pos x)) last ≡ true)
+    → Draws (before steep shape last) start now
+    → Draws shape start now
+draws_rest steep shape start now last all drawn = (drawn.0,
+    λ x y.
+      drawn.1 x y
+      ∙ by_cases (on_canvas start x y) (shape (pos x) (pos y)) _ (start.lit x y) (all x y))
+  where
+    by_cases : (inside lit early was : Bool)
+        → (inside ≡ true → lit ≡ true → early ≡ true)
+        → (was || (inside && (lit && early))) ≡ (was || (inside && lit))
+    by_cases inside lit early was always = grind
+
+-- ---- The loop's dots are the segment's. The loop's names: `low` and `high` are the ends in the order of the
+-- long side, each as (long side, short side).
+
+abbrev pub laid : (steep : Bool) → ℤ × ℤ → ℤ × ℤ
+laid false (x, y) = (x, y)
+laid true (x, y) = (y, x)
+
+abbrev pub is_steep : (start end : ℤ × ℤ) → Bool
+is_steep start end = not (ltb (magnitude (end.1 -ℤ start.1)) (magnitude (end.0 -ℤ start.0)))
+
+chosen : {A : Type 0} (is : Bool) (one other : A) (steep : Bool)
+    → not is ≡ steep
+    → cond is one other ≡ cond steep other one
+chosen true one other false _ = refl
+chosen false one other true _ = refl
+chosen true one other true is = absurd (false≢true is)
+chosen false one other false is = absurd (false≢true (sym is))
+
+segment_is_along : (steep : Bool) (start end : ℤ × ℤ)
+    → is_steep start end ≡ steep
+    → (i j : ℤ)
+    → segment start end (cond steep j i) (cond steep i j)
+      ≡ along (laid steep start) (laid steep end) i j
+segment_is_along false (a, b) (c, d) is i j =
+    chosen (ltb (magnitude (d -ℤ b)) (magnitude (c -ℤ a))) (along (a, b) (c, d) i j)
+      (along (b, a) (d, c) j i) false is
+segment_is_along true (a, b) (c, d) is i j =
+    chosen (ltb (magnitude (d -ℤ b)) (magnitude (c -ℤ a))) (along (a, b) (c, d) j i)
+      (along (b, a) (d, c) i j) true is
+
+along_is_ascending : (up : Bool) (one other : ℤ × ℤ)
+    → leb_ℤ one.0 other.0 ≡ up
+    → (i j : ℤ) → along one other i j ≡ ascending (cond up one other) (cond up other one) i j
+along_is_ascending true one other is i j = rw is refl
+along_is_ascending false one other is i j = rw is refl
+
+pub segment_is_ascending : (steep up : Bool) (start end : ℤ × ℤ)
+    → is_steep start end ≡ steep
+    → leb_ℤ (laid steep start).0 (laid steep end).0 ≡ up
+    → let low = cond up (laid steep start) (laid steep end) in
+      let high = cond up (laid steep end) (laid steep start) in
+      (i j : ℤ) → segment start end (cond steep j i) (cond steep i j) ≡ ascending low high i j
+segment_is_ascending steep up start end is_long is_up i j =
+    segment_is_along steep start end is_long i j
+    ∙ along_is_ascending up (laid steep start) (laid steep end) is_up i j
+
+-- On a line of the segment, its only dot is the one that the loop draws.
+pub ascending_dot : (low high : ℤ × ℤ) (i : ℤ)
+    → (leb_ℤ low.0 i && leb_ℤ i high.0) ≡ true
+    → (other : ℤ)
+    → ascending low high i other
+      ≡ eqb_ℤ other (
+          toward low.1 high.1 (
+            drift
+              (magnitude (high.1 -ℤ low.1))
+              (magnitude (high.0 -ℤ low.0))
+              (magnitude (i -ℤ low.0))))
+ascending_dot (a, b) (c, d) i inside other = rw inside refl
+
+pub ascending_within : (low high : ℤ × ℤ) (i j : ℤ)
+    → ascending low high i j ≡ true
+    → (leb_ℤ low.0 i && leb_ℤ i high.0) ≡ true
+ascending_within (a, b) (c, d) i j lit = first (leb_ℤ a i && leb_ℤ i c) _ lit
+  where
+    first : (one two : Bool) → (one && two) ≡ true → one ≡ true
+    first one two are = grind
+
+-- ---- The machine's numbers
+
+pub drift_fits : (short long step : ℕ)
+    → short ≤ long
+    → step ≤ long
+    → long < 2 ^ 32
+    → short * step + (long - 1) / 2 < 2 ^ 64
+drift_fits short long step slope inside small =
+    let product : short * step ≤ (2 ^ 32 - 1) * (2 ^ 32 - 1) =
+      mul-le-mul {n₂ = 2 ^ 32 - 1} {m₂ = 2 ^ 32 - 1} omega omega in
+    omega
+
+-- What `toward` returns lies between the two ends, so it fits where they do.
+pub toward_between : (start end : ℤ) (distance : ℕ)
+    → distance ≤ magnitude (end -ℤ start)
+    → ((start ≤ℤ toward start end distance) × (toward start end distance ≤ℤ end))
+      ⊎ ((end ≤ℤ toward start end distance) × (toward start end distance ≤ℤ start))
+toward_between start end distance inside = by_order (leb_ℤ start end) refl
+  where
+    by_order : (up : Bool)
+        → leb_ℤ start end ≡ up
+        → ((start ≤ℤ cond up (start +ℤ pos distance) (start -ℤ pos distance))
+            × (cond up (start +ℤ pos distance) (start -ℤ pos distance) ≤ℤ end))
+          ⊎ ((end ≤ℤ cond up (start +ℤ pos distance) (start -ℤ pos distance))
+              × (cond up (start +ℤ pos distance) (start -ℤ pos distance) ≤ℤ start))
+    by_order true is =
+        inl (record { by_parts = grind integers }, record { by_parts = grind integers })
+    by_order false is =
+        inr (record { by_parts = grind integers }, record { by_parts = grind integers })

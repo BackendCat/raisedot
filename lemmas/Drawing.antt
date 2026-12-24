@@ -1,0 +1,79 @@
+-- What a caller can conclude from several drawing calls in a row.
+
+from Prim.Native.Nat use ℕ
+from Rattle.raisedot.specs use Draws, Flips, Image, SameSize, blank, lit_at, on_canvas, segment
+from RattleIntegers.Integer use pos, ℤ
+from std.Bool use Bool, false, true, ◌&&◌, ◌||◌
+from std.Path use sym, ◌∙◌, ◌≡◌
+
+same_picture : (one other : Image)
+    → SameSize one other
+    → ((x y : ℕ) → one.lit x y ≡ other.lit x y)
+    → one ≡ other
+same_picture one other size dots =
+    λ i. record { columns = size.0 i; rows = size.1 i; lit = λ x y. dots x y i }
+
+pub draws_commute : (one two : ℤ → ℤ → Bool) (start a ab b ba : Image)
+    → Draws one start a
+    → Draws two a ab
+    → Draws two start b
+    → Draws one b ba
+    → ab ≡ ba
+draws_commute one two start a ab b ba da dab db dba =
+    same_picture ab ba
+      (sym (da.0.0 ∙ dab.0.0) ∙ db.0.0 ∙ dba.0.0, sym (da.0.1 ∙ dab.0.1) ∙ db.0.1 ∙ dba.0.1)
+      λ x y. grind (da.0.0, da.0.1, db.0.0, db.0.1, da.1 x y, dab.1 x y, db.1 x y, dba.1 x y)
+
+pub draws_again : (shape : ℤ → ℤ → Bool) (start once twice : Image)
+    → Draws shape start once
+    → Draws shape once twice
+    → twice ≡ once
+draws_again shape start once twice first second =
+    same_picture twice once (sym second.0.0, sym second.0.1)
+      λ x y. grind (first.0.0, first.0.1, first.1 x y, second.1 x y)
+
+pub drawn_off_canvas : (shape : ℤ → ℤ → Bool) (before after : Image)
+    → ((x y : ℕ) → on_canvas before x y ≡ true → shape (pos x) (pos y) ≡ false)
+    → Draws shape before after
+    → after ≡ before
+drawn_off_canvas shape before after outside drawn =
+    same_picture after before (sym drawn.0.0, sym drawn.0.1)
+      λ x y.
+        drawn.1 x y
+        ∙ by_cases (on_canvas before x y) (shape (pos x) (pos y)) (before.lit x y) (outside x y)
+  where
+    by_cases :
+        (inside lit was : Bool) → (inside ≡ true → lit ≡ false) → (was || (inside && lit)) ≡ was
+    by_cases inside lit was never = grind
+
+pub line_off_canvas : (start end : ℤ × ℤ) (before after : Image)
+    → ((x y : ℕ) → on_canvas before x y ≡ true → segment start end (pos x) (pos y) ≡ false)
+    → Draws (segment start end) before after
+    → after ≡ before
+line_off_canvas start end = drawn_off_canvas (segment start end)
+
+-- Merging a picture of a shape is the same as drawing the shape.
+pub merge_draws : (shape : ℤ → ℤ → Bool) (start other merged : Image)
+    → Draws shape (blank start.columns start.rows) other
+    → Draws (lit_at other) start merged
+    → Draws shape start merged
+merge_draws shape start other merged drawn merge =
+    (merge.0, λ x y. grind (drawn.1 x y, merge.1 x y))
+
+-- Two pictures of one size, merged, are both shapes drawn on one blank canvas.
+pub merge_joins : (one two : ℤ → ℤ → Bool) (columns rows : ℕ) (first second merged : Image)
+    → Draws one (blank columns rows) first
+    → Draws two (blank columns rows) second
+    → Draws (lit_at second) first merged
+    → Draws (λ x y. one x y || two x y) (blank columns rows) merged
+merge_joins one two columns rows first second merged draw_one draw_two merge =
+    ((draw_one.0.0 ∙ merge.0.0, draw_one.0.1 ∙ merge.0.1),
+      λ x y. grind (draw_one.0.0, draw_one.0.1, draw_one.1 x y, draw_two.1 x y, merge.1 x y))
+
+pub flip_back : (shape : ℤ → ℤ → Bool) (start once twice : Image)
+    → Flips shape start once
+    → Flips shape once twice
+    → twice ≡ start
+flip_back shape start once twice first second =
+    same_picture twice start (sym (first.0.0 ∙ second.0.0), sym (first.0.1 ∙ second.0.1))
+      λ x y. grind (first.0.0, first.0.1, first.1 x y, second.1 x y)

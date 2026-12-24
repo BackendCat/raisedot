@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Text.Utf8 use encode_all
+from Rattle.raisedot.crate.given use
+    edit-impl-Canvas-merge-given, impl-Canvas-push_row-given, impl-Canvas-render-given,
+    line-impl-Canvas-line-given
+from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
+from Rattle.raisedot.crate.proofs.Line use before
+from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub impl-Canvas-push_row {𝓁} : impl-Canvas-push_row-given {𝓁, _}
+impl-Canvas-push_row = record {
+  loop-column = λ now.
+      now.text.old ≡ now.args.text.old
+        ++ encode_all (symbols now.args.self.now now.args.row now.column);
+}
+
+abbrev pub impl-Canvas-render {𝓁} : impl-Canvas-render-given {𝓁, _}
+impl-Canvas-render = record { loop-row = λ now. now.text ≡ rows_text now.args.self.now now.row }
+
+abbrev pub line-impl-Canvas-line {𝓁} : line-impl-Canvas-line-given {𝓁, _}
+line-impl-Canvas-line = record {
+  loop-i = λ now.
+      Draws (before now.steep (segment now.args.start now.args.end) now.i) now.args.self.old
+        now.self.old;
+}
+
+abbrev pub edit-impl-Canvas-merge {𝓁} : edit-impl-Canvas-merge-given {𝓁, _}
+edit-impl-Canvas-merge = record {
+  loop-row = λ now.
+      Joined now.fields_of-self-initial.columns now.fields_of-other.columns
+        now.fields_of-self-initial.cells now.fields_of-other.cells now.fields_of-self.cells
+        (rows_done now.shared_columns now.row);
+  loop-column = λ now.
+      Joined now.fields_of-self-initial.columns now.fields_of-other.columns
+        now.fields_of-self-initial.cells now.fields_of-other.cells now.fields_of-self.cells
+        (row_done now.row now.column);
+}

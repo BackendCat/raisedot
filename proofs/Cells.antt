@@ -1,0 +1,480 @@
+-- How the bytes of a canvas hold its picture. A caller never sees this.
+
+from Prim.Native.Nat use
+    bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.specs use
+    Draws, Erases, Flips, Image, Places, bit, blank, dot, image, lit_at, on_canvas, symbol
+from Rattle.raisedot.specs.Lemmas.Text use cell_dot, first_dots, low_bits, symbol_is_dots
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from native.Bits use
+    bit_and-two-pow, bit_not, bit_not_of_lt, digit_laws, test_bit, test_bit-bit_and,
+    test_bit-bit_not, test_bit-two-pow, two-pow-pos, zero-test_bit
+from native.Bool use eqb, ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from native.List use
+    get_elem?, get_or, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same, length,
+    length-replicate, length-set, replicate, set
+from native.Nat use mod-eq_of_lt, mul-le-mul_right
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub cell_index : (x y columns rows : ℕ)
+    → x < 2 * columns
+    → y < 4 * rows
+    → y / 4 * columns + x / 2 < columns * rows
+cell_index x y columns rows left above =
+    let row : y / 4 < rows = omega in
+    let column : x / 2 < columns = omega in grind only (row, column)
+
+pub same_cell : (x y i j columns : ℕ)
+    → x < 2 * columns
+    → i < 2 * columns
+    → y / 4 * columns + x / 2 ≡ j / 4 * columns + i / 2
+    → bit x y ≡ bit i j
+    → (x ≡ i) × (y ≡ j)
+same_cell x y i j columns left inside index same = grind
+
+-- ---- A new canvas
+
+all_zero : (count index : ℕ) → get_or (replicate count zero) index zero ≡ zero
+all_zero count index =
+    let sides : (index < count) ⊎ (count ≤ index) = omega in
+    elim sides [
+      | inl below ↦ get_or-replicate zero zero count below
+      | inr past ↦
+          get_or-eq_default (replicate count zero) zero
+            (subst (λ n. n ≤ index) (sym (length-replicate count zero)) past)
+    ]
+
+dark :
+    (columns rows x y : ℕ) → (image columns rows (replicate (columns * rows) zero)).lit x y ≡ false
+dark columns rows x y =
+    grind (all_zero (columns * rows) (y / 4 * columns + x / 2), zero-test_bit (bit x y))
+
+pub zeros_are_blank :
+    (columns rows : ℕ) → image columns rows (replicate (columns * rows) 0) ≡ blank columns rows
+zeros_are_blank columns rows =
+    λ i. record { columns = columns; rows = rows; lit = λ x y. dark columns rows x y i }
+
+-- ---- A changed byte
+
+-- After a write to the cell of the dot `(x, y)` that keeps the cell's other bits, only that dot can differ.
+abbrev Rewrites : (byte before x y : ℕ) → Type 0
+Rewrites byte before x y = (n : ℕ) → n < 8 → n ≢ bit x y → test_bit byte n ≡ test_bit before n
+
+bit_below : (x y : ℕ) → bit x y < 8
+bit_below x y = grind
+
+mod _ (columns rows : ℕ) (cells : List ℕ) (x y byte : ℕ) (full : length cells ≡ columns * rows)
+    (left : x < 2 * columns) (above : y < 4 * rows) where
+  written_there :
+      (image columns rows (set cells (y / 4 * columns + x / 2) byte)).lit x y
+      ≡ test_bit byte (bit x y)
+  written_there =
+      let inside : y / 4 * columns + x / 2 < length cells =
+        rw full (cell_index x y columns rows left above) in
+      rw (get_or-set_same cells (y / 4 * columns + x / 2) byte zero inside,
+          (ltb-eq-true_iff _ _).1 left)
+        refl
+
+  kept_elsewhere :
+      Rewrites byte (get_or cells (y / 4 * columns + x / 2) 0) x y
+      → (i j : ℕ) → ¬ ((i ≡ x) × (j ≡ y))
+      → (image columns rows (set cells (y / 4 * columns + x / 2) byte)).lit i j
+        ≡ (image columns rows cells).lit i j
+  kept_elsewhere keeps i j other =
+      let place : (2 * columns ≤ i) ⊎ (i < 2 * columns) = omega in
+      let cell : (y / 4 * columns + x / 2 ≡ j / 4 * columns + i / 2)
+          ⊎ (y / 4 * columns + x / 2 ≢ j / 4 * columns + i / 2) =
+        omega in
+      elim place [
+        | inl outside ↦ rw ((ltb-eq-false_iff i (2 * columns)).1 outside) refl
+        | inr inside ↦ elim cell [
+          | inr apart ↦ rw (get_or-set-ne cells _ _ byte zero apart) refl
+          | inl same ↦
+              let its_bit : bit i j ≢ bit x y =
+                λ equal. other (same_cell i j x y columns inside left (sym same) equal) in
+              let index_inside : y / 4 * columns + x / 2 < length cells =
+                rw full (cell_index x y columns rows left above) in
+              rw (sym same, get_or-set_same cells (y / 4 * columns + x / 2) byte zero index_inside,
+                  keeps (bit i j) (bit_below i j) its_bit)
+                refl
+        ]
+      ]
+
+  one_dot :
+      Rewrites byte (get_or cells (y / 4 * columns + x / 2) 0) x y
+      → (i j : ℕ)
+      → ((dot (pos x) (pos y) (pos i) (pos j) ≡ true)
+          × (on_canvas (image columns rows cells) i j ≡ true)
+          × ((image columns rows (set cells (y / 4 * columns + x / 2) byte)).lit i j
+              ≡ test_bit byte (bit x y))
+          × ((image columns rows cells).lit i j
+              ≡ test_bit (get_or cells (y / 4 * columns + x / 2) 0) (bit x y)))
+        ⊎ ((dot (pos x) (pos y) (pos i) (pos j) ≡ false)
+            × ((image columns rows (set cells (y / 4 * columns + x / 2) byte)).lit i j
+                ≡ (image columns rows cells).lit i j))
+  one_dot keeps i j =
+      let place : ((i ≡ x) × (j ≡ y)) ⊎ ((i ≢ x) ⊎ (j ≢ y)) = omega in
+      elim place [
+        | inl same ↦
+            let lit_there : (it : Image) → it.lit i j ≡ it.lit x y =
+              λ it k. it.lit (same.0 k) (same.1 k) in
+            inl (grind, grind,
+              lit_there (image columns rows (set cells (y / 4 * columns + x / 2) byte))
+                ∙ written_there,
+              lit_there (image columns rows cells) ∙ rw ((ltb-eq-true_iff _ _).1 left) refl)
+        | inr apart ↦ inr (grind,
+            kept_elsewhere keeps i j
+              λ same. elim apart [ inl column ↦ column same.0 | inr row ↦ row same.1 ])
+      ]
+
+pub sets_one_dot : (columns rows : ℕ) (cells : List ℕ) (x y : ℕ)
+    → length cells ≡ columns * rows
+    → x < 2 * columns
+    → y < 4 * rows
+    → let index = y / 4 * columns + x / 2 in
+      Draws
+        (dot (pos x) (pos y))
+        (image columns rows cells)
+        (image columns rows (set cells index (bit_or (get_or cells index 0) (2 ^ bit x y))))
+sets_one_dot columns rows cells x y full left above =
+    let before = get_or cells (y / 4 * columns + x / 2) 0 in
+    let byte = bit_or before (2 ^ bit x y) in
+    let keeps : Rewrites byte before x y = λ n small other. grind digit_laws in
+    let written : test_bit byte (bit x y) ≡ true = grind digit_laws in
+    ((refl, refl),
+      λ i j. grind (one_dot columns rows cells x y byte full left above keeps i j, written))
+
+pub clears_one_dot : (columns rows : ℕ) (cells : List ℕ) (x y : ℕ)
+    → length cells ≡ columns * rows
+    → x < 2 * columns
+    → y < 4 * rows
+    → let index = y / 4 * columns + x / 2 in
+      Erases (dot (pos x) (pos y)) (image columns rows cells) (
+        image columns rows
+          (set cells index (bit_and (get_or cells index 0) (bit_not 8 (2 ^ bit x y)))))
+clears_one_dot columns rows cells x y full left above =
+    let before = get_or cells (y / 4 * columns + x / 2) 0 in
+    let byte = bit_and before (bit_not 8 (2 ^ bit x y)) in
+    let keeps : Rewrites byte before x y = λ n small other.
+      test_bit-bit_and before (bit_not 8 (2 ^ bit x y)) n
+      ∙ grind (test_bit-bit_not 8 (2 ^ bit x y) n, test_bit-two-pow (bit x y) n) in
+    let written : test_bit byte (bit x y) ≡ false =
+      test_bit-bit_and before (bit_not 8 (2 ^ bit x y)) (bit x y)
+      ∙ grind (test_bit-bit_not 8 (2 ^ bit x y) (bit x y), test_bit-two-pow (bit x y) (bit x y)) in
+    ((refl, refl),
+      λ i j. grind (one_dot columns rows cells x y byte full left above keeps i j, written))
+
+pub flips_one_dot : (columns rows : ℕ) (cells : List ℕ) (x y : ℕ)
+    → length cells ≡ columns * rows
+    → x < 2 * columns
+    → y < 4 * rows
+    → let index = y / 4 * columns + x / 2 in
+      Flips
+        (dot (pos x) (pos y))
+        (image columns rows cells)
+        (image columns rows (set cells index (bit_xor (get_or cells index 0) (2 ^ bit x y))))
+flips_one_dot columns rows cells x y full left above =
+    let before = get_or cells (y / 4 * columns + x / 2) 0 in
+    let byte = bit_xor before (2 ^ bit x y) in
+    let keeps : Rewrites byte before x y = λ n small other. grind digit_laws in
+    let written : test_bit byte (bit x y) ≡ not (test_bit before (bit x y)) = grind digit_laws in
+    ((refl, refl),
+      λ i j. grind (one_dot columns rows cells x y byte full left above keeps i j, written))
+
+-- ---- What `place` finds
+
+-- `index` lies past the last cell if the dot is below the canvas.
+below : (columns rows : ℕ) (cells : List ℕ) (x y : ℕ)
+    → length cells ≡ columns * rows
+    → 4 * rows ≤ y
+    → get_or cells (y / 4 * columns + x / 2) 0 ≡ 0
+below columns rows cells x y full under =
+    let row : rows ≤ y / 4 = omega in
+    let past : rows * columns ≤ y / 4 * columns = mul-le-mul_right columns row in
+    get_or-eq_default cells zero omega
+
+pub placed_is_lit : (columns rows : ℕ) (cells : List ℕ) (x y : ℤ) (index mask : ℕ)
+    → Places (image columns rows cells) x y (some (index, mask))
+    → not (eqb (bit_and (get_or cells index 0) mask) 0) ≡ lit_at (image columns rows cells) x y
+placed_is_lit columns rows cells x y index mask (i, j, is_x, is_y, inside, is_index, is_mask) =
+    let byte = get_or cells (j / 4 * columns + i / 2) 0 in
+    let left : ltb i (2 * columns) ≡ true = grind in
+    rw (is_x, is_y, is_index, is_mask, inside, left, bit_and-two-pow (bit i j) byte)
+      (by_bit (test_bit byte (bit i j)))
+  where
+    by_bit : (is : Bool) → not (eqb (cond is (2 ^ bit i j) 0) 0) ≡ is
+    by_bit true = grind (two-pow-pos (bit i j))
+    by_bit false = refl
+
+pub unplaced_is_dark : (it : Image) (x y : ℤ) → Places it x y none → lit_at it x y ≡ false
+unplaced_is_dark it (pos i) (pos j) off = rw (off i j refl refl) refl
+unplaced_is_dark it (pos i) (negsuc j) off = refl
+unplaced_is_dark it (negsuc i) y off = refl
+
+pub placed_draws : (columns rows : ℕ) (cells : List ℕ)
+    → length cells ≡ columns * rows
+    → (x y : ℤ) (index mask : ℕ) → Places (image columns rows cells) x y (some (index, mask))
+    → Draws
+        (dot x y)
+        (image columns rows cells)
+        (image columns rows (set cells index (bit_or (get_or cells index 0) mask)))
+placed_draws columns rows cells full x y index mask (i, j, is_x, is_y, inside, is_index, is_mask) =
+    let left : i < 2 * columns = grind in
+    let above : j < 4 * rows = grind in
+    rw (is_x, is_y, is_index, is_mask) (sets_one_dot columns rows cells i j full left above)
+
+misses : (it : Image) (x y : ℤ)
+    → Places it x y none
+    → (i j : ℕ) → (on_canvas it i j && dot x y (pos i) (pos j)) ≡ false
+misses it (pos x) (pos y) off i j = grind (off x y refl refl)
+misses it (pos x) (negsuc y) off i j = grind
+misses it (negsuc x) y off i j = grind
+
+pub unplaced_draws : (it : Image) (x y : ℤ) → Places it x y none → Draws (dot x y) it it
+unplaced_draws it x y off =
+    ((refl, refl), λ i j. rw (misses it x y off i j) (sym (or_false (it.lit i j))))
+  where
+    or_false : (is : Bool) → (is || false) ≡ is
+    or_false is = grind
+
+-- ---- A cell's symbol
+
+same_first_dots : (count : ℕ) (dots others : ℕ → Bool)
+    → ((n : ℕ) → n < count → dots n ≡ others n)
+    → first_dots count dots ≡ first_dots count others
+same_first_dots zero dots others same = refl
+same_first_dots (suc count) dots others same =
+    grind (same_first_dots count dots others λ n below. same n omega, same count omega)
+
+stored : (columns rows : ℕ) (cells : List ℕ) (row column x y : ℕ)
+    → column < columns
+    → y / 4 ≡ row
+    → x / 2 ≡ column
+    → (image columns rows cells).lit x y
+      ≡ test_bit (get_or cells (row * columns + column) 0) (bit x y)
+stored columns rows cells row column x y inside is_row is_column = grind
+
+upper_bit : (row column n : ℕ) → n < 6 → bit (2 * column + n / 3) (4 * row + n % 3) ≡ n
+upper_bit row column n small = grind
+
+lower_bit : (row column n : ℕ) → 6 ≤ n → n < 8 → bit (2 * column + (n - 6)) (4 * row + 3) ≡ n
+lower_bit row column n large small = grind
+
+cell_bits : (columns rows : ℕ) (cells : List ℕ) (row column : ℕ)
+    → column < columns
+    → (n : ℕ) → n < 8
+    → cell_dot (image columns rows cells) row column n
+      ≡ test_bit (get_or cells (row * columns + column) 0) n
+cell_bits columns rows cells row column inside n small =
+    let byte = get_or cells (row * columns + column) 0 in
+    let place : (n < 6) ⊎ (6 ≤ n) = omega in
+    elim place [
+      | inl upper ↦ rw ((ltb-eq-true_iff n 6).1 upper) (
+          stored columns rows cells row column (2 * column + n / 3) (4 * row + n % 3) inside omega
+            omega
+          ∙ ap (test_bit byte) (upper_bit row column n upper))
+      | inr lower ↦ rw ((ltb-eq-false_iff n 6).1 lower) (
+          stored columns rows cells row column (2 * column + (n - 6)) (4 * row + 3) inside omega
+            omega
+          ∙ ap (test_bit byte) (lower_bit row column n lower small))
+    ]
+
+pub cell_symbol : (columns rows : ℕ) (cells : List ℕ) (row column : ℕ)
+    → column < columns
+    → get_or cells (row * columns + column) 0 < 2 ^ 8
+    → symbol (image columns rows cells) row column
+      ≡ 0x2800 + get_or cells (row * columns + column) 0
+cell_symbol columns rows cells row column inside byte =
+    symbol_is_dots (image columns rows cells) row column
+    ∙ same_first_dots 8 _ _ (cell_bits columns rows cells row column inside)
+    ∙ low_bits 8 (get_or cells (row * columns + column) 0)
+    ∙ grind (mod-eq_of_lt byte)
+
+-- ---- Clearing and flipping what `place` finds
+
+-- Rust's `!` on a byte is `255 - byte`.
+pub complement_is_bit_not : (mask : ℕ) → mask < 2 ^ 8 → 2 ^ 8 - 1 - mask ≡ bit_not 8 mask
+complement_is_bit_not mask small = sym (bit_not_of_lt 8 mask small)
+
+pub placed_erases : (columns rows : ℕ) (cells : List ℕ)
+    → length cells ≡ columns * rows
+    → (x y : ℤ) (index mask : ℕ) → Places (image columns rows cells) x y (some (index, mask))
+    → Erases
+        (dot x y)
+        (image columns rows cells)
+        (image columns rows (set cells index (bit_and (get_or cells index 0) (bit_not 8 mask))))
+placed_erases columns rows cells full x y index mask (i, j, is_x, is_y, inside, is_index, is_mask) =
+    let left : i < 2 * columns = grind in
+    let above : j < 4 * rows = grind in
+    rw (is_x, is_y, is_index, is_mask) (clears_one_dot columns rows cells i j full left above)
+
+pub placed_flips : (columns rows : ℕ) (cells : List ℕ)
+    → length cells ≡ columns * rows
+    → (x y : ℤ) (index mask : ℕ) → Places (image columns rows cells) x y (some (index, mask))
+    → Flips
+        (dot x y)
+        (image columns rows cells)
+        (image columns rows (set cells index (bit_xor (get_or cells index 0) mask)))
+placed_flips columns rows cells full x y index mask (i, j, is_x, is_y, inside, is_index, is_mask) =
+    let left : i < 2 * columns = grind in
+    let above : j < 4 * rows = grind in
+    rw (is_x, is_y, is_index, is_mask) (flips_one_dot columns rows cells i j full left above)
+
+pub unplaced_flips : (it : Image) (x y : ℤ) → Places it x y none → Flips (dot x y) it it
+unplaced_flips it x y off = ((refl, refl), λ i j. rw (misses it x y off i j) refl)
+
+pub unplaced_erases : (it : Image) (x y : ℤ) → Places it x y none → Erases (dot x y) it it
+unplaced_erases it x y off =
+    ((refl, refl), λ i j. rw (misses it x y off i j) (sym (and_true (it.lit i j))))
+  where
+    and_true : (is : Bool) → (is && true) ≡ is
+    and_true is = grind
+
+-- ---- Merging two canvases cell by cell
+
+-- `now` has the other canvas's byte joined to every cell that is `done`, and the rest as they were `before`. The rows of
+-- the other canvas are `their_columns` long.
+abbrev pub Joined :
+    (columns their_columns : ℕ) (before theirs now : List ℕ) (done : ℕ → ℕ → Bool) → Type 0
+Joined columns their_columns before theirs now done =
+    (length now ≡ length before)
+    × ((row column : ℕ)
+        → column < columns
+        → get_or now (row * columns + column) 0
+          ≡ cond (done row column)
+              (bit_or (get_or before (row * columns + column) 0)
+                (get_or theirs (row * their_columns + column) 0))
+              (get_or before (row * columns + column) 0))
+
+abbrev pub rows_done : (shared_columns rows : ℕ) → ℕ → ℕ → Bool
+rows_done shared_columns rows row column = ltb row rows && ltb column shared_columns
+
+abbrev pub row_done : (this_row columns : ℕ) → ℕ → ℕ → Bool
+row_done this_row columns row column = eqb row this_row && ltb column columns
+
+same_place : (columns row column row' column' : ℕ)
+    → column < columns
+    → column' < columns
+    → row * columns + column ≡ row' * columns + column'
+    → (row ≡ row') × (column ≡ column')
+same_place columns row column row' column' inside inside' same =
+    let order : (row ≡ row') ⊎ ((row + 1 ≤ row') ⊎ (row' + 1 ≤ row)) = omega in
+    elim order [
+      | inl level ↦ (level, grind only (level, same))
+      | inr apart ↦ elim apart [
+        | inl above ↦ absurd (omega (mul-le-mul_right columns above))
+        | inr under ↦ absurd (omega (mul-le-mul_right columns under))
+      ]
+    ]
+
+-- One more byte is joined, and the rest stay.
+pub cell_joined : (columns their_columns row column : ℕ) (before theirs now : List ℕ)
+    → column < columns
+    → row * columns + column < length now
+    → Joined columns their_columns before theirs now (row_done row column)
+    → Joined columns their_columns before theirs
+        (set now (row * columns + column) (
+          bit_or
+            (get_or now (row * columns + column) 0)
+            (get_or theirs (row * their_columns + column) 0)))
+        (row_done row (column + 1))
+cell_joined columns their_columns this_row this_column before theirs now inside stored joined =
+    let index = this_row * columns + this_column in
+    let byte =
+      bit_or (get_or now index 0) (get_or theirs (this_row * their_columns + this_column) 0) in
+    (length-set _ _ _ ∙ joined.0,
+      λ row column inside'.
+        let place : ((this_row ≡ row) × (this_column ≡ column)) ⊎ (index ≢ row * columns + column) =
+          grind (same_place columns this_row this_column row column inside inside') in
+        elim place [
+          | inl here ↦
+              rw (sym here.0, sym here.1)
+                (get_or-set_same now index byte zero stored
+                  ∙ grind (joined.1 this_row this_column inside))
+          | inr apart ↦
+              get_or-set-ne now index (row * columns + column) byte zero apart
+              ∙ grind (joined.1 row column inside')
+        ])
+
+-- `middle` has the rows above this one joined, and `now` has this one joined to those.
+pub row_joined : (columns their_columns shared_columns row : ℕ) (before theirs middle now : List ℕ)
+    → Joined columns their_columns before theirs middle (rows_done shared_columns row)
+    → Joined columns their_columns middle theirs now (row_done row shared_columns)
+    → Joined columns their_columns before theirs now (rows_done shared_columns (row + 1))
+row_joined columns their_columns shared_columns this_row before theirs middle now above here =
+    (here.0 ∙ above.0,
+      λ row column inside. grind (above.1 row column inside, here.1 row column inside))
+
+abbrev pub IsShared : (shared ours theirs : ℕ) → Type 0
+IsShared shared ours theirs =
+    (shared ≤ ours) × (shared ≤ theirs) × ((ours ≤ shared) ⊎ (theirs ≤ shared))
+
+-- If all cells that the two canvases share are joined, the other one's dots are drawn.
+pub joined_draws :
+    (columns rows their_columns their_rows shared_columns shared_rows : ℕ)
+    (before theirs now : List ℕ)
+    → length before ≡ columns * rows
+    → length theirs ≡ their_columns * their_rows
+    → IsShared shared_columns columns their_columns
+    → IsShared shared_rows rows their_rows
+    → Joined columns their_columns before theirs now (rows_done shared_columns shared_rows)
+    → Draws
+        (lit_at (image their_columns their_rows theirs))
+        (image columns rows before)
+        (image columns rows now)
+joined_draws columns rows their_columns their_rows shared_columns shared_rows before theirs now full
+      full_theirs across down joined =
+    ((refl, refl),
+      λ x y.
+        let side : (x < 2 * columns) ⊎ (2 * columns ≤ x) = omega in
+        let height : (y < 4 * rows) ⊎ (4 * rows ≤ y) = omega in
+        elim side [
+          | inr right ↦ grind ((ltb-eq-false_iff x (2 * columns)).1 right)
+          | inl left ↦ elim height [
+            | inr under ↦ grind (below columns rows before x y full under,
+                below columns rows now x y (joined.0 ∙ full) under, zero-test_bit (bit x y))
+            | inl above ↦
+                let column : x / 2 < columns = omega in
+                let shared : ((x < 2 * their_columns)
+                      × (y < 4 * their_rows)
+                      × (rows_done shared_columns shared_rows (y / 4) (x / 2) ≡ true))
+                    ⊎ ((on_canvas (image their_columns their_rows theirs) x y ≡ false)
+                        × (rows_done shared_columns shared_rows (y / 4) (x / 2) ≡ false)) =
+                  grind (across, down) in
+                grind (shared, joined.1 (y / 4) (x / 2) column, digit_laws)
+          ]
+        ])
+
+-- ---- What the code reads and writes
+
+pub byte_at : (bytes : List ℕ) (index : ℕ) {byte : ℕ}
+    → get_elem? bytes index ≡ some byte
+    → get_or bytes index 0 ≡ byte
+byte_at [] index found = absurd cc
+byte_at (first ∷ rest) zero found = cc
+byte_at (first ∷ rest) (suc index) found = byte_at rest index found
+
+-- What a write leaves in the cells, from the steps that the code takes through their slice.
+pub rewritten : (step : ℕ → ℕ) {index byte : ℕ} {cells found written kept : List ℕ}
+    → found ≡ cells
+    → get_elem? found index ≡ some byte
+    → written ≡ set found index (step byte)
+    → written ≡ kept
+    → kept ≡ set cells index (step (get_or cells index 0))
+rewritten step {index} {found} is_found is_byte is_written is_kept =
+    rw (← is_kept, is_written, ← is_found, byte_at found index is_byte) refl
+
+-- A change of the bytes is the same change of the pictures.
+pub changes_cells :
+    (Changes : Image → Image → Type 0) {columns rows : ℕ} {cells kept cells' : List ℕ}
+    {before after : Image}
+    → before ≡ image columns rows cells
+    → kept ≡ cells'
+    → after ≡ image columns rows kept
+    → Changes (image columns rows cells) (image columns rows cells')
+    → Changes before after
+changes_cells Changes is_before is_kept is_after changes = rw (is_before, is_after, is_kept) changes

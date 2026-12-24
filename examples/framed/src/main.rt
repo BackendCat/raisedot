@@ -1,0 +1,23 @@
+//! Puts a frame around a picture, row by row. `#[unconfined]` allows printing.
+
+#![targets("x86_64-linux")]
+
+use raisedot::Canvas;
+
+fn framed(canvas: &Canvas) -> String {
+    let mut text = String::new();
+    // `push_row` requires `row < canvas.rows()`, and the loop's range shows it.
+    for row in 0..canvas.rows() {
+        text.push_str("| ");
+        canvas.push_row(row, &mut text);
+        text.push_str(" |\n");
+    }
+    text
+}
+
+#[unconfined]
+fn main() {
+    let mut canvas = Canvas::new(8, 2);
+    canvas.line((0, canvas.height() - 1), (canvas.width() - 1, 0));
+    print!("{}", framed(&canvas));
+}

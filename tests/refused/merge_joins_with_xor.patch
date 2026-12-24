@@ -1,0 +1,11 @@
+--- a/src/edit.rt
++++ b/src/edit.rt
+@@ -38,7 +38,7 @@ impl Canvas {
+             let first = row * self.columns as usize;
+             let first_theirs = row * other.columns as usize;
+             for column in 0..shared_columns {
+-                self.cells[first + column] |= other.cells[first_theirs + column];
++                self.cells[first + column] ^= other.cells[first_theirs + column];
+             }
+         }
+     }

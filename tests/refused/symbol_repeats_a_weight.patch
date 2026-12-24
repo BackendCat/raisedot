@@ -1,0 +1,11 @@
+--- a/specs/Lib.antt
++++ b/specs/Lib.antt
+@@ -68,7 +68,7 @@
+     + weight (it.lit x (y + 1)) 0x02
+     + weight (it.lit x (y + 2)) 0x04
+     + weight (it.lit (x + 1) y) 0x08
+-    + weight (it.lit (x + 1) (y + 1)) 0x10
++    + weight (it.lit (x + 1) (y + 1)) 0x08
+     + weight (it.lit (x + 1) (y + 2)) 0x20
+     + weight (it.lit x (y + 3)) 0x40
+     + weight (it.lit (x + 1) (y + 3)) 0x80

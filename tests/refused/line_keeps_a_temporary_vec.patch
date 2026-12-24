@@ -1,0 +1,10 @@
+--- a/src/line.rt
++++ b/src/line.rt
+@@ -8,6 +8,7 @@ impl Canvas {
+     pub fn line(&mut self, start: (i32, i32), end: (i32, i32))
+         ensures { specs.Draws (specs.segment start end) self.old self.new }
+     {
++        let _spare = vec![0u8; 1];
+         let steep = end.0.abs_diff(start.0) <= end.1.abs_diff(start.1);
+         // From here on, `.0` is the coordinate along the line's longer side.
+         let (turned_start, turned_end) =

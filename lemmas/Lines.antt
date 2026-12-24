@@ -1,0 +1,574 @@
+-- Why `segment` deserves its name: it has both ends, one dot for each step of its long side, each dot within
+-- half a dot of the true line, and no direction.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.raisedot.specs use along, ascending, drift, segment, toward
+from RattleIntegers.Integer use
+    eqb_ℤ, leb_ℤ, magnitude, neg_ℤ, negative, negative_part, pos, positive_part, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌
+from RattleIntegers.Proofs.Integer use
+    eq_of_parts, integers, negative_part-mul, negative_part-neg, positive_part-mul,
+    positive_part-neg
+from native.Bool use ltb-eq-false_iff, ltb-eq-true_iff
+from native.Nat use lt-mul-div-succ, mul-div-le
+from std.Bool use Bool, cond, false, false≢true, not, true, ◌&&◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- The short side, in natural numbers
+
+-- A distance in natural numbers is two bounds.
+pub nearest : (short long step : ℕ)
+    → 0 < long
+    → (2 * (long * drift short long step) ≤ 2 * (short * step) + long)
+      × (2 * (short * step) ≤ 2 * (long * drift short long step) + long)
+nearest short long step some =
+    let below = mul-div-le (short * step + (long - 1) / 2) long in
+    let above = lt-mul-div-succ (short * step + (long - 1) / 2) some in
+    (omega (below, above), omega (below, above))
+
+pub drift_within : (short long step : ℕ) → step ≤ long → drift short long step ≤ short
+drift_within short long step inside = grind
+
+pub no_gap : (short long step : ℕ)
+    → short ≤ long
+    → (drift short long step ≤ drift short long (suc step))
+      × (drift short long (suc step) ≤ drift short long step + 1)
+no_gap short long step slope = grind
+
+drift_none : (short long : ℕ) → drift short long 0 ≡ 0
+drift_none short long = grind
+
+drift_all : (short long : ℕ) → short ≤ long → drift short long long ≡ short
+drift_all short long slope = grind
+
+-- ---- One coordinate
+
+stays : (start end : ℤ) → toward start end 0 ≡ start
+stays start end = grind integers
+
+arrives : (start end : ℤ) → toward start end (magnitude (end -ℤ start)) ≡ end
+arrives start end = grind integers
+
+no_distance : (a : ℤ) → magnitude (a -ℤ a) ≡ 0
+no_distance a = grind integers
+
+same_distance : (a b : ℤ) → magnitude (a -ℤ b) ≡ magnitude (b -ℤ a)
+same_distance a b = grind integers
+
+itself : (a : ℤ) → eqb_ℤ a a ≡ true
+itself a = grind
+
+same : (a b : ℤ) → eqb_ℤ a b ≡ true → a ≡ b
+same a b is = grind integers
+
+from_itself : (a : ℤ) → leb_ℤ a a ≡ true
+from_itself a = grind
+
+-- ---- The two forms of `segment`
+
+abbrev Wide : (start end : ℤ × ℤ) → Type 0
+Wide start end = magnitude (end.1 -ℤ start.1) < magnitude (end.0 -ℤ start.0)
+
+abbrev Steep : (start end : ℤ × ℤ) → Type 0
+Steep start end = magnitude (end.0 -ℤ start.0) ≤ magnitude (end.1 -ℤ start.1)
+
+abbrev turned : ℤ × ℤ → ℤ × ℤ
+turned (x, y) = (y, x)
+
+if_true : {A : Type 0} (is : Bool) (one other : A) → is ≡ true → cond is one other ≡ one
+if_true true one other _ = refl
+if_true false one other never = absurd (false≢true never)
+
+if_false : {A : Type 0} (is : Bool) (one other : A) → is ≡ false → cond is one other ≡ other
+if_false false one other _ = refl
+if_false true one other never = absurd (false≢true (sym never))
+
+when_wide :
+    (start end : ℤ × ℤ) → Wide start end → (x y : ℤ) → segment start end x y ≡ along start end x y
+when_wide (a, b) (c, d) wide x y = if_true _ _ _ ((ltb-eq-true_iff _ _).1 wide)
+
+when_steep : (start end : ℤ × ℤ)
+    → Steep start end
+    → (x y : ℤ) → segment start end x y ≡ along (turned start) (turned end) y x
+when_steep (a, b) (c, d) steep x y = if_false _ _ _ ((ltb-eq-false_iff _ _).1 steep)
+
+-- ---- Both ends
+
+all_three :
+    (one two three : Bool) → one ≡ true → two ≡ true → three ≡ true → ((one && two) && three) ≡ true
+all_three _ _ _ is_one is_two is_three = rw (is_one, is_two, is_three) refl
+
+is_dot : (y at : ℤ) → at ≡ y → eqb_ℤ y at ≡ true
+is_dot y at there = rw there (itself y)
+
+first_end : (a b c d : ℤ) → leb_ℤ a c ≡ true → ascending (a, b) (c, d) a b ≡ true
+first_end a b c d order = all_three _ _ _ (from_itself a) order (is_dot b _ at_start)
+  where
+    at_start : toward b d (drift (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) (magnitude (a -ℤ a))) ≡ b
+    at_start =
+        ap (λ step. toward b d (drift (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) step))
+          (no_distance a)
+        ∙ ap (toward b d) (drift_none (magnitude (d -ℤ b)) (magnitude (c -ℤ a)))
+        ∙ stays b d
+
+last_end : (a b c d : ℤ)
+    → leb_ℤ a c ≡ true
+    → magnitude (d -ℤ b) ≤ magnitude (c -ℤ a)
+    → ascending (a, b) (c, d) c d ≡ true
+last_end a b c d order slope = all_three _ _ _ order (from_itself c) (is_dot d _ at_end)
+  where
+    at_end : toward b d (drift (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) (magnitude (c -ℤ a))) ≡ d
+    at_end =
+        ap (toward b d) (drift_all (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) slope) ∙ arrives b d
+
+other_order : (a c : ℤ) → leb_ℤ a c ≡ false → leb_ℤ c a ≡ true
+other_order a c not_up = grind
+
+along_has_ends : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) ≤ magnitude (end.0 -ℤ start.0)
+    → (along start end start.0 start.1 ≡ true) × (along start end end.0 end.1 ≡ true)
+along_has_ends (a, b) (c, d) slope = by_order (leb_ℤ a c) refl
+  where
+    by_order : (up : Bool)
+        → leb_ℤ a c ≡ up
+        → (cond up (ascending (a, b) (c, d)) (ascending (c, d) (a, b)) a b ≡ true)
+          × (cond up (ascending (a, b) (c, d)) (ascending (c, d) (a, b)) c d ≡ true)
+    by_order true up = (first_end a b c d up, last_end a b c d up slope)
+    by_order false down =
+        let up = other_order a c down in
+        let back : magnitude (b -ℤ d) ≤ magnitude (a -ℤ c) =
+          rw (same_distance b d, same_distance a c) slope in
+        (last_end c d a b up back, first_end c d a b up)
+
+pub has_ends : (start end : ℤ × ℤ)
+    → (segment start end start.0 start.1 ≡ true) × (segment start end end.0 end.1 ≡ true)
+has_ends (a, b) (c, d) = by_slope omega
+  where
+    by_slope :
+        Wide (a, b) (c, d) ⊎ Steep (a, b) (c, d)
+        → (segment (a, b) (c, d) a b ≡ true) × (segment (a, b) (c, d) c d ≡ true)
+    by_slope (inl wide) =
+        let ends = along_has_ends (a, b) (c, d) omega in
+        (when_wide (a, b) (c, d) wide a b ∙ ends.0, when_wide (a, b) (c, d) wide c d ∙ ends.1)
+    by_slope (inr steep) =
+        let ends = along_has_ends (b, a) (d, c) steep in
+        (when_steep (a, b) (c, d) steep a b ∙ ends.0, when_steep (a, b) (c, d) steep c d ∙ ends.1)
+
+-- ---- One dot for each step
+
+both : (one two : Bool) → (one && two) ≡ true → (one ≡ true) × (two ≡ true)
+both one two are = (grind, grind)
+
+-- The dot of a step, whichever end the line is drawn from.
+abbrev beside : (start end : ℤ × ℤ) → ℤ → ℤ
+beside (a, b) (c, d) i =
+    toward b d (drift (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) (magnitude (i -ℤ a)))
+
+along_is_beside : (start end : ℤ × ℤ) (i j : ℤ)
+    → along start end i j ≡ true
+    → j ≡ cond (leb_ℤ start.0 end.0) (beside start end i) (beside end start i)
+along_is_beside (a, b) (c, d) i j = by_order (leb_ℤ a c)
+  where
+    by_order : (up : Bool)
+        → cond up (ascending (a, b) (c, d)) (ascending (c, d) (a, b)) i j ≡ true
+        → j ≡ cond up (beside (a, b) (c, d) i) (beside (c, d) (a, b) i)
+    by_order true lit = same j _ ((both _ _ lit).1)
+    by_order false lit = same j _ ((both _ _ lit).1)
+
+along_has_one : (start end : ℤ × ℤ) (i j other : ℤ)
+    → along start end i j ≡ true
+    → along start end i other ≡ true
+    → j ≡ other
+along_has_one start end i j other one two =
+    along_is_beside start end i j one ∙ sym (along_is_beside start end i other two)
+
+pub one_per_step : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) < magnitude (end.0 -ℤ start.0)
+    → (x y other : ℤ) → segment start end x y ≡ true
+    → segment start end x other ≡ true
+    → y ≡ other
+one_per_step start end wide x y other one two =
+    along_has_one start end x y other (sym (when_wide start end wide x y) ∙ one)
+      (sym (when_wide start end wide x other) ∙ two)
+
+pub one_per_step_down : (start end : ℤ × ℤ)
+    → magnitude (end.0 -ℤ start.0) ≤ magnitude (end.1 -ℤ start.1)
+    → (y x other : ℤ) → segment start end x y ≡ true
+    → segment start end other y ≡ true
+    → x ≡ other
+one_per_step_down start end steep y x other one two =
+    along_has_one (turned start) (turned end) y x other (sym (when_steep start end steep x y) ∙ one)
+      (sym (when_steep start end steep other y) ∙ two)
+
+abbrev Between : (one other i : ℤ) → Type 0
+Between one other i = (leb_ℤ one i && leb_ℤ i other) ≡ true
+
+ascending_has_one : (low high : ℤ × ℤ) (i : ℤ)
+    → Between low.0 high.0 i
+    → ascending low high i (beside low high i) ≡ true
+ascending_has_one (a, b) (c, d) i between =
+    let sides = both (leb_ℤ a i) (leb_ℤ i c) between in
+    all_three _ _ _ sides.0 sides.1 (itself (beside (a, b) (c, d) i))
+
+around : (one other i : ℤ)
+    → Between one other i ⊎ Between other one i
+    → cond (leb_ℤ one other) (Between one other i) (Between other one i)
+around one other i = by_order (leb_ℤ one other) refl
+  where
+    by_order : (up : Bool)
+        → leb_ℤ one other ≡ up
+        → Between one other i ⊎ Between other one i
+        → cond up (Between one other i) (Between other one i)
+    by_order true is (inl inside) = inside
+    by_order true is (inr inside) = grind integers
+    by_order false is (inl inside) = grind integers
+    by_order false is (inr inside) = inside
+
+along_has_some : (start end : ℤ × ℤ) (i : ℤ)
+    → Between start.0 end.0 i ⊎ Between end.0 start.0 i
+    → (j : ℤ) × (along start end i j ≡ true)
+along_has_some start end i between = by_order (leb_ℤ start.0 end.0) (around start.0 end.0 i between)
+  where
+    by_order : (up : Bool)
+        → cond up (Between start.0 end.0 i) (Between end.0 start.0 i)
+        → (j : ℤ) × (cond up (ascending start end) (ascending end start) i j ≡ true)
+    by_order true inside = (beside start end i, ascending_has_one start end i inside)
+    by_order false inside = (beside end start i, ascending_has_one end start i inside)
+
+pub some_per_step : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) < magnitude (end.0 -ℤ start.0)
+    → (x : ℤ)
+    → ((leb_ℤ start.0 x && leb_ℤ x end.0) ≡ true) ⊎ ((leb_ℤ end.0 x && leb_ℤ x start.0) ≡ true)
+    → (y : ℤ) × (segment start end x y ≡ true)
+some_per_step start end wide x between =
+    let dot = along_has_some start end x between in
+    (dot.0, when_wide start end wide x dot.0 ∙ dot.1)
+
+pub some_per_step_down : (start end : ℤ × ℤ)
+    → magnitude (end.0 -ℤ start.0) ≤ magnitude (end.1 -ℤ start.1)
+    → (y : ℤ)
+    → ((leb_ℤ start.1 y && leb_ℤ y end.1) ≡ true) ⊎ ((leb_ℤ end.1 y && leb_ℤ y start.1) ≡ true)
+    → (x : ℤ) × (segment start end x y ≡ true)
+some_per_step_down start end steep y between =
+    let dot = along_has_some (turned start) (turned end) y between in
+    (dot.0, when_steep start end steep dot.0 y ∙ dot.1)
+
+along_stays_between : (start end : ℤ × ℤ) (i j : ℤ)
+    → along start end i j ≡ true
+    → Between start.0 end.0 i ⊎ Between end.0 start.0 i
+along_stays_between (a, b) (c, d) i j = by_order (leb_ℤ a c)
+  where
+    by_order : (up : Bool)
+        → cond up (ascending (a, b) (c, d)) (ascending (c, d) (a, b)) i j ≡ true
+        → Between a c i ⊎ Between c a i
+    by_order true lit = inl ((both _ _ lit).0)
+    by_order false lit = inr ((both _ _ lit).0)
+
+pub none_past_ends : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) < magnitude (end.0 -ℤ start.0)
+    → (x y : ℤ) → segment start end x y ≡ true
+    → ((leb_ℤ start.0 x && leb_ℤ x end.0) ≡ true) ⊎ ((leb_ℤ end.0 x && leb_ℤ x start.0) ≡ true)
+none_past_ends start end wide x y lit =
+    along_stays_between start end x y (sym (when_wide start end wide x y) ∙ lit)
+
+pub none_past_ends_down : (start end : ℤ × ℤ)
+    → magnitude (end.0 -ℤ start.0) ≤ magnitude (end.1 -ℤ start.1)
+    → (x y : ℤ) → segment start end x y ≡ true
+    → ((leb_ℤ start.1 y && leb_ℤ y end.1) ≡ true) ⊎ ((leb_ℤ end.1 y && leb_ℤ y start.1) ≡ true)
+none_past_ends_down start end steep x y lit =
+    along_stays_between (turned start) (turned end) y x (sym (when_steep start end steep x y) ∙ lit)
+
+-- ---- Straightness
+
+-- `long` times how far `(i, j)` is from the true line, along the short side. The sign says on which side.
+abbrev aside : (start end : ℤ × ℤ) → ℤ → ℤ → ℤ
+aside (a, b) (c, d) i j = (j -ℤ b) *ℤ (c -ℤ a) -ℤ (d -ℤ b) *ℤ (i -ℤ a)
+
+-- `nearest` for a line of one dot too.
+nearest_inside : (short long step : ℕ)
+    → step ≤ long
+    → (2 * (long * drift short long step) ≤ 2 * (short * step) + long)
+      × (2 * (short * step) ≤ 2 * (long * drift short long step) + long)
+nearest_inside short zero zero inside = (omega, omega)
+nearest_inside short zero (suc step) inside = absurd omega
+nearest_inside short (suc long) step inside = nearest short (suc long) step omega
+
+upward : (low high : ℤ) → leb_ℤ low high ≡ true → high -ℤ low ≡ pos (magnitude (high -ℤ low))
+upward low high up = eq_of_parts _ _ (grind integers)
+
+downward :
+    (high low : ℤ) → leb_ℤ high low ≡ false → low -ℤ high ≡ negative (magnitude (low -ℤ high))
+downward high low down = eq_of_parts _ _ (grind integers)
+
+moved_up : (start : ℤ) (distance : ℕ) → (start +ℤ pos distance) -ℤ start ≡ pos distance
+moved_up start distance = eq_of_parts _ _ (grind integers)
+
+moved_down : (start : ℤ) (distance : ℕ) → (start -ℤ pos distance) -ℤ start ≡ negative distance
+moved_down start distance = eq_of_parts _ _ (grind integers)
+
+negative_times : (m n : ℕ) → negative m *ℤ pos n ≡ negative (m * n)
+negative_times m n = eq_of_parts _ _ (grind integers)
+
+half_apart : (one other long : ℕ)
+    → (2 * one ≤ 2 * other + long) × (2 * other ≤ 2 * one + long)
+    → (2 * magnitude (pos one -ℤ pos other) ≤ long)
+      × (2 * magnitude (negative one -ℤ negative other) ≤ long)
+half_apart one other long near = (grind integers, grind integers)
+
+-- `aside` out of its four differences, whose signs say which way the short side goes.
+near_up : (moved width height step : ℤ) (drifted long short steps : ℕ)
+    → moved ≡ pos drifted
+    → width ≡ pos long
+    → height ≡ pos short
+    → step ≡ pos steps
+    → (2 * (long * drifted) ≤ 2 * (short * steps) + long)
+      × (2 * (short * steps) ≤ 2 * (long * drifted) + long)
+    → 2 * magnitude (moved *ℤ width -ℤ height *ℤ step) ≤ long
+near_up moved width height step drifted long short steps is_moved is_width is_height is_step near =
+    rw (is_moved, is_width, is_height, is_step)
+      ((half_apart (drifted * long) (short * steps) long (omega near, omega near)).0)
+
+near_down : (moved width height step : ℤ) (drifted long short steps : ℕ)
+    → moved ≡ negative drifted
+    → width ≡ pos long
+    → height ≡ negative short
+    → step ≡ pos steps
+    → (2 * (long * drifted) ≤ 2 * (short * steps) + long)
+      × (2 * (short * steps) ≤ 2 * (long * drifted) + long)
+    → 2 * magnitude (moved *ℤ width -ℤ height *ℤ step) ≤ long
+near_down moved width height step drifted long short steps is_moved is_width is_height is_step
+      near =
+    rw (is_moved, is_width, is_height, is_step, negative_times drifted long,
+        negative_times short steps)
+      ((half_apart (drifted * long) (short * steps) long (omega near, omega near)).1)
+
+steps_inside :
+    (a c i : ℤ) → leb_ℤ a i ≡ true → leb_ℤ i c ≡ true → magnitude (i -ℤ a) ≤ magnitude (c -ℤ a)
+steps_inside a c i after before = grind integers
+
+rises : (a i c : ℤ) → leb_ℤ a i ≡ true → leb_ℤ i c ≡ true → leb_ℤ a c ≡ true
+rises a i c after before = grind integers
+
+ascending_near : (low high : ℤ × ℤ) (i j : ℤ)
+    → ascending low high i j ≡ true
+    → 2 * magnitude (aside low high i j) ≤ magnitude (high.0 -ℤ low.0)
+ascending_near (a, b) (c, d) i j lit = by_side (leb_ℤ b d) refl (same j _ parts.1)
+  where
+    parts : ((leb_ℤ a i && leb_ℤ i c) ≡ true) × (eqb_ℤ j (beside (a, b) (c, d) i) ≡ true)
+    parts = both _ _ lit
+
+    sides : (leb_ℤ a i ≡ true) × (leb_ℤ i c ≡ true)
+    sides = both _ _ parts.0
+
+    drifted : ℕ
+    drifted = drift (magnitude (d -ℤ b)) (magnitude (c -ℤ a)) (magnitude (i -ℤ a))
+
+    near :
+        (2 * (magnitude (c -ℤ a) * drifted)
+          ≤ 2 * (magnitude (d -ℤ b) * magnitude (i -ℤ a)) + magnitude (c -ℤ a))
+        × (2 * (magnitude (d -ℤ b) * magnitude (i -ℤ a))
+            ≤ 2 * (magnitude (c -ℤ a) * drifted) + magnitude (c -ℤ a))
+    near = nearest_inside _ _ _ (steps_inside a c i sides.0 sides.1)
+
+    width : c -ℤ a ≡ pos (magnitude (c -ℤ a))
+    width = upward a c (rises a i c sides.0 sides.1)
+
+    by_side : (up : Bool)
+        → leb_ℤ b d ≡ up
+        → j ≡ cond up (b +ℤ pos drifted) (b -ℤ pos drifted)
+        → 2 * magnitude (aside (a, b) (c, d) i j) ≤ magnitude (c -ℤ a)
+    by_side true up is =
+        near_up (j -ℤ b) (c -ℤ a) (d -ℤ b) (i -ℤ a) drifted _ _ _
+          (ap (λ it. it -ℤ b) is ∙ moved_up b drifted) width (upward b d up) (upward a i sides.0)
+          near
+    by_side false down is =
+        near_down (j -ℤ b) (c -ℤ a) (d -ℤ b) (i -ℤ a) drifted _ _ _
+          (ap (λ it. it -ℤ b) is ∙ moved_down b drifted) width (downward b d down)
+          (upward a i sides.0) near
+
+-- This subtracts nothing, so it can be multiplied out.
+difference_parts : (a b : ℤ)
+    → positive_part (a -ℤ b) + negative_part a + positive_part b
+      ≡ negative_part (a -ℤ b) + positive_part a + negative_part b
+difference_parts a b = omega integers
+
+-- Seen from the other end, a dot is as far aside, on the other side.
+turned_around : (moved width height step : ℤ)
+    → (moved -ℤ height) *ℤ neg_ℤ width -ℤ neg_ℤ height *ℤ (step -ℤ width)
+      ≡ neg_ℤ (moved *ℤ width -ℤ height *ℤ step)
+turned_around moved width height step =
+    let lower = difference_parts moved height in
+    let shorter = difference_parts step width in
+    eq_of_parts _ _ (
+      simp (positive_part-neg, negative_part-neg)
+        (omega only (ap (positive_part width *◌) lower, ap (negative_part width *◌) lower,
+          ap (positive_part height *◌) shorter, ap (negative_part height *◌) shorter,
+          difference_parts ((moved -ℤ height) *ℤ neg_ℤ width) (neg_ℤ height *ℤ (step -ℤ width)),
+          difference_parts (moved *ℤ width) (height *ℤ step),
+          rw (positive_part-neg width, negative_part-neg width) at
+            (positive_part-mul (moved -ℤ height) (neg_ℤ width)),
+          rw (positive_part-neg width, negative_part-neg width) at
+            (negative_part-mul (moved -ℤ height) (neg_ℤ width)),
+          rw (positive_part-neg height, negative_part-neg height) at
+            (positive_part-mul (neg_ℤ height) (step -ℤ width)),
+          rw (positive_part-neg height, negative_part-neg height) at
+            (negative_part-mul (neg_ℤ height) (step -ℤ width)),
+          positive_part-mul moved width, negative_part-mul moved width,
+          positive_part-mul height step, negative_part-mul height step)))
+
+past : (at one other : ℤ) → at -ℤ other ≡ (at -ℤ one) -ℤ (other -ℤ one)
+past at one other = eq_of_parts _ _ (omega integers)
+
+flipped : (one other : ℤ) → one -ℤ other ≡ neg_ℤ (other -ℤ one)
+flipped one other = eq_of_parts _ _ (omega integers)
+
+same_magnitude : (a : ℤ) → magnitude (neg_ℤ a) ≡ magnitude a
+same_magnitude a = grind integers
+
+aside_either_way : (start end : ℤ × ℤ) (i j : ℤ)
+    → magnitude (aside end start i j) ≡ magnitude (aside start end i j)
+aside_either_way (a, b) (c, d) i j =
+    ap magnitude (
+      (λ k. past j b d k *ℤ flipped a c k -ℤ flipped b d k *ℤ past i a c k)
+      ∙ turned_around (j -ℤ b) (c -ℤ a) (d -ℤ b) (i -ℤ a))
+    ∙ same_magnitude (aside (a, b) (c, d) i j)
+
+along_near : (start end : ℤ × ℤ) (i j : ℤ)
+    → along start end i j ≡ true
+    → 2 * magnitude (aside start end i j) ≤ magnitude (end.0 -ℤ start.0)
+along_near start end i j = by_order (leb_ℤ start.0 end.0)
+  where
+    by_order : (up : Bool)
+        → cond up (ascending start end) (ascending end start) i j ≡ true
+        → 2 * magnitude (aside start end i j) ≤ magnitude (end.0 -ℤ start.0)
+    by_order true lit = ascending_near start end i j lit
+    by_order false lit =
+        let near = ascending_near end start i j lit in
+        omega only (near, aside_either_way start end i j, same_distance start.0 end.0)
+
+-- The true line is where the two products are equal, so each dot is within half a dot of it.
+pub near_line : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) < magnitude (end.0 -ℤ start.0)
+    → (x y : ℤ) → segment start end x y ≡ true
+    → 2 * magnitude ((y -ℤ start.1) *ℤ (end.0 -ℤ start.0) -ℤ (end.1 -ℤ start.1) *ℤ (x -ℤ start.0))
+      ≤ magnitude (end.0 -ℤ start.0)
+near_line start end wide x y lit =
+    along_near start end x y (sym (when_wide start end wide x y) ∙ lit)
+
+pub near_line_down : (start end : ℤ × ℤ)
+    → magnitude (end.0 -ℤ start.0) ≤ magnitude (end.1 -ℤ start.1)
+    → (x y : ℤ) → segment start end x y ≡ true
+    → 2 * magnitude ((x -ℤ start.0) *ℤ (end.1 -ℤ start.1) -ℤ (end.0 -ℤ start.0) *ℤ (y -ℤ start.1))
+      ≤ magnitude (end.1 -ℤ start.1)
+near_line_down start end steep x y lit =
+    along_near (turned start) (turned end) y x (sym (when_steep start end steep x y) ∙ lit)
+
+next_step : (a i : ℤ) → leb_ℤ a i ≡ true → magnitude ((i +ℤ pos 1) -ℤ a) ≡ suc (magnitude (i -ℤ a))
+next_step a i after = grind integers
+
+close : (b d : ℤ) (one other : ℕ)
+    → (one ≤ other) × (other ≤ one + 1)
+    → magnitude (toward b d other -ℤ toward b d one) ≤ 1
+close b d one other step = by_side (leb_ℤ b d)
+  where
+    by_side : (up : Bool)
+        → magnitude
+            (cond up (b +ℤ pos other) (b -ℤ pos other) -ℤ cond up (b +ℤ pos one) (b -ℤ pos one))
+          ≤ 1
+    by_side true = grind integers
+    by_side false = grind integers
+
+ascending_no_gap : (low high : ℤ × ℤ)
+    → magnitude (high.1 -ℤ low.1) ≤ magnitude (high.0 -ℤ low.0)
+    → (i j other : ℤ) → ascending low high i j ≡ true
+    → ascending low high (i +ℤ pos 1) other ≡ true
+    → magnitude (other -ℤ j) ≤ 1
+ascending_no_gap (a, b) (c, d) slope i j other one two =
+    let here = both _ _ one in
+    let there = both _ _ two in
+    let after = (both (leb_ℤ a i) (leb_ℤ i c) here.0).0 in
+    let short = magnitude (d -ℤ b) in
+    let long = magnitude (c -ℤ a) in
+    let is_other : other ≡ toward b d (drift short long (suc (magnitude (i -ℤ a)))) =
+      same other _ there.1
+      ∙ ap (λ step. toward b d (drift short long step)) (next_step a i after) in
+    rw (same j _ here.1, is_other) (close b d _ _ (no_gap short long (magnitude (i -ℤ a)) slope))
+
+along_no_gap : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) ≤ magnitude (end.0 -ℤ start.0)
+    → (i j other : ℤ) → along start end i j ≡ true
+    → along start end (i +ℤ pos 1) other ≡ true
+    → magnitude (other -ℤ j) ≤ 1
+along_no_gap start end slope i j other = by_order (leb_ℤ start.0 end.0)
+  where
+    by_order : (up : Bool)
+        → cond up (ascending start end) (ascending end start) i j ≡ true
+        → cond up (ascending start end) (ascending end start) (i +ℤ pos 1) other ≡ true
+        → magnitude (other -ℤ j) ≤ 1
+    by_order true one two = ascending_no_gap start end slope i j other one two
+    by_order false one two =
+        let back : magnitude (start.1 -ℤ end.1) ≤ magnitude (start.0 -ℤ end.0) =
+          rw (same_distance start.1 end.1, same_distance start.0 end.0) slope in
+        ascending_no_gap end start back i j other one two
+
+pub no_gap_line : (start end : ℤ × ℤ)
+    → magnitude (end.1 -ℤ start.1) < magnitude (end.0 -ℤ start.0)
+    → (x y z : ℤ) → segment start end x y ≡ true
+    → segment start end (x +ℤ pos 1) z ≡ true
+    → magnitude (z -ℤ y) ≤ 1
+no_gap_line start end wide x y z one two =
+    along_no_gap start end omega x y z (sym (when_wide start end wide x y) ∙ one)
+      (sym (when_wide start end wide (x +ℤ pos 1) z) ∙ two)
+
+pub no_gap_line_down : (start end : ℤ × ℤ)
+    → magnitude (end.0 -ℤ start.0) ≤ magnitude (end.1 -ℤ start.1)
+    → (y x z : ℤ) → segment start end x y ≡ true
+    → segment start end z (y +ℤ pos 1) ≡ true
+    → magnitude (z -ℤ x) ≤ 1
+no_gap_line_down start end steep y x z one two =
+    along_no_gap (turned start) (turned end) steep y x z
+      (sym (when_steep start end steep x y) ∙ one)
+      (sym (when_steep start end steep z (y +ℤ pos 1)) ∙ two)
+
+-- ---- No direction
+
+opposite : (a c : ℤ) → 0 < magnitude (c -ℤ a) → leb_ℤ a c ≡ not (leb_ℤ c a)
+opposite a c apart = grind integers
+
+swapped : {A : Type 0} (up down : Bool) (one other : A)
+    → up ≡ not down
+    → cond up one other ≡ cond down other one
+swapped up true one other is = rw is refl
+swapped up false one other is = rw is refl
+
+along_either_way : (start end : ℤ × ℤ)
+    → 0 < magnitude (end.0 -ℤ start.0)
+    → (i j : ℤ) → along start end i j ≡ along end start i j
+along_either_way start end apart i j =
+    ap (λ dots. dots i j)
+      (swapped _ _ (ascending start end) (ascending end start) (opposite start.0 end.0 apart))
+
+same_place : (a c : ℤ) → magnitude (c -ℤ a) ≡ 0 → a ≡ c
+same_place a c together = grind integers
+
+pub either_way : (start end : ℤ × ℤ) (x y : ℤ) → segment start end x y ≡ segment end start x y
+either_way (a, b) (c, d) x y = by_shape omega
+  where
+    by_shape :
+        (Wide (a, b) (c, d) ⊎ (Steep (a, b) (c, d) × (0 < magnitude (d -ℤ b))))
+          ⊎ ((magnitude (c -ℤ a) ≡ 0) × (magnitude (d -ℤ b) ≡ 0))
+        → segment (a, b) (c, d) x y ≡ segment (c, d) (a, b) x y
+    by_shape (inl (inl wide)) =
+        let back : Wide (c, d) (a, b) = rw (same_distance b d, same_distance a c) wide in
+        when_wide (a, b) (c, d) wide x y
+        ∙ along_either_way (a, b) (c, d) omega x y
+        ∙ sym (when_wide (c, d) (a, b) back x y)
+    by_shape (inl (inr (steep, long))) =
+        let back : Steep (c, d) (a, b) = rw (same_distance b d, same_distance a c) steep in
+        when_steep (a, b) (c, d) steep x y
+        ∙ along_either_way (b, a) (d, c) long y x
+        ∙ sym (when_steep (c, d) (a, b) back x y)
+    by_shape (inr (no_width, no_height)) =
+        let is_column = same_place a c no_width in
+        let is_row = same_place b d no_height in
+        λ i. segment (is_column i, is_row i) (sym is_column i, sym is_row i) x y

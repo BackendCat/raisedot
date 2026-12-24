@@ -1,0 +1,9 @@
+"""A canvas of Braille dots for terminal programs, in Rattle."""
+
+module(name = "raisedot")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = ".cache/upstream/rattle",  # .bazelrc has this path too.
+)

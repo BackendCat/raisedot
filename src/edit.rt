@@ -1,0 +1,45 @@
+//! Taking dots away and joining canvases.
+
+use crate::Canvas;
+use core::slice::fill_bytes;
+
+impl Canvas {
+    /// Clears one dot. Off the canvas it does nothing.
+    pub fn unset(&mut self, x: i32, y: i32)
+        ensures { specs.Erases (specs.dot x y) self.old self.new }
+    {
+        if let Some((index, mask)) = self.place(x, y) {
+            self.cells[index] &= !mask;
+        }
+    }
+
+    /// Turns a dot on if it is off, and off if it is on. Off the canvas it does nothing.
+    pub fn toggle(&mut self, x: i32, y: i32)
+        ensures { specs.Flips (specs.dot x y) self.old self.new }
+    {
+        if let Some((index, mask)) = self.place(x, y) {
+            self.cells[index] ^= mask;
+        }
+    }
+
+    /// Clears every dot. The size stays, and no memory is allocated.
+    pub fn clear(&mut self)
+        ensures { self.new ≡ specs.blank self.old.columns self.old.rows }
+    {
+        fill_bytes(&mut self.cells, 0);
+    }
+
+    /// Adds the other canvas's dots that fall on this one. The two may differ in size: their top left dots meet.
+    pub fn merge(&mut self, other: &Canvas)
+        ensures { specs.Draws (specs.lit_at other.now) self.old self.new }
+    {
+        let shared_columns = self.columns.min(other.columns) as usize;
+        for row in 0..self.rows.min(other.rows) as usize {
+            let first = row * self.columns as usize;
+            let first_theirs = row * other.columns as usize;
+            for column in 0..shared_columns {
+                self.cells[first + column] |= other.cells[first_theirs + column];
+            }
+        }
+    }
+}
