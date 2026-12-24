@@ -1,17 +1,17 @@
 -- One row of an ellipse: how far it reaches, and which rows it has.
 
-from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.raisedot.crate.proofs.Line use before, next_line, on_line, same_canvas
 from Rattle.raisedot.specs use Draws, Image, on_canvas
 from Rattle.raisedot.specs.Shapes use Reaches, SpansRows, in_oval, outline, oval, run, squared
-from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, neg_ℤ, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
 from RattleIntegers.Proofs.Integer use integers
 from native.Bool use leb, ltb, ltb-eq-true_iff
 from native.Nat use mul-le-mul, mul-le-mul_left, mul-le-mul_right
-from std.Bool use Bool, false, false≢true, not, true, ◌&&◌, ◌||◌
-from std.Logic use inl, inr, ◌⊎◌
-from std.Option use none, some
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Bool use Bool, cond, false, false≢true, not, true, ◌&&◌, ◌||◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 within : (a x : ℤ) (reach : ℕ)
     → leb (magnitude (x -ℤ a)) reach ≡ (leb_ℤ (a -ℤ pos reach) x && leb_ℤ x (a +ℤ pos reach))
@@ -27,15 +27,18 @@ pub row_reached : (a b x y half : ℤ) (radii : ℤ × ℤ)
 row_reached a b x y half radii (width, height, reach, is_radii, is_half, small, reaches) =
     rw (is_radii, is_half) (reaches (magnitude (x -ℤ a)) ∙ within a x reach)
 
+no_dot : (width height across down : ℕ)
+    → Reaches (pos width, pos height) down none
+    → in_oval width height across down ≡ false
+no_dot width height across down missed =
+    sym (ap (λ across. in_oval width height across down) (from_zero across))
+    ∙ sym (ap (in_oval width height (magnitude (pos across -ℤ pos 0))) (from_zero down))
+    ∙ missed across
+
 pub row_missed : (a b x y : ℤ) (radii : ℤ × ℤ)
     → Reaches radii (magnitude (y -ℤ b)) none
     → oval (a, b) radii x y ≡ false
-row_missed a b x y (pos width, pos height) missed =
-    let row : ℕ = magnitude (y -ℤ b) in
-    let column : ℕ = magnitude (x -ℤ a) in
-    sym (ap (λ across. in_oval width height across row) (from_zero column))
-    ∙ sym (ap (λ down. in_oval width height (magnitude (pos column -ℤ pos 0)) down) (from_zero row))
-    ∙ missed column
+row_missed a b x y (pos width, pos height) missed = no_dot width height _ _ missed
 row_missed a b x y (pos width, negsuc height) missed = refl
 row_missed a b x y (negsuc width, _) missed = refl
 
@@ -130,7 +133,9 @@ beside : (n : ℤ)
     → ((magnitude (n -ℤ pos 1) ≡ magnitude n + 1) ⊎ (magnitude (n +ℤ pos 1) ≡ magnitude n + 1))
       × (magnitude (n -ℤ pos 1) ≤ magnitude n + 1)
       × (magnitude (n +ℤ pos 1) ≤ magnitude n + 1)
-beside n = ?beside
+beside (pos zero) = (inl refl, omega, omega)
+beside (pos (suc n)) = (inr (grind integers), grind integers, grind integers)
+beside (negsuc n) = (inl (grind integers), grind integers, grind integers)
 
 -- Of two rows on both sides, the farther one has the dots of both.
 neighbours : (width height across : ℕ) (n : ℤ)
@@ -145,6 +150,13 @@ neighbours width height across n =
       ])
       (nearer width height across _ _ one) (nearer width height across _ _ other)
 
+moved : (n one other : ℤ) → n +ℤ one +ℤ other ≡ n +ℤ other +ℤ one
+moved n one other = grind integers
+
+beside_reach : (n : ℤ) (reach : ℕ)
+    → (leb (magnitude (n -ℤ pos 1)) reach && leb (magnitude (n +ℤ pos 1)) reach) ≡ leb (magnitude n + 1) reach
+beside_reach n reach = grind (beside n)
+
 pub outlined_row : (a b x y : ℤ) (width height reach : ℕ)
     → ((across : ℕ) → in_oval width height across (magnitude (y -ℤ b)) ≡ leb across reach)
     → outline (oval (a, b) (pos width, pos height)) x y
@@ -152,4 +164,81 @@ pub outlined_row : (a b x y : ℤ) (width height reach : ℕ)
         && not
           (leb (magnitude (x -ℤ a) + 1) reach
           && in_oval width height (magnitude (x -ℤ a)) (magnitude (y -ℤ b) + 1)))
-outlined_row a b x y width height reach row = ?outlined
+outlined_row a b x y width height reach row =
+    let across : ℕ = magnitude (x -ℤ a) in
+    let down : ℕ = magnitude (y -ℤ b) in
+    let left : magnitude ((x -ℤ pos 1) -ℤ a) ≡ magnitude ((x -ℤ a) -ℤ pos 1) = ap magnitude (moved x (negsuc 0) (neg_ℤ a)) in
+    let right : magnitude ((x +ℤ pos 1) -ℤ a) ≡ magnitude ((x -ℤ a) +ℤ pos 1) = ap magnitude (moved x (pos 1) (neg_ℤ a)) in
+    let above : magnitude ((y -ℤ pos 1) -ℤ b) ≡ magnitude ((y -ℤ b) -ℤ pos 1) = ap magnitude (moved y (negsuc 0) (neg_ℤ b)) in
+    let below : magnitude ((y +ℤ pos 1) -ℤ b) ≡ magnitude ((y -ℤ b) +ℤ pos 1) = ap magnitude (moved y (pos 1) (neg_ℤ b)) in
+    let sides : (leb (magnitude ((x -ℤ a) -ℤ pos 1)) reach && leb (magnitude ((x -ℤ a) +ℤ pos 1)) reach)
+        ≡ leb (across + 1) reach = beside_reach (x -ℤ a) reach in
+    rw (left, right, above, below, row across, row (magnitude ((x -ℤ a) -ℤ pos 1)),
+        row (magnitude ((x -ℤ a) +ℤ pos 1)), sides, neighbours width height across (y -ℤ b))
+      refl
+
+-- Where the outline starts on both sides of the centre, if the next row outward reaches this far.
+abbrev pub starts_at : (half : ℤ) (next : Option ℤ) → ℤ
+starts_at half (some reach) = cond (ltb_ℤ reach (half -ℤ pos 1)) (reach +ℤ pos 1) half
+starts_at half none = pos 0
+
+two_runs : (a x : ℤ) (from upto : ℕ)
+    → ((leb_ℤ (a +ℤ neg_ℤ (pos upto)) x && leb_ℤ x (a +ℤ neg_ℤ (pos from)))
+        || (leb_ℤ (a +ℤ pos from) x && leb_ℤ x (a +ℤ pos upto)))
+      ≡ (leb from (magnitude (x -ℤ a)) && leb (magnitude (x -ℤ a)) upto)
+two_runs a x from upto = grind integers
+
+abbrev pub rim : (a half inner : ℤ) → ℤ → Bool
+rim a half inner x =
+    (leb_ℤ (a +ℤ neg_ℤ half) x && leb_ℤ x (a +ℤ neg_ℤ inner)) || (leb_ℤ (a +ℤ inner) x && leb_ℤ x (a +ℤ half))
+
+pub outline_reached : (a b x y half : ℤ) (radii : ℤ × ℤ) (next : Option ℤ)
+    → Reaches radii (magnitude (y -ℤ b)) (some half)
+    → Reaches radii (magnitude (y -ℤ b) + 1) next
+    → outline (oval (a, b) radii) x y ≡ rim a half (starts_at half next) x
+outline_reached a b x y half radii (some reach) (width, height, upto, is_radii, is_half, small, row) (wide, high, from, same, is_reach, less, outer) =
+    let m : ℕ = magnitude (x -ℤ a) in
+    let start : ℕ = cond (ltb (from + 1) upto) (from + 1) upto in
+    let is_start : starts_at (pos upto) (some (pos from)) ≡ pos start = grind integers in
+    let outside : in_oval width height m (magnitude (y -ℤ b) + 1) ≡ leb m from =
+        let one : wide ≡ width = cc (sym is_radii ∙ same) in
+        let other : high ≡ height = cc (sym is_radii ∙ same) in
+        subst (λ high. in_oval width high m (magnitude (y -ℤ b) + 1) ≡ leb m from) other
+          (subst (λ wide. in_oval wide high m (magnitude (y -ℤ b) + 1) ≡ leb m from) one (outer m)) in
+    rw (is_radii, is_half, is_reach, is_start, outlined_row a b x y width height upto row, outside, two_runs a x start upto)
+      grind
+outline_reached a b x y half radii none (width, height, upto, is_radii, is_half, small, row) empty =
+    let m : ℕ = magnitude (x -ℤ a) in
+    let outside : in_oval width height m (magnitude (y -ℤ b) + 1) ≡ false =
+        no_dot width height m _ (subst (λ radii. Reaches radii (magnitude (y -ℤ b) + 1) none) is_radii empty) in
+    rw (is_radii, is_half, outlined_row a b x y width height upto row, outside, two_runs a x 0 upto)
+      grind
+
+pub outline_within : (shape : ℤ → ℤ → Bool) (x y : ℤ) → outline shape x y ≡ true → shape x y ≡ true
+outline_within shape x y lit = grind
+
+-- ---- How far a row reaches
+
+-- The names are those of `half_width`: everything is doubled.
+reach_of : (wide high low largest root across : ℕ)
+    → low < high
+    → largest ≡ (wide * wide * (high * high - low * low) - 1) / (high * high)
+    → (root * root ≤ largest) × (largest < (root + 1) * (root + 1))
+    → 0 < wide
+    → ltb (squared (2 * across) * squared high + squared low * squared wide) (squared wide * squared high)
+      ≡ leb across (root / 2)
+reach_of wide high low largest root across below is_largest is_root some_width =
+    let squares : low * low < high * high = ?squares in
+    let positive : 0 < wide * wide * (high * high - low * low) = ?positive in
+    let split : wide * wide * (high * high - low * low) + low * low * (wide * wide) ≡ wide * wide * (high * high) = ?split in
+    let one : (squared (2 * across) ≤ largest) ↔ (squared (2 * across) * squared high < wide * wide * (high * high - low * low)) = ?one in
+    let other : (squared (2 * across) ≤ largest) ↔ (across ≤ root / 2) = ?other in
+    ?end
+
+root_small : (wide high low largest root : ℕ)
+    → low < high
+    → largest ≡ (wide * wide * (high * high - low * low) - 1) / (high * high)
+    → root * root ≤ largest
+    → 0 < wide
+    → root < wide
+root_small wide high low largest root below is_largest is_root some_width = ?small

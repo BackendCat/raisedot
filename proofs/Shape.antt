@@ -6,18 +6,20 @@ from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
 from RattleLanguage.Syntax use i32
 from RattleLanguage.Operators use wrap
 from Rattle.raisedot.crate.needs use
-    shape-impl-Canvas-fill_ellipse-loop-y-init-goal,
+    shape-impl-Canvas-ellipse-loop-y-init-goal, shape-impl-Canvas-ellipse-loop-y-preserved-goal,
+    shape-impl-Canvas-ellipse-returns-goal, shape-impl-Canvas-fill_ellipse-loop-y-init-goal,
     shape-impl-Canvas-fill_ellipse-loop-y-preserved-goal,
     shape-impl-Canvas-fill_ellipse-returns-goal
+from Rattle.raisedot.crate.proofs.Joining use draws_both
 from Rattle.raisedot.crate.proofs.Line use draws_none, draws_rest, on_line
-from Rattle.raisedot.crate.proofs.Oval use draws_row, no_row_before, row_missed, row_reached, skips_row
+from Rattle.raisedot.crate.proofs.Oval use draws_row, outline_reached, outline_within, rim, no_row_before, row_missed, row_reached, skips_row, starts_at
 from Rattle.raisedot.specs use Draws, on_canvas
-from Rattle.raisedot.specs.Shapes use Reaches, in_oval, oval, run
+from Rattle.raisedot.specs.Shapes use Reaches, in_oval, outline, oval, run
 from RattleIntegers.Integer use eqb_ℤ, magnitude, neg_ℤ, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
 from RattleIntegers.Proofs.Integer use integers
-from std.Bool use Bool, false, true, ◌&&◌
+from std.Bool use Bool, false, true, ◌&&◌, ◌||◌
 from std.Logic use inl, inr, ◌⊎◌
-from std.Option use none, some
+from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 pub filled_row : (a b y half : ℤ) (radii : ℤ × ℤ) (i j : ℕ)
@@ -71,5 +73,83 @@ shape-impl-Canvas-fill_ellipse-returns known =
         (λ i j inside lit.
           let upto : pos j <ℤ known.rows_around-first.result.1 =
               (no_row_before known.args.self.old known.args.centre.0 _ _ _ known.args.radii i j known.rows_around-first.ensures.value inside lit).1 in
+          grind (integers, upto, known.loop-y-test.is))
+        known.loop-y.invariant)
+
+pub rim_row : (a b y half : ℤ) (radii : ℤ × ℤ) (next : Option ℤ) (i j : ℕ)
+    → Reaches radii (magnitude (y -ℤ b)) (some half)
+    → Reaches radii (magnitude (y -ℤ b) + 1) next
+    → (run (a +ℤ neg_ℤ half) (a +ℤ neg_ℤ (starts_at half next)) y (pos i) (pos j)
+        || run (a +ℤ starts_at half next) (a +ℤ half) y (pos i) (pos j))
+      ≡ (eqb_ℤ (pos j) y && outline (oval (a, b) radii) (pos i) (pos j))
+rim_row a b y half radii next i j reaches beyond =
+    let split : (eqb_ℤ (pos j) y ≡ true) ⊎ (eqb_ℤ (pos j) y ≡ false) = grind in
+    elim split [
+      | inl here ↦
+          let same : outline (oval (a, b) radii) (pos i) (pos j) ≡ outline (oval (a, b) radii) (pos i) y =
+              ap (outline (oval (a, b) radii) (pos i)) (on_line (pos j) y here) in
+          rw (here, same, outline_reached a b (pos i) y half radii next reaches beyond) grind
+      | inr other ↦ rw other grind
+    ]
+
+pub shape-impl-Canvas-ellipse-loop-y-init {𝓁} : shape-impl-Canvas-ellipse-loop-y-init-goal {𝓁}
+shape-impl-Canvas-ellipse-loop-y-init known =
+    draws_none true (outline (oval known.args.centre known.args.radii)) _ _
+      (λ i j inside lit.
+        let from : known.rows_around-first.result.0 ≤ℤ pos j =
+            (no_row_before known.args.self.old known.args.centre.0 _ _ _ known.args.radii i j
+              known.rows_around-first.ensures.value inside (outline_within (oval known.args.centre known.args.radii) (pos i) (pos j) lit)).0 in
+        grind (integers, from))
+
+pub shape-impl-Canvas-ellipse-loop-y-preserved {𝓁} : shape-impl-Canvas-ellipse-loop-y-preserved-goal {𝓁}
+shape-impl-Canvas-ellipse-loop-y-preserved known =
+    let whole : ℤ → ℤ → Bool = oval known.args.centre known.args.radii in
+    let y : ℤ = known.loop-y.y in
+    let reaches : Reaches known.args.radii (magnitude (y -ℤ known.args.centre.1)) known.half_width.result =
+        subst (λ distance. Reaches known.args.radii distance known.half_width.result)
+          known.abs_diff-distance.ensures.value known.half_width.ensures.value in
+    let next : wrap i32 (y +ℤ pos 1) ≡ y +ℤ pos 1 =
+        grind (integers, known.ranges-loop-y.y, known.loop-y-test.is, known.rows_around-first.range-field-1) in
+    rw next
+      (elim known.after-match-half_width.branch [
+        | inl way ↦
+            let half : ℤ = way.in-Some.field-0 in
+            let beyond : Option ℤ = way.half_width-in-Some.result in
+            let inner : way.match-half_width-in-Some.inner ≡ starts_at half beyond =
+                (elim way.match-half_width-in-Some.branch [
+                  | inl some_way ↦
+                      rw some_way.in-Some-half_width.is
+                        (grind (integers, some_way.min.ensures.value, some_way.inner.is, some_way.inner-is))
+                  | inr no_way ↦ rw no_way.in-None-half_width.is no_way.inner-is
+                ]) in
+            let further : Reaches known.args.radii (magnitude (y -ℤ known.args.centre.1) + 1) beyond =
+                subst (λ distance. Reaches known.args.radii (distance + 1) beyond)
+                  known.abs_diff-distance.ensures.value way.half_width-in-Some.ensures.value in
+            rw way.self-is
+              (draws_row (outline whole)
+                (λ i j.
+                  run (known.args.centre.0 +ℤ neg_ℤ half) (known.args.centre.0 +ℤ neg_ℤ way.match-half_width-in-Some.inner) y i j
+                  || run (known.args.centre.0 +ℤ way.match-half_width-in-Some.inner) (known.args.centre.0 +ℤ half) y i j) _ _ _ y known.loop-y.invariant
+                (draws_both _ _ _ _ _ _ way.span_around.ensures.value way.span_around-in-Some.ensures.value (λ _ _ _. refl))
+                (λ i j inside.
+                  rw inner
+                    (rim_row _ _ y half known.args.radii beyond i j (subst (Reaches known.args.radii _) way.in-Some.is reaches)
+                      further)))
+        | inr way ↦
+            rw way.self-is
+              (skips_row (outline whole) _ _ y known.loop-y.invariant
+                (λ x.
+                  rw (row_missed _ _ x y known.args.radii (subst (Reaches known.args.radii _) way.in-None.is reaches))
+                    refl))
+      ])
+
+pub shape-impl-Canvas-ellipse-returns {𝓁} : shape-impl-Canvas-ellipse-returns-goal {𝓁}
+shape-impl-Canvas-ellipse-returns known =
+    rw known.end-self
+      (draws_rest true (outline (oval known.args.centre known.args.radii)) _ _ _
+        (λ i j inside lit.
+          let upto : pos j <ℤ known.rows_around-first.result.1 =
+              (no_row_before known.args.self.old known.args.centre.0 _ _ _ known.args.radii i j
+                known.rows_around-first.ensures.value inside (outline_within (oval known.args.centre known.args.radii) (pos i) (pos j) lit)).1 in
           grind (integers, upto, known.loop-y-test.is))
         known.loop-y.invariant)
