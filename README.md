@@ -1,12 +1,15 @@
 # raisedot
 
-Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. Every shape is proved to light the right dots, and every update to show the right frame.
+Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. <br>
+Every shape is proved to light the right dots, and every update to show the right frame.
 
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#limits)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview that you build from source, which takes hours: see [Install](#install).
+[Install](#install) | [Drawing](#drawing) | [Looks](#looks) | [Moving pictures](#moving-pictures) | [Guarantees](#guarantees)
+
+Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview.
 
 ![A sailing boat with two white sails and a red hull, all of dots, on a sea at sunset in blocks of colour. Three birds are curves, and a line of text says: shapes, pictures and text in cells.](docs/evening.svg)
 
@@ -53,7 +56,7 @@ Everything is sized in character cells. A cell holds 2 by 4 dots. The dot `(0, 0
 
 ## Install
 
-First [build Rattle](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. Its README gives four to six hours on 12 cores, with 32 GiB of memory. You also need AVX2 and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`.
+You need Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, a processor with AVX2, and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has that Rattle already built, unofficially. [Building it yourself](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) takes hours.
 
 Then make a folder with five files. `.bazelversion` and `.bazelrc` are copies of the ones in this repository, and `src/main.rt` is the example above. `MODULE.bazel` names both dependencies:
 
@@ -90,7 +93,7 @@ rattle_binary(
 )
 ```
 
-`bazel run //:clock` checks the proofs, compiles and prints the clock. The first run also checks Rattle's own library: some minutes, up to 14 GiB of memory.
+`bazel run //:clock` checks the proofs, compiles and prints the clock. The first run also checks Rattle's own library: some minutes, up to **14 GiB of memory**.
 
 Without Rattle, `tools/plain-rust.sh` in a clone strips the contracts and runs the tests as plain Rust. That proves nothing.
 
@@ -127,7 +130,7 @@ A look is one function from a `Picture` to what shows it. [`examples/looks`](exa
 
 A picture comes from bytes, or from a rule: `Picture::from_fn` asks for the colour of each pixel, which makes it a shader. [`examples/shader`](examples/shader) moves one.
 
-There are three crates here, and each can be used alone: `@raisedot` for cells, `@raisedot//solid` for a `Picture` of a triangle model as seen by a camera, and `@raisedot//pixels`.
+Three crates, each usable alone: `@raisedot` for cells, `@raisedot//solid` for a `Picture` of a triangle model as seen by a camera, and `@raisedot//pixels`.
 
 ## Moving pictures
 
@@ -139,15 +142,15 @@ for frame in frames {
 }
 ```
 
-The first `show` returns the whole frame, each later one only the cells that changed, and an unchanged frame gives an empty text.
+The first `show` returns the whole frame, each later one only the cells that changed.
 
 **A whole frame clears the whole display first.** So print `\x1b[?1049h` at the start, which gives your program a screen of its own, and `\x1b[?1049l` at the end, which brings the old one back. For a few lines among others, such as a progress bar, print `frame.render()` instead.
 
-Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, when the user asks with Ctrl+L, and at every change of the window's size, even if the frame stays as large as it was. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
+Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, at Ctrl+L, and at every change of the window's size. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take **2.4 kB**.
 
 ## In a TUI
 
-A TUI library owns the screen and sends the changes itself, so `Screen` has no place there. A widget is a loop that copies cells. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
+A TUI library sends the changes itself, so `Screen` has no place there. A widget is a loop that copies cells. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
 
 ```rust
 struct Drawing<'a>(&'a Frame);
@@ -168,13 +171,13 @@ impl Widget for Drawing<'_> {
 }
 ```
 
-`at` gives a cell as a terminal shows it. A control character has become a mark by then, so no text of yours can send commands through the widget.
+In what `at` gives, a control character has become a mark, so no text can send commands through the widget.
 
 ## What it does not do, and who does
 
 - **Windows, keys and the mouse:** a TUI library, such as [`lib/tui`](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui) with [`lib/crossterm`](https://github.com/johnpyp/rattle-libs/tree/main/lib/crossterm) in rattle-libs.
 - **Image files and video:** a decoder. `ffmpeg` turns nearly everything into plain pixels, and a video is a loop over pictures.
-- **Time and easing:** your program. A drawing here depends only on what it was given.
+- **Time, easing and the terminal's modes:** your program.
 
 ## Guarantees
 
@@ -183,7 +186,7 @@ In a build with proofs, the compiler has checked these for every input, not for 
 - Every call returns, and none panics.
 - Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
-- After the text of `show`, a terminal with room for the frame shows it. A difference counts on what the frame before left there; a whole frame counts on nothing. No control character of yours gets through.
+- After the text of `show`, a terminal with room for the frame shows it. No control character of yours gets through.
 
 A proof compares the code with a written description: here `Lib`, `Shapes`, `Frames`, and `Terminal` in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
 
