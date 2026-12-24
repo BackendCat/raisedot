@@ -74,8 +74,9 @@ impl Model {
         &self.edges
     }
 
-    pub fn paint(&self, face: &Face) -> &Paint {
-        &self.paints[face.paint]
+    /// `None` for a face of another model whose paint is not here.
+    pub fn paint(&self, face: &Face) -> Option<&Paint> {
+        self.paints.get(face.paint)
     }
 }
 

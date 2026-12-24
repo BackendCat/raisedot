@@ -98,26 +98,27 @@ impl Picture {
         part
     }
 
-    /// The picture in another size. A new pixel is the average light of the pixels that it covers, or the nearest one if it
-    /// covers less than one.
+    /// The picture in another size. A new pixel is the average light of what it covers, and a pixel that it covers in part
+    /// counts for that part.
     pub fn scaled(&self, width: u16, height: u16) -> Picture
         ensures { (result.width ≡ width) × (result.height ≡ height) }
     {
         let mut scaled = Picture::new(width, height, Rgb::BLACK);
         for y in 0..height {
-            let (top, bottom) = covered(y, height, self.height);
+            let down = Span::covered(y, height, self.height);
             for x in 0..width {
-                let (left, right) = covered(x, width, self.width);
-                scaled.put(x as i32, y as i32, self.average((left, top), (right, bottom)));
+                let across = Span::covered(x, width, self.width);
+                scaled.put(x as i32, y as i32, self.light(&across, &down));
             }
         }
         scaled
     }
 
-    /// The picture as large as it can be, in its own shape, within `width` x `height`. It has at least one pixel.
+    /// The picture as large as it can be, in its own shape, within `width` x `height`. A side that would come out below one
+    /// pixel is one. Without pixels here or there it is empty.
     pub fn fitted(&self, width: u16, height: u16) -> Picture {
-        if self.width == 0 || self.height == 0 {
-            return self.scaled(1, 1);
+        if self.width == 0 || self.height == 0 || width == 0 || height == 0 {
+            return Picture::new(0, 0, Rgb::BLACK);
         }
 
         let (own_width, own_height) = (self.width as u32, self.height as u32);
@@ -131,22 +132,28 @@ impl Picture {
 
     /// The average light from one pixel up to and without another. What lies off the picture does not count.
     pub(crate) fn average(&self, start: (i32, i32), end: (i32, i32)) -> Rgb {
-        let (mut red, mut green, mut blue, mut count) = (0u64, 0u64, 0u64, 0u64);
-        for y in start.1.max(0)..end.1.min(self.height()) {
-            for x in start.0.max(0)..end.0.min(self.width()) {
-                let colour = self.at(x, y);
-                // 2^32 pixels of light below 2^16 stay below 2^48, so nothing is ever cut here.
-                red = red.saturating_add(to_light(colour.red) as u64);
-                green = green.saturating_add(to_light(colour.green) as u64);
-                blue = blue.saturating_add(to_light(colour.blue) as u64);
-                count = count.saturating_add(1);
+        self.light(&Span::whole(start.0, end.0), &Span::whole(start.1, end.1))
+    }
+
+    /// The average light of a rectangle, where what lies off the picture does not count.
+    fn light(&self, across: &Span, down: &Span) -> Rgb {
+        let (mut red, mut green, mut blue, mut covered) = (0u64, 0u64, 0u64, 0u64);
+        for y in down.first()..down.end().min(self.height as u32) {
+            for x in across.first()..across.end().min(self.width as u32) {
+                let colour = self.at(x as i32, y as i32);
+                // All parts together stay below 2^32, and light below 2^16, so nothing is ever cut here.
+                let part = down.part(y).saturating_mul(across.part(x));
+                red = red.saturating_add(part.saturating_mul(to_light(colour.red) as u64));
+                green = green.saturating_add(part.saturating_mul(to_light(colour.green) as u64));
+                blue = blue.saturating_add(part.saturating_mul(to_light(colour.blue) as u64));
+                covered = covered.saturating_add(part);
             }
         }
-        if count == 0 {
+        if covered == 0 {
             return Rgb::BLACK;
         }
 
-        Rgb::new(stored(red / count), stored(green / count), stored(blue / count))
+        Rgb::new(stored(red / covered), stored(green / covered), stored(blue / covered))
     }
 
     /// The pixel's index, if it is on the picture. The only place that clips a pixel.
@@ -160,13 +167,45 @@ impl Picture {
     }
 }
 
-/// Where the new pixel `i` of `count` begins and ends among `size` old ones: at least one, if there is any.
-fn covered(i: u16, count: u16, size: u16) -> (i32, i32)
-    requires { i < count }
-{
-    let start = i as u32 * size as u32 / count as u32;
-    let end = (i as u32 + 1) * size as u32 / count as u32;
-    (start as i32, end.max(start + 1) as i32)
+/// A stretch of a row or a column. It may start and end inside a pixel, so it is measured in parts of one.
+#[derive(Drop)]
+struct Span {
+    start: u32,
+    end: u32,
+    /// How many parts a pixel has.
+    parts: u32,
+    ghost divided: { 0 < parts },
+}
+
+impl Span {
+    /// From one pixel up to and without another.
+    fn whole(start: i32, end: i32) -> Span {
+        Span { start: start.max(0) as u32, end: end.max(0) as u32, parts: 1 }
+    }
+
+    /// What the pixel `i` of `count` covers among `size` old ones.
+    fn covered(i: u16, count: u16, size: u16) -> Span
+        requires { i < count }
+    {
+        Span { start: i as u32 * size as u32, end: (i as u32 + 1) * size as u32, parts: count as u32 }
+    }
+
+    /// The first pixel that it touches.
+    fn first(&self) -> u32 {
+        self.start / self.parts
+    }
+
+    /// The first pixel after it.
+    fn end(&self) -> u32 {
+        self.end.div_ceil(self.parts)
+    }
+
+    /// How many parts of this pixel it covers.
+    fn part(&self, pixel: u32) -> u64 {
+        let start = pixel as u64 * self.parts as u64;
+        let end = (pixel as u64 + 1) * self.parts as u64;
+        end.min(self.end as u64).saturating_sub(start.max(self.start as u64))
+    }
 }
 
 fn stored(light: u64) -> u8 {

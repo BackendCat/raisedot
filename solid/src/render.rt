@@ -43,12 +43,13 @@ pub fn render(model: &Model, camera: Camera, width: u16, height: u16, behind: Be
     };
     let lens = camera.lens(samples_wide as f32, samples_high as f32);
     for face in model.faces() {
+        let Some(paint) = model.paint(face) else { continue };
         let turned = face.corners.map(|corner| Corner {
             place: lens.turned(corner.place),
             normal: lens.turned(corner.normal),
             image_place: corner.image_place,
         });
-        canvas.fill(&turned, turned.map(|corner| lens.spot(corner.place)), model.paint(face));
+        canvas.fill(&turned, turned.map(|corner| lens.spot(corner.place)), paint);
     }
 
     View {

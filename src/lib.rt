@@ -112,11 +112,15 @@ impl Canvas {
     }
 
     /// Adds one row of cells, with no line break, for programs that place each row themselves. The row must be one of the
-    /// canvas's (`row < rows()`). The proofs of a caller show that, and nothing checks it at run time.
+    /// canvas's (`row < rows()`), which the proofs of a caller show. A caller without proofs gets nothing for another row.
     pub fn push_row(&self, row: u16, text: &mut String)
         requires { row < self.now.rows }
         ensures { text.new ≡ text.old ++ specs.row_text self.now row }
     {
+        if row >= self.rows {
+            return;
+        }
+
         let first = row as usize * self.columns as usize;
         for column in 0..self.columns as usize {
             text.push(symbol(self.cells[first + column]));

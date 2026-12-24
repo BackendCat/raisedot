@@ -50,6 +50,17 @@ fn an_average_is_of_light_and_not_of_stored_numbers() {
 }
 
 #[test]
+fn a_symmetric_picture_stays_so_in_another_size() {
+    let mut picture = Picture::new(3, 1, Rgb::BLACK);
+    picture.put(1, 0, Rgb::WHITE);
+
+    let smaller = picture.scaled(2, 1);
+
+    // A third of the light is on each side.
+    assert_eq!([smaller.at(0, 0).red, smaller.at(1, 0).red], [147, 147]);
+}
+
+#[test]
 fn enlarging_repeats_pixels() {
     let mut picture = Picture::new(2, 1, RED);
     picture.put(1, 0, BLUE);
@@ -73,7 +84,7 @@ fn a_cropped_picture_is_black_outside_the_whole() {
 
 #[test]
 fn a_fitted_picture_keeps_its_shape() {
-    let sizes = [((400, 300), (160, 160), (160, 120)), ((300, 400), (160, 160), (120, 160)), ((1000, 1), (100, 100), (100, 1)), ((0, 5), (9, 9), (1, 1))];
+    let sizes = [((400, 300), (160, 160), (160, 120)), ((300, 400), (160, 160), (120, 160)), ((1000, 1), (100, 100), (100, 1)), ((0, 5), (9, 9), (0, 0)), ((5, 5), (0, 4), (0, 0))];
     for ((width, height), (most_width, most_height), size) in sizes {
         let fitted = Picture::new(width, height, RED).fitted(most_width, most_height);
         assert_eq!((fitted.width(), fitted.height()), size);
@@ -167,6 +178,28 @@ fn only_changed_cells_are_sent() {
     let sent = screen.show(written("abd", Some(RED)));
 
     assert_eq!(sent, "\x1b[?2026h\x1b[1;3H\x1b[38;2;200;0;0md\x1b[0m\x1b[?2026l");
+}
+
+#[test]
+fn an_unchanged_frame_sends_nothing() {
+    let mut screen = Screen::new();
+    screen.show(written("a c", Some(RED)));
+
+    // The ink of a space is not seen.
+    let mut same = written("a c", Some(RED));
+    same.put(1, 0, Cell { ink: Some(BLUE), ..Cell::EMPTY });
+
+    assert_eq!(screen.show(same), "");
+}
+
+#[test]
+fn a_forgotten_frame_is_sent_whole() {
+    let mut screen = Screen::new();
+    let whole = screen.show(written("abc", Some(RED)));
+
+    screen.forget();
+
+    assert_eq!(screen.show(written("abc", Some(RED))), whole);
 }
 
 #[test]

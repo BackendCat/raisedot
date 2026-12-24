@@ -193,3 +193,12 @@ fn the_largest_radii_draw_what_they_should() {
         }
     }
 }
+
+#[test]
+fn a_row_that_is_not_there_adds_nothing() {
+    let mut text = String::new();
+
+    Canvas::new(3, 1).push_row(1, &mut text);
+
+    assert_eq!(text, "");
+}
