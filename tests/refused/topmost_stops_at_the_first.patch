@@ -1,0 +1,13 @@
+diff --git a/src/lib.rt b/src/lib.rt
+index 036839f..4389d98 100644
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -162,7 +162,7 @@ pub fn topmost(layers: &[Canvas], column: u16, row: u16) -> Option<usize>
+ {
+     let mut found = None;
+     for i in 0..layers.len() {
+-        if layers[i].symbol(column, row) as u32 != 0x2800 {
++        if found.is_none() && layers[i].symbol(column, row) as u32 != 0x2800 {
+             found = Some(i);
+         }
+     }

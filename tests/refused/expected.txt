@@ -16,3 +16,8 @@ toggle_sets_instead | refused | `bit_xor` .expected.
 merge_joins_with_xor | refused | `bit_or` .expected.
 merge_reads_the_other_by_its_own_width | refused | goal in_bounds-value
 a_new_function_allocates | refused | goal vec!from_zero-_spare-effects
+ellipse_takes_its_radii_without_the_half | refused | `shape-half_width` has goals
+topmost_stops_at_the_first | refused | `topmost` has goals
+write_drops_the_paper | refused | `way.at-paper.result.paper` .left.
+show_forgets_that_the_cursor_stayed_behind | refused | `known.loop-column.is_in_place` .expected.
+ink_is_sent_as_paper | refused | `screen-impl-Pen-take_ink` has goals

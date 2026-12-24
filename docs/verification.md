@@ -178,7 +178,7 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures and frames, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
 | `proved` | the proved build of the library, `solid`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` on the Rattle build | the compiler, Bazel |
-| `refused` | each of the 15 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
+| `refused` | each of the 20 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in
 `.cache/upstream/antt/target/release/`), `BAZEL` (the Bazel command) and `RATTLE_WORKSPACE` (another Bazel workspace that depends on

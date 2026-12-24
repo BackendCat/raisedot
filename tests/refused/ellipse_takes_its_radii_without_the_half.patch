@@ -1,0 +1,13 @@
+diff --git a/src/shape.rt b/src/shape.rt
+index dab26b3..14a3068 100644
+--- a/src/shape.rt
++++ b/src/shape.rt
+@@ -107,7 +107,7 @@ fn half_width(radii: (i32, i32), distance: u32) -> Option<i32>
+     }
+ 
+     // Everything is doubled, which makes `radius + 1/2` whole.
+-    let width = 2 * radii.0 as u64 + 1;
++    let width = 2 * radii.0 as u64;
+     let height = 2 * radii.1 as u64 + 1;
+     let down = 2 * distance as u64;
+     let (width_squared, height_squared) = (width as u128 * width as u128, height as u128 * height as u128);

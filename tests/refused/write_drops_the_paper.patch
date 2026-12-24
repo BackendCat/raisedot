@@ -1,0 +1,13 @@
+diff --git a/src/frame.rt b/src/frame.rt
+index 151dd98..9ce4cef 100644
+--- a/src/frame.rt
++++ b/src/frame.rt
+@@ -83,7 +83,7 @@ impl Frame {
+         for symbol in text.chars() {
+             if column < self.columns {
+                 let paper = self.at(column, row).paper;
+-                self.put(column, row, Cell { symbol, ink, paper });
++                self.put(column, row, Cell { symbol, ink, paper: None });
+                 column += 1;
+             }
+         }

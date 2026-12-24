@@ -1,0 +1,13 @@
+diff --git a/src/screen.rt b/src/screen.rt
+index 44b5e08..5d6596a 100644
+--- a/src/screen.rt
++++ b/src/screen.rt
+@@ -143,7 +143,7 @@ impl Pen {
+             return;
+         }
+         match ink {
+-            Some(ink) => self.colour("\x1b[38;2;", ink),
++            Some(ink) => self.colour("\x1b[48;2;", ink),
+             None => self.out.push_str("\x1b[39m"),
+         }
+         self.ink = ink;
