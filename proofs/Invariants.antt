@@ -5,12 +5,13 @@ from Rattle.raisedot.crate.given use
     edit-impl-Canvas-merge-given, impl-Canvas-push_row-given, impl-Canvas-render-given,
     line-impl-Canvas-line-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
-    shape-impl-Canvas-span-given
+    shape-impl-Canvas-span_around-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Line use before
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.specs.Frames use shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, oval, outline, pieces, run
+from RattleIntegers.Integer use ◌+ℤ◌
 from std.List use ◌++◌
 from std.Bool use false, true
 from std.Path use ◌≡◌
@@ -46,10 +47,10 @@ edit-impl-Canvas-merge = record {
 
 -- ---- Shapes
 
-abbrev pub shape-impl-Canvas-span {𝓁} : shape-impl-Canvas-span-given {𝓁, _}
-shape-impl-Canvas-span = record {
+abbrev pub shape-impl-Canvas-span_around {𝓁} : shape-impl-Canvas-span_around-given {𝓁, _}
+shape-impl-Canvas-span_around = record {
   loop-x = λ now.
-      Draws (before false (run now.args.left now.args.right now.args.y) now.x) now.args.self.old
+      Draws (before false (run (now.args.centre +ℤ now.args.offsets.0) (now.args.centre +ℤ now.args.offsets.1) now.args.y) now.x) now.args.self.old
         now.self.old;
 }
 

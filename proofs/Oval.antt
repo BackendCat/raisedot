@@ -1,0 +1,155 @@
+-- One row of an ellipse: how far it reaches, and which rows it has.
+
+from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.crate.proofs.Line use before, next_line, on_line, same_canvas
+from Rattle.raisedot.specs use Draws, Image, on_canvas
+from Rattle.raisedot.specs.Shapes use Reaches, SpansRows, in_oval, outline, oval, run, squared
+from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from native.Bool use leb, ltb, ltb-eq-true_iff
+from native.Nat use mul-le-mul, mul-le-mul_left, mul-le-mul_right
+from std.Bool use Bool, false, false≢true, not, true, ◌&&◌, ◌||◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+within : (a x : ℤ) (reach : ℕ)
+    → leb (magnitude (x -ℤ a)) reach ≡ (leb_ℤ (a -ℤ pos reach) x && leb_ℤ x (a +ℤ pos reach))
+within a x reach = grind integers
+
+from_zero : (n : ℕ) → magnitude (pos n -ℤ pos 0) ≡ n
+from_zero n = grind integers
+
+-- An ellipse's row is a run of dots.
+pub row_reached : (a b x y half : ℤ) (radii : ℤ × ℤ)
+    → Reaches radii (magnitude (y -ℤ b)) (some half)
+    → oval (a, b) radii x y ≡ (leb_ℤ (a -ℤ half) x && leb_ℤ x (a +ℤ half))
+row_reached a b x y half radii (width, height, reach, is_radii, is_half, small, reaches) =
+    rw (is_radii, is_half) (reaches (magnitude (x -ℤ a)) ∙ within a x reach)
+
+pub row_missed : (a b x y : ℤ) (radii : ℤ × ℤ)
+    → Reaches radii (magnitude (y -ℤ b)) none
+    → oval (a, b) radii x y ≡ false
+row_missed a b x y (pos width, pos height) missed =
+    let row : ℕ = magnitude (y -ℤ b) in
+    let column : ℕ = magnitude (x -ℤ a) in
+    sym (ap (λ across. in_oval width height across row) (from_zero column))
+    ∙ sym (ap (λ down. in_oval width height (magnitude (pos column -ℤ pos 0)) down) (from_zero row))
+    ∙ missed column
+row_missed a b x y (pos width, negsuc height) missed = refl
+row_missed a b x y (negsuc width, _) missed = refl
+
+square_grows : (one other : ℕ) → one ≤ other → squared one ≤ squared other
+square_grows one other less = mul-le-mul less less
+
+-- No row farther from the centre than the radius has a dot.
+pub rows_within : (width height across down : ℕ)
+    → in_oval width height across down ≡ true
+    → down ≤ height
+rows_within width height across down inside =
+    let sides : (down ≤ height) ⊎ (2 * height + 1 ≤ 2 * down) = omega in
+    elim sides [
+      | inl near ↦ near
+      | inr far ↦
+          let grown : squared (2 * height + 1) ≤ squared (2 * down) = square_grows _ _ far in
+          let more : squared (2 * width + 1) * squared (2 * height + 1)
+              ≤ squared (2 * width + 1) * squared (2 * down) = mul-le-mul_left _ grown in
+          absurd (grind only (inside, more))
+    ]
+
+-- ---- The loop over an ellipse's rows
+
+-- A row's part of a shape, drawn after the rows before it.
+pub draws_row : (shape row : ℤ → ℤ → Bool) (start now next : Image) (y : ℤ)
+    → Draws (before true shape y) start now
+    → Draws row now next
+    → ((i j : ℕ)
+        → on_canvas start i j ≡ true
+        → row (pos i) (pos j) ≡ (eqb_ℤ (pos j) y && shape (pos i) (pos j)))
+    → Draws (before true shape (y +ℤ pos 1)) start next
+draws_row shape row start now next y drawn round same = ((drawn.0.0 ∙ round.0.0,
+      drawn.0.1 ∙ round.0.1),
+    λ i j.
+      by_cases _ _ _ _ _ (shape (pos i) (pos j)) _ _ (row (pos i) (pos j)) _ (drawn.1 i j) (round.1 i j)
+        (same_canvas start now i j drawn.0) (next_line (pos j) y) (same i j))
+  where
+    by_cases : (was now next inside still_inside lit early later drawn here : Bool)
+        → now ≡ (was || (inside && (lit && early)))
+        → next ≡ (now || (still_inside && drawn))
+        → still_inside ≡ inside
+        → later ≡ (early || here)
+        → (inside ≡ true → drawn ≡ (here && lit))
+        → next ≡ (was || (inside && (lit && later)))
+    by_cases was now next inside still_inside lit early later drawn here is_now is_next same_place is_later is_row =
+      grind
+
+pub skips_row : (shape : ℤ → ℤ → Bool) (start now : Image) (y : ℤ)
+    → Draws (before true shape y) start now
+    → ((x : ℤ) → shape x y ≡ false)
+    → Draws (before true shape (y +ℤ pos 1)) start now
+skips_row shape start now y drawn dark = (drawn.0,
+    λ i j.
+      by_cases _ _ _ (shape (pos i) (pos j)) _ _ _ (drawn.1 i j) (next_line (pos j) y)
+        (λ here. ap (shape (pos i)) (on_line (pos j) y here) ∙ dark (pos i)))
+  where
+    by_cases : (was now inside lit early later here : Bool)
+        → now ≡ (was || (inside && (lit && early)))
+        → later ≡ (early || here)
+        → (here ≡ true → lit ≡ false)
+        → now ≡ (was || (inside && (lit && later)))
+    by_cases was now inside lit early later here is_now is_later never = grind
+
+-- The loop starts at the first row that can have a dot, and ends after the last one.
+pub no_row_before : (it : Image) (a b first end : ℤ) (radii : ℤ × ℤ) (i j : ℕ)
+    → SpansRows it b radii.1 (first, end)
+    → on_canvas it i j ≡ true
+    → oval (a, b) radii (pos i) (pos j) ≡ true
+    → (first ≤ℤ pos j) × (pos j <ℤ end)
+no_row_before it a b first end (pos width, pos height) i j spans inside lit =
+    spans.2 j height (grind only (inside)) refl (rows_within width height _ _ lit)
+no_row_before it a b first end (pos width, negsuc height) i j spans inside lit = absurd (false≢true lit)
+no_row_before it a b first end (negsuc width, _) i j spans inside lit = absurd (false≢true lit)
+
+-- ---- Its outline
+
+nearer : (width height across down next : ℕ)
+    → down ≤ next
+    → in_oval width height across next ≡ true
+    → in_oval width height across down ≡ true
+nearer width height across down next less inside =
+    let grown : squared (2 * down) ≤ squared (2 * next) = square_grows (2 * down) (2 * next) (omega less) in
+    let more : squared (2 * down) * squared (2 * width + 1) ≤ squared (2 * next) * squared (2 * width + 1) =
+        mul-le-mul_right (squared (2 * width + 1)) grown in
+    grind only (inside, more)
+
+both : (one other far : Bool) → (one ≡ far) ⊎ (other ≡ far) → (far ≡ true → one ≡ true) → (far ≡ true → other ≡ true)
+    → (one && other) ≡ far
+both one other far which first second = grind
+
+beside : (n : ℤ)
+    → ((magnitude (n -ℤ pos 1) ≡ magnitude n + 1) ⊎ (magnitude (n +ℤ pos 1) ≡ magnitude n + 1))
+      × (magnitude (n -ℤ pos 1) ≤ magnitude n + 1)
+      × (magnitude (n +ℤ pos 1) ≤ magnitude n + 1)
+beside n = ?beside
+
+-- Of two rows on both sides, the farther one has the dots of both.
+neighbours : (width height across : ℕ) (n : ℤ)
+    → (in_oval width height across (magnitude (n -ℤ pos 1)) && in_oval width height across (magnitude (n +ℤ pos 1)))
+      ≡ in_oval width height across (magnitude n + 1)
+neighbours width height across n =
+    let (which, one, other) = beside n in
+    both _ _ _
+      (elim which [
+        | inl is ↦ inl (ap (in_oval width height across) is)
+        | inr is ↦ inr (ap (in_oval width height across) is)
+      ])
+      (nearer width height across _ _ one) (nearer width height across _ _ other)
+
+pub outlined_row : (a b x y : ℤ) (width height reach : ℕ)
+    → ((across : ℕ) → in_oval width height across (magnitude (y -ℤ b)) ≡ leb across reach)
+    → outline (oval (a, b) (pos width, pos height)) x y
+      ≡ (leb (magnitude (x -ℤ a)) reach
+        && not
+          (leb (magnitude (x -ℤ a) + 1) reach
+          && in_oval width height (magnitude (x -ℤ a)) (magnitude (y -ℤ b) + 1)))
+outlined_row a b x y width height reach row = ?outlined

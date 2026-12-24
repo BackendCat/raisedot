@@ -180,3 +180,16 @@ fn a_quadratic_is_the_cubic_with_the_same_points() {
         assert_draws(|canvas| canvas.quadratic(start, control, end), |x, y| cubic.is_set(x, y), "quadratic");
     }
 }
+
+#[test]
+fn the_largest_radii_draw_what_they_should() {
+    let mut canvas = Canvas::new(COLUMNS, ROWS);
+    canvas.circle((-i32::MAX + 2, 1), i32::MAX);
+
+    // So near, a circle of this size is a straight line.
+    for y in 0..canvas.height() {
+        for x in 0..canvas.width() {
+            assert_eq!(canvas.is_set(x, y), x == 2, "{x} {y}");
+        }
+    }
+}

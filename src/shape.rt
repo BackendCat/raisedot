@@ -50,13 +50,12 @@ impl Canvas {
             let distance = y.abs_diff(centre.1);
             if let Some(half) = half_width(radii, distance) {
                 // The next row outward is the shorter one of the two neighbours, and covers what is no outline here.
-                let covered = match half_width(radii, distance + 1) {
-                    Some(next) => next + 1,
+                let inner = match half_width(radii, distance + 1) {
+                    Some(next) => next.min(half - 1) + 1,
                     None => 0,
                 };
-                let inner = covered.min(half);
-                self.span(centre.0.saturating_sub(half), centre.0.saturating_sub(inner), y);
-                self.span(centre.0.saturating_add(inner), centre.0.saturating_add(half), y);
+                self.span_around(centre.0, (-half, -inner), y);
+                self.span_around(centre.0, (inner, half), y);
             }
         }
     }
@@ -68,7 +67,7 @@ impl Canvas {
         let (first, end) = self.rows_around(centre.1, radii.1);
         for y in first..end {
             if let Some(half) = half_width(radii, y.abs_diff(centre.1)) {
-                self.span(centre.0.saturating_sub(half), centre.0.saturating_add(half), y);
+                self.span_around(centre.0, (-half, half), y);
             }
         }
     }
@@ -85,6 +84,14 @@ impl Canvas {
     pub(crate) fn span(&mut self, left: i32, right: i32, y: i32)
         ensures { specs.Draws (run left right y) self.old self.new }
     {
+        self.span_around(0, (left, right), y);
+    }
+
+    /// The same, with `offsets` that count from `centre`. Their sums may be too large for an `i32`.
+    fn span_around(&mut self, centre: i32, offsets: (i32, i32), y: i32)
+        ensures { specs.Draws (run (centre +ℤ offsets.0) (centre +ℤ offsets.1) y) self.old self.new }
+    {
+        let (left, right) = (centre.saturating_add(offsets.0), centre.saturating_add(offsets.1));
         for x in left.max(0)..right.min(self.width() - 1) + 1 {
             self.set(x, y);
         }
