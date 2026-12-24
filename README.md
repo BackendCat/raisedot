@@ -3,6 +3,7 @@
 Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. <br>
 Every shape is proved to light the right dots, and every update to show the right frame.
 
+[![proved build](https://github.com/BackendCat/raisedot/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/raisedot/actions/workflows/proved.yml)
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#limits)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
