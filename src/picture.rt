@@ -4,7 +4,7 @@ use crate::Rgb;
 use crate::colour::{from_light, to_light};
 use std::marker::Model;
 
-ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, Paints, Pixels, even, pixel_at, pixels_of };
+ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, IsCropped, Paints, Pixels, even, pixel_at, pixels_of };
 
 /// Sizes are in pixels. The pixel (0, 0) is at the top left, and `y` grows down.
 #[derive(Drop)]
@@ -78,6 +78,21 @@ impl Picture {
         if let Some(index) = self.place(x, y) {
             self.pixels[index] = colour;
         }
+    }
+
+    /// A part of the picture: `width` x `height` pixels from (`left`, `top`) on. What it has outside the picture is black.
+    pub fn cropped(&self, left: i32, top: i32, width: u16, height: u16) -> Picture
+        ensures { IsCropped self.now left top width height result }
+    {
+        let mut part = Picture::new(width, height, Rgb::BLACK);
+        for y in 0..height {
+            for x in 0..width {
+                if let (Some(from_x), Some(from_y)) = (left.checked_add(x as i32), top.checked_add(y as i32)) {
+                    part.put(x as i32, y as i32, self.at(from_x, from_y));
+                }
+            }
+        }
+        part
     }
 
     /// The picture in another size. A new pixel is the average light of the pixels that it covers, or the nearest one if it

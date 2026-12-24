@@ -1,0 +1,127 @@
+//! A model as a line drawing: where its surface bends sharply, where it ends, and where it turns away from the viewer.
+
+use crate::camera::{Lens, Spot};
+use crate::render::SAMPLES;
+use crate::{Camera, Face, Model, Point, View};
+use std::collections::HashMap;
+
+/// Where faces meet.
+#[derive(Clone, Copy)]
+pub struct Edge {
+    ends: [Point; 2],
+    /// The way that the first face looks, and the second, if there is one.
+    normals: [Point; 2],
+    is_sharp: bool,
+}
+
+/// The cosine of the least bend that is drawn from every side: 25 degrees.
+const FLAT: f32 = 0.906;
+
+type Place = [u32; 3];
+
+pub fn edges_of(faces: &[Face]) -> Vec<Edge> {
+    let mut edges: Vec<Edge> = Vec::new();
+    // Where in `edges` the edge between two places is, and how many faces it has. The smaller place comes first.
+    let mut found: HashMap<(Place, Place), (usize, u32)> = HashMap::new();
+    for face in faces {
+        let places = face.corners.map(|corner| corner.place);
+        let normal = (places[2] - places[0]).cross(places[1] - places[0]).unit();
+        // A face without an area looks nowhere. The tip of a cone often has some.
+        if normal == Point::ZERO {
+            continue;
+        }
+
+        for i in 0..3 {
+            let ends = [places[i], places[(i + 1) % 3]];
+            let (start, end) = (key(ends[0]), key(ends[1]));
+            let is_forward = start < end;
+            let known = found
+                .entry(if is_forward { (start, end) } else { (end, start) })
+                .or_insert((edges.len(), 0));
+            known.1 += 1;
+            if known.1 == 1 {
+                edges.push(Edge { ends, normals: [normal, normal], is_sharp: true });
+                continue;
+            }
+
+            let edge = &mut edges[known.0];
+            // Two faces with the same front go along their common edge in opposite directions.
+            let is_same_way = key(edge.ends[0]) == start;
+            edge.normals[1] = if is_same_way { normal * -1.0 } else { normal };
+            edge.is_sharp = known.1 > 2 || edge.normals[0].dot(edge.normals[1]) < FLAT;
+        }
+    }
+    edges
+}
+
+/// Adding zero makes one zero of the two.
+fn key(place: Point) -> Place {
+    [(place.x + 0.0).to_bits(), (place.y + 0.0).to_bits(), (place.z + 0.0).to_bits()]
+}
+
+/// A line between two dots of the picture.
+pub type Line = ((i32, i32), (i32, i32));
+
+/// Edges are cut into pieces of about this many dots, and each piece is shown or hidden as a whole.
+const PIECE: f32 = 3.0;
+
+/// How much nearer a surface has to be to hide an edge. Below it, the edge lies on that surface.
+const HIDING: f32 = 1.01;
+
+impl View {
+    /// The lines of a drawing of the model that this is a view of.
+    pub fn lines(&self, model: &Model, camera: Camera) -> Vec<Line> {
+        let lens = camera.lens(self.width as f32, self.height as f32);
+        let mut lines = Vec::new();
+        for edge in model.edges() {
+            let start = lens.turned(edge.ends[0]);
+            if edge.is_sharp || is_outline(edge, start, lens) {
+                self.add_pieces(lens.spot(start), lens.spot(lens.turned(edge.ends[1])), &mut lines);
+            }
+        }
+        lines
+    }
+
+    fn add_pieces(&self, start: Spot, end: Spot, lines: &mut Vec<Line>) {
+        let length = (end.x - start.x).abs().max((end.y - start.y).abs()) / SAMPLES as f32;
+        let count = ((length / PIECE).ceil() as usize).clamp(1, 1000);
+        let between = |share: f32| Spot {
+            x: start.x + (end.x - start.x) * share,
+            y: start.y + (end.y - start.y) * share,
+            nearness: start.nearness + (end.nearness - start.nearness) * share,
+        };
+        let dot = |spot: Spot| {
+            ((spot.x / SAMPLES as f32).floor() as i32, (spot.y / SAMPLES as f32).floor() as i32)
+        };
+        for i in 0..count {
+            let (from, to) = (i as f32 / count as f32, (i + 1) as f32 / count as f32);
+            if self.is_seen(between((from + to) / 2.0)) {
+                lines.push((dot(between(from)), dot(between(to))));
+            }
+        }
+    }
+
+    /// Whether nothing hides a spot or a sample next to it. The outline of a round shape runs along its very edge, where the
+    /// surface falls away so fast that the spot itself often seems hidden.
+    fn is_seen(&self, spot: Spot) -> bool {
+        if spot.x < 1.0 || spot.y < 1.0 {
+            return false;
+        }
+
+        let (column, row) = (spot.x as usize, spot.y as usize);
+        if column + 1 >= self.width || row + 1 >= self.height {
+            return false;
+        }
+        (row - 1..=row + 1).any(|row| {
+            let nearby = &self.nearness[row * self.width + column - 1..=row * self.width + column + 1];
+            nearby.iter().any(|&nearness| nearness <= spot.nearness * HIDING)
+        })
+    }
+}
+
+/// Whether one face shows its front and the other its back.
+fn is_outline(edge: &Edge, start: Point, lens: Lens) -> bool {
+    let sight = lens.sight(start);
+    let [first, second] = edge.normals.map(|normal| lens.turned(normal).dot(sight) < 0.0);
+    first != second
+}

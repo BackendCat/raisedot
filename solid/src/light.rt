@@ -1,0 +1,51 @@
+//! How bright a surface is, and what is behind the model. Colours here are strengths of light from 0 to 1.
+
+use crate::Point;
+use raisedot::Rgb;
+
+pub type Light = Point;
+
+const LAMP: Point = Point { x: -0.48, y: 0.64, z: -0.60 };
+/// Halfway between the lamp and the viewer, where a shiny surface has to face.
+const GLINT: Point = Point { x: -0.268, y: 0.358, z: -0.894 };
+
+const SKY: Light = Point { x: 0.24, y: 0.29, z: 0.38 };
+const GROUND: Light = Point { x: 0.10, y: 0.08, z: 0.07 };
+const RIM: Light = Point { x: 0.16, y: 0.24, z: 0.40 };
+
+/// The light from a surface with this colour. `normal` has length 1 and points toward the viewer.
+pub fn lit(colour: Light, normal: Point) -> Light {
+    let lamp = normal.dot(LAMP).max(0.0);
+    let upward = normal.y * 0.5 + 0.5;
+    let around = GROUND * (1.0 - upward) + SKY * upward;
+    let slant = (1.0 + normal.z).clamp(0.0, 1.0);
+    let rim = RIM * (slant * slant * slant);
+
+    let glint = normal.dot(GLINT).max(0.0);
+    let glint = glint * glint * glint * glint;
+    let glint = glint * glint * glint * glint;
+    let glint = glint * glint * 0.22;
+
+    let on_surface = around + Point { x: lamp * 0.84, y: lamp * 0.80, z: lamp * 0.73 };
+    Point {
+        x: colour.x * on_surface.x + rim.x + glint,
+        y: colour.y * on_surface.y + rim.y + glint,
+        z: colour.z * on_surface.z + rim.z + glint,
+    }
+}
+
+/// A dark room, a little lighter behind the model. `x` and `y` go from -1 to 1.
+pub fn room(x: f32, y: f32) -> Light {
+    let strength = 1.0 / (1.0 + 1.6 * (x * x + y * y));
+    Point { x: 0.004, y: 0.005, z: 0.009 } + Point { x: 0.016, y: 0.022, z: 0.042 } * strength
+}
+
+pub fn of_colour(colour: Rgb) -> Light {
+    let light = |stored: u8| (stored as f32 / 255.0) * (stored as f32 / 255.0);
+    Point { x: light(colour.red), y: light(colour.green), z: light(colour.blue) }
+}
+
+pub fn to_colour(light: Light) -> Rgb {
+    let stored = |light: f32| (light.clamp(0.0, 1.0).sqrt() * 255.0 + 0.5) as u8;
+    Rgb::new(stored(light.x), stored(light.y), stored(light.z))
+}

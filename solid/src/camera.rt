@@ -1,0 +1,77 @@
+use crate::Point;
+
+/// Looks at the origin from a fixed distance. Turning it turns the model instead, so the light stays with the viewer.
+#[derive(Clone, Copy, Debug)]
+pub struct Camera {
+    /// How far the model has turned around its upright axis, in radians. Its front goes to the right.
+    pub yaw: f32,
+    /// How far the model then tips toward the viewer, in radians.
+    pub pitch: f32,
+    /// At 1, a model of radius 1 just fits.
+    pub zoom: f32,
+}
+
+/// How far the viewer is from the origin, in radii of the model.
+const DISTANCE: f32 = 4.0;
+
+/// The part of the picture that the model fills at zoom 1.
+const FILLED: f32 = 0.94;
+
+/// A camera with its sines and scale worked out for one picture size.
+#[derive(Clone, Copy)]
+pub struct Lens {
+    yaw: (f32, f32),
+    pitch: (f32, f32),
+    scale: f32,
+    centre: (f32, f32),
+}
+
+/// A point on the picture, and one over its distance from the viewer.
+#[derive(Clone, Copy)]
+pub struct Spot {
+    pub x: f32,
+    pub y: f32,
+    pub nearness: f32,
+}
+
+impl Camera {
+    /// A little from above and from the side, which shows a model's depth best.
+    pub const START: Camera = Camera { yaw: 0.6, pitch: 0.42, zoom: 1.0 };
+
+    pub fn lens(self, width: f32, height: f32) -> Lens {
+        let half = width.min(height) / 2.0;
+        // A ball of radius 1 looks a little larger than a disc of radius 1, since its edge is nearer than its middle.
+        let scale = half * FILLED * self.zoom * (DISTANCE * DISTANCE - 1.0).sqrt();
+        Lens {
+            yaw: self.yaw.sin_cos(),
+            pitch: self.pitch.sin_cos(),
+            scale,
+            centre: (width / 2.0, height / 2.0),
+        }
+    }
+}
+
+impl Lens {
+    pub fn turned(self, point: Point) -> Point {
+        let (sin, cos) = self.yaw;
+        let x = point.x * cos - point.z * sin;
+        let z = point.z * cos + point.x * sin;
+        let (sin, cos) = self.pitch;
+        Point { x, y: point.y * cos + z * sin, z: z * cos - point.y * sin }
+    }
+
+    /// The way from the viewer to a turned point.
+    pub fn sight(self, turned: Point) -> Point {
+        turned + Point::new(0.0, 0.0, DISTANCE)
+    }
+
+    /// Where a turned point falls on the picture.
+    pub fn spot(self, turned: Point) -> Spot {
+        let nearness = 1.0 / (turned.z + DISTANCE);
+        Spot {
+            x: self.centre.0 + turned.x * self.scale * nearness,
+            y: self.centre.1 - turned.y * self.scale * nearness,
+            nearness,
+        }
+    }
+}

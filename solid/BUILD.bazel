@@ -1,0 +1,19 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "solid",
+    const_eval = True,
+    deps = [
+        "//:raisedot",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "solid_test",
+    size = "small",
+    const_eval = True,
+    crate = ":solid",
+)

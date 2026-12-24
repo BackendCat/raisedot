@@ -3,7 +3,7 @@
 from Prim.Native.Nat use suc, zero, ℕ, bit_or, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.raisedot.specs use Image, symbol
 from Rattle.raisedot.types use colour-Rgb, frame-Cell
-from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ
+from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ, ◌+ℤ◌
 from native.Bool use eqb, leb, ltb
 from native.List use get_elem?, get_or, length, replicate
 from std.Bool use Bool, cond, false, not, true, ◌&&◌
@@ -52,6 +52,15 @@ pixels_of width height pixels = record {
 
 abbrev pub even : (width height : ℕ) → Colour → Pixels
 even width height colour = pixels_of width height (replicate (width * height) colour)
+
+abbrev pub IsCropped : Pixels → (left top : ℤ) (width height : ℕ) → Pixels → Type 0
+IsCropped it left top width height part =
+    (part.width ≡ width)
+    × (part.height ≡ height)
+    × ((x y : ℕ)
+        → x < width
+        → y < height
+        → pixel_at part (pos x) (pos y) ≡ pixel_at it (left +ℤ pos x) (top +ℤ pos y))
 
 -- Where a picture keeps a pixel, if it has it.
 abbrev pub HoldsPixel : Pixels → (x y : ℤ) → Option ℕ → Type 0

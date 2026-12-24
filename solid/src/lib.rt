@@ -1,0 +1,22 @@
+//! Solid models: where the camera is, what it sees of each triangle, and how the light falls on it. It computes a picture and
+//! knows nothing of terminals.
+
+#![dialect(Rust)]
+
+mod camera;
+mod edges;
+mod light;
+mod model;
+mod point;
+mod render;
+mod shapes;
+
+#[cfg(test)]
+mod tests;
+
+pub use camera::Camera;
+pub use edges::Line;
+pub use model::{Corner, Face, Model, Paint, creased};
+pub use point::Point;
+pub use render::{Behind, View, render};
+pub use shapes::{cube, knot};

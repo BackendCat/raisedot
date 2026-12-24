@@ -1,0 +1,149 @@
+//! Fills triangles, the nearest one at each pixel.
+
+use crate::camera::Spot;
+use crate::light::{Light, lit, of_colour, room, to_colour};
+use crate::{Camera, Corner, Face, Model, Paint, Point};
+use raisedot::{Picture, Rgb};
+
+/// Each pixel is the average of this many by this many samples, which smooths the edges.
+pub const SAMPLES: usize = 2;
+
+/// What the camera sees.
+pub struct View {
+    pub picture: Picture,
+    // In samples.
+    pub(crate) width: usize,
+    pub(crate) height: usize,
+    // For each sample, one over the distance of the nearest surface, or 0 where there is none.
+    pub(crate) nearness: Vec<f32>,
+}
+
+/// What there is where the model is not.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Behind {
+    /// A dark room.
+    Room,
+    /// No light at all.
+    Nothing,
+}
+
+pub fn render(model: &Model, camera: Camera, width: u16, height: u16, behind: Behind) -> View {
+    let (samples_wide, samples_high) = (width as usize * SAMPLES, height as usize * SAMPLES);
+    let mut canvas = Samples {
+        width: samples_wide,
+        height: samples_high,
+        light: vec![Point::ZERO; samples_wide * samples_high],
+        nearness: vec![0.0; samples_wide * samples_high],
+    };
+    let lens = camera.lens(samples_wide as f32, samples_high as f32);
+    for face in model.faces() {
+        let turned = face.corners.map(|corner| Corner {
+            place: lens.turned(corner.place),
+            normal: lens.turned(corner.normal),
+            image_place: corner.image_place,
+        });
+        canvas.fill(&turned, turned.map(|corner| lens.spot(corner.place)), model.paint(face));
+    }
+
+    View {
+        picture: canvas.averaged(width, height, behind),
+        width: samples_wide,
+        height: samples_high,
+        nearness: canvas.nearness,
+    }
+}
+
+struct Samples {
+    width: usize,
+    height: usize,
+    light: Vec<Light>,
+    nearness: Vec<f32>,
+}
+
+impl Samples {
+    fn fill(&mut self, corners: &[Corner; 3], spots: [Spot; 3], paint: &Paint) {
+        let [a, b, c] = spots;
+        let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if area == 0.0 {
+            return;
+        }
+
+        let left = a.x.min(b.x).min(c.x).max(0.0) as usize;
+        let top = a.y.min(b.y).min(c.y).max(0.0) as usize;
+        let right = ((a.x.max(b.x).max(c.x) + 1.0).max(0.0) as usize).min(self.width);
+        let bottom = ((a.y.max(b.y).max(c.y) + 1.0).max(0.0) as usize).min(self.height);
+        let colour = of_colour(paint.colour);
+        for row in top..bottom {
+            for column in left..right {
+                let (x, y) = (column as f32 + 0.5, row as f32 + 0.5);
+                let at_b = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / area;
+                let at_c = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / area;
+                let at_a = 1.0 - at_b - at_c;
+                if at_a < 0.0 || at_b < 0.0 || at_c < 0.0 {
+                    continue;
+                }
+
+                // What is even along the surface is even on the picture only after weighing by nearness.
+                let shares = [at_a * a.nearness, at_b * b.nearness, at_c * c.nearness];
+                let nearness = shares[0] + shares[1] + shares[2];
+                let i = row * self.width + column;
+                if nearness <= self.nearness[i] {
+                    continue;
+                }
+                self.nearness[i] = nearness;
+                self.light[i] = shade(corners, shares.map(|share| share / nearness), colour, paint);
+            }
+        }
+    }
+
+    fn averaged(&self, width: u16, height: u16, behind: Behind) -> Picture {
+        let mut picture = Picture::new(width, height, Rgb::BLACK);
+        for y in 0..height {
+            for x in 0..width {
+                let backdrop = match behind {
+                    Behind::Room => room(
+                        2.0 * x as f32 / width as f32 - 1.0,
+                        2.0 * y as f32 / height as f32 - 1.0,
+                    ),
+                    Behind::Nothing => Point::ZERO,
+                };
+                let mut sum = Point::ZERO;
+                for i in 0..SAMPLES * SAMPLES {
+                    let row = y as usize * SAMPLES + i / SAMPLES;
+                    let at = row * self.width + x as usize * SAMPLES + i % SAMPLES;
+                    sum = sum + if self.nearness[at] > 0.0 { self.light[at] } else { backdrop };
+                }
+                picture.put(x as i32, y as i32, to_colour(sum * (1.0 / (SAMPLES * SAMPLES) as f32)));
+            }
+        }
+        picture
+    }
+}
+
+fn shade(corners: &[Corner; 3], shares: [f32; 3], colour: Light, paint: &Paint) -> Light {
+    let mut normal = Point::ZERO;
+    let mut image_place = (0.0, 0.0);
+    for i in 0..3 {
+        normal = normal + corners[i].normal * shares[i];
+        image_place.0 += corners[i].image_place.0 * shares[i];
+        image_place.1 += corners[i].image_place.1 * shares[i];
+    }
+    let normal = normal.unit();
+    // Files disagree on which side of a face is its front, so both sides are lit.
+    let normal = if normal.z > 0.0 { normal * -1.0 } else { normal };
+
+    let colour = match &paint.image {
+        Some(image) => {
+            let texel = of_colour(repeated(image, image_place));
+            Point { x: colour.x * texel.x, y: colour.y * texel.y, z: colour.z * texel.z }
+        }
+        None => colour,
+    };
+    lit(colour, normal)
+}
+
+fn repeated(image: &Picture, place: (f32, f32)) -> Rgb {
+    let x = (place.0 - place.0.floor()) * image.width() as f32;
+    let y = (place.1 - place.1.floor()) * image.height() as f32;
+    image.at((x as i32).min(image.width() - 1), (y as i32).min(image.height() - 1))
+}

@@ -1,0 +1,71 @@
+use crate::{Corner, Face, Model, Paint, Point, creased};
+use raisedot::Rgb;
+use std::f32::consts::TAU;
+
+/// Two triangles with corners in order around the square.
+fn square(corners: [Point; 4], normals: [Point; 4], paint: usize) -> [Face; 2] {
+    let corner = |i: usize| Corner { place: corners[i], normal: normals[i], image_place: (0.0, 0.0) };
+    [
+        Face { corners: [corner(0), corner(1), corner(2)], paint },
+        Face { corners: [corner(0), corner(2), corner(3)], paint },
+    ]
+}
+
+pub fn cube(colour: Rgb) -> Model {
+    let mut faces = Vec::new();
+    for axis in 0..3 {
+        for side in [-1.0f32, 1.0] {
+            let place = |a: f32, b: f32| match axis {
+                0 => Point::new(side, a, b),
+                1 => Point::new(a, side, b),
+                _ => Point::new(a, b, side),
+            };
+            let corners = [place(-1.0, -1.0), place(1.0, -1.0), place(1.0, 1.0), place(-1.0, 1.0)];
+            faces.extend(square(corners, [place(0.0, 0.0); 4], 0));
+        }
+    }
+    Model::new(faces, vec![Paint { colour, image: None }])
+}
+
+const ALONG: usize = 180;
+const AROUND: usize = 18;
+const THICKNESS: f32 = 0.42;
+
+/// A knotted tube that goes twice around a ring and three times through it, in the colours of the rainbow.
+pub fn knot() -> Model {
+    let middle = |i: usize| {
+        let turn = (i % ALONG) as f32 / ALONG as f32 * TAU;
+        let ring = 2.0 + (3.0 * turn).cos();
+        Point::new(ring * (2.0 * turn).cos(), ring * (2.0 * turn).sin(), (3.0 * turn).sin())
+    };
+    // The way from the tube's middle to its skin.
+    let outward = |i: usize, j: usize| {
+        let ahead = (middle(i + 1) - middle(i + ALONG - 1)).unit();
+        let side = ahead.cross(middle(i)).unit();
+        let turn = (j % AROUND) as f32 / AROUND as f32 * TAU;
+        side * turn.cos() + side.cross(ahead) * turn.sin()
+    };
+
+    let mut faces = Vec::with_capacity(2 * ALONG * AROUND);
+    for i in 0..ALONG {
+        for j in 0..AROUND {
+            let normals =
+                [outward(i, j), outward(i + 1, j), outward(i + 1, j + 1), outward(i, j + 1)];
+            let corners = [
+                middle(i) + normals[0] * THICKNESS,
+                middle(i + 1) + normals[1] * THICKNESS,
+                middle(i + 1) + normals[2] * THICKNESS,
+                middle(i) + normals[3] * THICKNESS,
+            ];
+            faces.extend(square(corners, normals, i));
+        }
+    }
+    let paints = (0..ALONG).map(|i| Paint { colour: rainbow(i as f32 / ALONG as f32), image: None });
+    Model::new(faces, paints.collect())
+}
+
+/// Bright colours that go once around as `turn` goes from 0 to 1.
+fn rainbow(turn: f32) -> Rgb {
+    let wave = |shift: f32| (((turn + shift) * TAU).cos() * 0.40 + 0.60) * 255.0;
+    Rgb::new(wave(0.0) as u8, wave(0.667) as u8, wave(0.333) as u8)
+}

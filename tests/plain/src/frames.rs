@@ -60,6 +60,18 @@ fn enlarging_repeats_pixels() {
 }
 
 #[test]
+fn a_cropped_picture_is_black_outside_the_whole() {
+    let mut picture = Picture::new(2, 2, RED);
+    picture.put(1, 1, BLUE);
+
+    let part = picture.cropped(1, 1, 2, 1);
+
+    assert_eq!((part.width(), part.height()), (2, 1));
+    assert_eq!([part.at(0, 0), part.at(1, 0)], [BLUE, Rgb::BLACK]);
+    assert_eq!(picture.cropped(i32::MAX, -1, 2, 2).at(1, 1), Rgb::BLACK);
+}
+
+#[test]
 fn a_fitted_picture_keeps_its_shape() {
     let sizes = [((400, 300), (160, 160), (160, 120)), ((300, 400), (160, 160), (120, 160)), ((1000, 1), (100, 100), (100, 1)), ((0, 5), (9, 9), (1, 1))];
     for ((width, height), (most_width, most_height), size) in sizes {

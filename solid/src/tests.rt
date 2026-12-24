@@ -1,0 +1,93 @@
+use crate::{Behind, Camera, Corner, Face, Model, Paint, Point, creased, cube, knot, render};
+use raisedot::Rgb;
+
+const FRONT: Camera = Camera { yaw: 0.0, pitch: 0.0, zoom: 1.0 };
+const RED: Rgb = Rgb { red: 255, green: 0, blue: 0 };
+const BLUE: Rgb = Rgb { red: 0, green: 0, blue: 255 };
+
+/// A square that faces the viewer at this depth.
+fn screen_at(depth: f32, half: f32, paint: usize) -> [Face; 2] {
+    let corner = |x: f32, y: f32| Corner {
+        place: Point::new(x * half, y * half, depth),
+        normal: Point::new(0.0, 0.0, -1.0),
+        image_place: (0.0, 0.0),
+    };
+    let (a, b, c, d) = (corner(-1.0, -1.0), corner(1.0, -1.0), corner(1.0, 1.0), corner(-1.0, 1.0));
+    [Face { corners: [a, b, c], paint }, Face { corners: [a, c, d], paint }]
+}
+
+#[test]
+fn the_nearer_face_hides_the_other_in_either_order() {
+    let near = screen_at(-0.5, 1.0, 0);
+    let far = screen_at(0.5, 1.0, 1);
+    for faces in [[near, far].concat(), [far, near].concat()] {
+        let paints = [RED, BLUE].map(|colour| Paint { colour, image: None });
+        let model = Model::new(faces, paints.into_iter().collect());
+
+        let middle = render(&model, FRONT, 21, 21, Behind::Nothing).picture.at(10, 10);
+
+        assert!(middle.red > 2 * middle.blue);
+    }
+}
+
+#[test]
+fn a_model_fills_the_picture_but_does_not_leave_it() {
+    let view = render(&knot(), FRONT, 100, 100, Behind::Nothing);
+    let backdrop = view.picture.at(0, 50);
+    let is_drawn = |x: i32| (0..100).any(|y| view.picture.at(x, y).red > backdrop.red + 60);
+
+    assert!(!is_drawn(0) && !is_drawn(99));
+    assert!((3..20).any(is_drawn) && (80..97).any(is_drawn));
+}
+
+#[test]
+fn a_cube_from_the_front_is_drawn_as_one_square() {
+    let model = cube(RED);
+
+    let lines = render(&model, FRONT, 60, 60, Behind::Nothing).lines(&model, FRONT);
+
+    // The far side lies inside the near one and is hidden, and the diagonals of the flat sides are no edges.
+    let on_the_square = |dot: (i32, i32)| {
+        let from_middle = (dot.0 - 30).abs().max((dot.1 - 30).abs());
+        (18..=22).contains(&from_middle)
+    };
+    assert!(lines.len() >= 4);
+    assert!(lines.iter().all(|&(start, end)| on_the_square(start) && on_the_square(end)));
+}
+
+#[test]
+fn a_round_surface_shows_its_outline_only() {
+    let model = knot();
+
+    let lines = render(&model, FRONT, 200, 200, Behind::Nothing).lines(&model, FRONT);
+
+    // It has 9,720 edges.
+    assert!((200..3000).contains(&lines.len()));
+}
+
+#[test]
+fn broken_faces_are_left_out() {
+    let mut faces = screen_at(0.0, 1.0, 0).to_vec();
+    faces.extend(screen_at(f32::NAN, 1.0, 0));
+    faces.extend(screen_at(0.0, 1.0, 7));
+
+    let model = Model::new(faces, vec![Paint { colour: RED, image: None }]);
+
+    assert_eq!(model.faces().len(), 2);
+}
+
+#[test]
+fn an_empty_model_shows_the_backdrop() {
+    let view = render(&Model::new(Vec::new(), Vec::new()), FRONT, 8, 8, Behind::Room);
+
+    assert!(view.picture.at(4, 4).blue > 0);
+}
+
+#[test]
+fn a_sharp_bend_keeps_the_faces_own_normal() {
+    let up = Point::new(0.0, 1.0, 0.0);
+
+    assert_eq!(creased(up, Point::new(1.0, 1.0, 1.0)), up);
+    assert_eq!(creased(up, Point::new(0.0, 2.0, 0.0)), up);
+    assert!(creased(up, Point::new(0.2, 1.0, 0.0)).x > 0.1);
+}

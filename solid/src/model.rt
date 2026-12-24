@@ -1,0 +1,90 @@
+use crate::Point;
+use crate::edges::{Edge, edges_of};
+use raisedot::{Picture, Rgb};
+
+#[derive(Clone, Copy, Debug)]
+pub struct Corner {
+    pub place: Point,
+    /// Which way the surface faces here, with length 1.
+    pub normal: Point,
+    /// The place in the paint's image: (0, 0) is its top left and (1, 1) its bottom right.
+    pub image_place: (f32, f32),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Face {
+    pub corners: [Corner; 3],
+    /// An index into the model's paints.
+    pub paint: usize,
+}
+
+pub struct Paint {
+    pub colour: Rgb,
+    /// Multiplies the colour. It repeats beyond its edges.
+    pub image: Option<Picture>,
+}
+
+/// A model that fits in a ball of radius 1 around the origin.
+pub struct Model {
+    faces: Vec<Face>,
+    paints: Vec<Paint>,
+    edges: Vec<Edge>,
+}
+
+impl Model {
+    /// Moves and scales the faces into place. Leaves out faces with a corner that is not a finite place or a paint that
+    /// does not exist.
+    pub fn new(faces: Vec<Face>, paints: Vec<Paint>) -> Model {
+        let mut faces: Vec<Face> = faces
+            .into_iter()
+            .filter(|face| face.paint < paints.len())
+            .filter(|face| face.corners.iter().all(|corner| corner.place.length().is_finite()))
+            .collect();
+
+        let (mut low, mut high) = (Point::ZERO, Point::ZERO);
+        for (i, corner) in faces.iter().flat_map(|face| face.corners.iter()).enumerate() {
+            let place = corner.place;
+            if i == 0 {
+                (low, high) = (place, place);
+            }
+            low = Point::new(low.x.min(place.x), low.y.min(place.y), low.z.min(place.z));
+            high = Point::new(high.x.max(place.x), high.y.max(place.y), high.z.max(place.z));
+        }
+        let centre = low + (high - low) * 0.5;
+
+        let mut radius = 0.0f32;
+        for corner in faces.iter().flat_map(|face| face.corners.iter()) {
+            radius = radius.max((corner.place - centre).length());
+        }
+        let scale = if radius > 0.0 { 1.0 / radius } else { 1.0 };
+        for face in &mut faces {
+            for corner in &mut face.corners {
+                corner.place = (corner.place - centre) * scale;
+            }
+        }
+        let edges = edges_of(&faces);
+        Model { faces, paints, edges }
+    }
+
+    pub fn faces(&self) -> &[Face] {
+        &self.faces
+    }
+
+    pub(crate) fn edges(&self) -> &[Edge] {
+        &self.edges
+    }
+
+    pub fn paint(&self, face: &Face) -> &Paint {
+        &self.paints[face.paint]
+    }
+}
+
+/// The cosine of the sharpest bend that still looks round: 40 degrees.
+const ROUND: f32 = 0.766;
+
+/// Files often have one normal for each point, which makes the edges of a box look like a ball's. This gives back the
+/// face's own normal where the two differ too much.
+pub fn creased(face: Point, corner: Point) -> Point {
+    let corner = corner.unit();
+    if corner.dot(face) < ROUND { face } else { corner }
+}
