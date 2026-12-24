@@ -1,5 +1,6 @@
 //! Pictures as cells of one ink, where brightness becomes dots or letters.
 
+use crate::colour::to_light;
 use crate::{Canvas, Cell, Frame, Picture};
 
 /// Characters from dark to bright, for `Frame::ascii`.
@@ -19,7 +20,7 @@ impl Frame {
     }
 
     /// Shows two by four pixels in each cell as one character of `ramp`, which goes from dark to bright: `ASCII_RAMP`, or
-    /// your own. An empty ramp shows spaces.
+    /// your own. Its steps are steps of light, like the number of dots in `dots`. An empty ramp shows spaces.
     pub fn ascii(picture: &Picture, ramp: &str) -> Frame
         ensures { (result.columns ≡ (picture.now.width + 1) / 2) × (result.rows ≡ (picture.now.height + 3) / 4) }
     {
@@ -28,8 +29,8 @@ impl Frame {
         for row in 0..frame.rows() {
             for column in 0..frame.columns() {
                 let (x, y) = (2 * column as i32, 4 * row as i32);
-                let brightness = picture.average((x, y), (x + 2, y + 4)).strongest() as u128;
-                let step = (brightness * ramp.len() as u128 / 256) as usize;
+                let light = to_light(picture.average((x, y), (x + 2, y + 4)).strongest()) as u128;
+                let step = (light * ramp.len() as u128 / (to_light(255) as u128 + 1)) as usize;
                 let symbol = ramp.get(step).copied().unwrap_or(' ');
                 frame.put(column, row, Cell { symbol, ..Cell::EMPTY });
             }
