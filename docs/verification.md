@@ -63,7 +63,7 @@ These are outside the proofs:
 
 One call has a precondition: `push_row(row, text)` requires `row < rows()`. It adds one row of cells without a
 line break, for a program that puts the rows in place itself. A proved caller has to show that the row exists, and a loop
-over `0..canvas.rows()` shows it. This is `examples/framed/src/main.rt`:
+over `0..canvas.rows()` shows it, once the default tactic is on (below). This is `examples/framed/src/main.rt`:
 
 ```rattle
 //! Puts a frame around a picture, row by row. `#[unconfined]` allows printing.
@@ -74,7 +74,8 @@ use raisedot::Canvas;
 
 fn framed(canvas: &Canvas) -> String {
     let mut text = String::new();
-    // `push_row` requires `row < canvas.rows()`, and the loop's range shows it.
+    // `push_row` requires `row < canvas.rows()`. The loop's range shows it to the default tactic that
+    // `proofs/Lib.antt` turns on; without that file the build stops at `push_row-requires`.
     for row in 0..canvas.rows() {
         text.push_str("| ");
         canvas.push_row(row, &mut text);
