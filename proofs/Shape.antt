@@ -1,0 +1,5 @@
+-- Rectangles and ellipses, row by row.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Shape ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ

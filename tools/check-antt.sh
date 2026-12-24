@@ -23,7 +23,7 @@ module Lib.antt core raisedot
 module core.antt specs
 module core/specs.antt Text
 module core/specs/Text.antt Utf8
-module raisedot.antt specs crate
+module raisedot.antt types specs crate
 module raisedot/crate.antt proofs
 
 # AnTT reads a module's file through a link, but not a module's folder.
@@ -32,14 +32,29 @@ ln -s "$upstream/rattle/library/core/specs/Text/Utf8.antt" $src/core/specs/Text/
 # `Allows.antt` names the compiler's `RattleDescriptions`, so it is left out of the check.
 grep -v '^pub mod Allows$' specs/Lib.antt > $src/raisedot/specs.antt
 mkdir $src/raisedot/specs
-ln -s "$PWD"/specs/{Shapes,Lemmas}.antt $src/raisedot/specs/
+ln -s "$PWD"/specs/{Frames,Shapes,Lemmas}.antt $src/raisedot/specs/
 cp -rs "$PWD/lemmas" $src/raisedot/specs/Lemmas
 
-# `Lib.antt`, `Invariants.antt` and `Canvas.antt` name what the compiler generates, so only the files beside them can
-# be checked.
+# The compiler writes these two types from the code.
+cat > $src/raisedot/types.antt <<'ANTT'
+from Prim.Native.Nat use ℕ
+from std.Option use Option
+
+pub record colour-Rgb : Type 0 where
+  pub red : ℕ
+  pub green : ℕ
+  pub blue : ℕ
+
+pub record frame-Cell : Type 0 where
+  pub symbol : ℕ
+  pub ink : Option colour-Rgb
+  pub paper : Option colour-Rgb
+ANTT
+
+# The files that take `ThisTarget` name goals, which the compiler writes, so only the files beside them can be checked.
 cp -rs "$PWD/proofs" $src/raisedot/crate/proofs
-rm $src/raisedot/crate/proofs/{Lib,Invariants,Canvas}.antt
-module raisedot/crate/proofs.antt $(sed -n 's/^pub mod //p' proofs/Lib.antt | grep -vx Canvas)
+for file in $(cd proofs && grep -l ThisTarget *.antt); do rm "$src/raisedot/crate/proofs/$file"; done
+module raisedot/crate/proofs.antt $(cd $src/raisedot/crate/proofs && ls *.antt | sed 's/[.]antt$//')
 
 cat > $library/antt-project.json <<JSON
 {

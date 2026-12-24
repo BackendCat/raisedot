@@ -1,5 +1,5 @@
 -- What each function may do besides computing. The first entry holds for every function that has none of its own, so only
--- the ones below it touch the heap: those that make a canvas or a text, and the end of a canvas. That one has the narrowest
+-- the ones below it touch the heap: those that make a canvas, a picture, a frame or a text, and the end of each. That one has the narrowest
 -- limit that Rattle has for freeing. It also covers allocating without an abort, which the derived `Drop` does not do.
 
 from Prim.Native.String use String
@@ -13,4 +13,16 @@ allowances = [
   ("impl-Canvas::push_row", allocations),
   ("impl-Canvas::render", allocations),
   ("Canvas::impl-Drop", fallible_allocations),
+  ("blocks::impl-Frame::blocks", allocations),
+  ("looks::impl-Frame::ascii", allocations),
+  ("looks::impl-Frame::dots", allocations),
+  ("frame::impl-Frame::new", allocations),
+  ("frame::Frame::impl-Drop", fallible_allocations),
+  ("picture::impl-Picture::cropped", allocations),
+  ("picture::impl-Picture::fitted", allocations),
+  ("picture::impl-Picture::from_rgba", allocations),
+  ("picture::impl-Picture::new", allocations),
+  ("picture::impl-Picture::scaled", allocations),
+  ("picture::Picture::impl-Drop", fallible_allocations),
+  ("screen", allocations),
 ]

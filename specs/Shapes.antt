@@ -173,6 +173,16 @@ Reaches radii distance (some half) =
 Reaches radii distance none =
     (across : ℕ) → oval (pos 0, pos 0) radii (pos across) (pos distance) ≡ false
 
+abbrev pub SpansRows : Image → (centre radius : ℤ) → ℤ × ℤ → Type 0
+SpansRows it centre radius (first, end) =
+    (pos 0 ≤ℤ first)
+    × (end ≤ℤ pos (4 * it.rows))
+    × ((y reach : ℕ)
+        → y < 4 * it.rows
+        → radius ≡ pos reach
+        → magnitude (pos y -ℤ centre) ≤ reach
+        → (first ≤ℤ pos y) × (pos y <ℤ end))
+
 -- The dots from `x` up to and without `end` are all inside, or all outside.
 abbrev pub IsStretch : List (ℤ × ℤ) → (x y limit : ℤ) → Bool × ℤ → Type 0
 IsStretch points x y limit (is_inside, end) =

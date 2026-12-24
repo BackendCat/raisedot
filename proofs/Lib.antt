@@ -6,6 +6,8 @@ from Rattle.raisedot.specs.Lemmas.Text use text_length
 from std.List use append-nil, append_assoc
 pub mod Canvas
 pub mod Cells
+pub mod Joining
 pub mod Line
+pub mod Shape
 
 pub ruleset default_tactic = (with_powers, append-nil, append_assoc, cell_index, text_length)

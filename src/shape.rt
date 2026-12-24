@@ -1,9 +1,8 @@
 //! Rectangles and ellipses. They are filled row by row, and an outline is what a fill has next to its outside.
 
 use crate::Canvas;
-use core::ops::Range;
 
-ghost { from Rattle.raisedot.specs.Shapes use Reaches, box, outline, oval, run };
+ghost { from Rattle.raisedot.specs.Shapes use Reaches, SpansRows, box, outline, oval, run };
 
 impl Canvas {
     /// The outline of the rectangle between two opposite corners, both included.
@@ -46,7 +45,8 @@ impl Canvas {
     pub fn ellipse(&mut self, centre: (i32, i32), radii: (i32, i32))
         ensures { specs.Draws (outline (oval centre radii)) self.old self.new }
     {
-        for y in self.rows_around(centre.1, radii.1) {
+        let (first, end) = self.rows_around(centre.1, radii.1);
+        for y in first..end {
             let distance = y.abs_diff(centre.1);
             if let Some(half) = half_width(radii, distance) {
                 // The next row outward is the shorter one of the two neighbours, and covers what is no outline here.
@@ -65,17 +65,20 @@ impl Canvas {
     pub fn fill_ellipse(&mut self, centre: (i32, i32), radii: (i32, i32))
         ensures { specs.Draws (oval centre radii) self.old self.new }
     {
-        for y in self.rows_around(centre.1, radii.1) {
+        let (first, end) = self.rows_around(centre.1, radii.1);
+        for y in first..end {
             if let Some(half) = half_width(radii, y.abs_diff(centre.1)) {
                 self.span(centre.0.saturating_sub(half), centre.0.saturating_add(half), y);
             }
         }
     }
 
-    /// The canvas's rows of dots that are at most `radius` away from `centre`.
-    fn rows_around(&self, centre: i32, radius: i32) -> Range<i32> {
+    /// The canvas's rows of dots that are at most `radius` away from `centre`: the first one, and the one after the last.
+    fn rows_around(&self, centre: i32, radius: i32) -> (i32, i32)
+        ensures { SpansRows self.now centre radius result }
+    {
         let radius = radius.max(0);
-        centre.saturating_sub(radius).max(0)..centre.saturating_add(radius).min(self.height() - 1) + 1
+        (centre.saturating_sub(radius).max(0), centre.saturating_add(radius).min(self.height() - 1) + 1)
     }
 
     /// The dots of one row from `left` to `right`, both included.

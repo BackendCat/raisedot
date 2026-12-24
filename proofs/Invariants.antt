@@ -3,11 +3,16 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Text.Utf8 use encode_all
 from Rattle.raisedot.crate.given use
     edit-impl-Canvas-merge-given, impl-Canvas-push_row-given, impl-Canvas-render-given,
-    line-impl-Canvas-line-given
+    line-impl-Canvas-line-given, shape-impl-Canvas-ellipse-given,
+    shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
+    shape-impl-Canvas-span-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Line use before
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
+from Rattle.raisedot.specs.Frames use shade
+from Rattle.raisedot.specs.Shapes use box, enclosed, oval, outline, pieces, run
 from std.List use ◌++◌
+from std.Bool use false, true
 from std.Path use ◌≡◌
 
 abbrev pub impl-Canvas-push_row {𝓁} : impl-Canvas-push_row-given {𝓁, _}
@@ -37,4 +42,34 @@ edit-impl-Canvas-merge = record {
       Joined now.fields_of-self-initial.columns now.fields_of-other.columns
         now.fields_of-self-initial.cells now.fields_of-other.cells now.fields_of-self.cells
         (row_done now.row now.column);
+}
+
+-- ---- Shapes
+
+abbrev pub shape-impl-Canvas-span {𝓁} : shape-impl-Canvas-span-given {𝓁, _}
+shape-impl-Canvas-span = record {
+  loop-x = λ now.
+      Draws (before false (run now.args.left now.args.right now.args.y) now.x) now.args.self.old
+        now.self.old;
+}
+
+abbrev pub shape-impl-Canvas-fill_rectangle {𝓁} : shape-impl-Canvas-fill_rectangle-given {𝓁, _}
+shape-impl-Canvas-fill_rectangle = record {
+  loop-y = λ now.
+      Draws (before true (box now.args.corner now.args.opposite) now.y) now.args.self.old
+        now.self.old;
+}
+
+abbrev pub shape-impl-Canvas-fill_ellipse {𝓁} : shape-impl-Canvas-fill_ellipse-given {𝓁, _}
+shape-impl-Canvas-fill_ellipse = record {
+  loop-y = λ now.
+      Draws (before true (oval now.args.centre now.args.radii) now.y) now.args.self.old
+        now.self.old;
+}
+
+abbrev pub shape-impl-Canvas-ellipse {𝓁} : shape-impl-Canvas-ellipse-given {𝓁, _}
+shape-impl-Canvas-ellipse = record {
+  loop-y = λ now.
+      Draws (before true (outline (oval now.args.centre now.args.radii)) now.y) now.args.self.old
+        now.self.old;
 }
