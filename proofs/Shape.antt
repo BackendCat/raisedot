@@ -2,21 +2,25 @@
 
 from RattleGenerated.Prelude use ThisTarget
 mod Shape ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from RattleLanguage.Syntax use i32
 from RattleLanguage.Operators use wrap
 from Rattle.raisedot.crate.needs use
+    shape-half_width-cast-result-2-goal, shape-half_width-cast-result-goal,
+    shape-half_width-overflow_mul-largest-goal, shape-half_width-returns-goal,
+    shape-half_width-returns-then-distance-radii-goal,
     shape-impl-Canvas-ellipse-loop-y-init-goal, shape-impl-Canvas-ellipse-loop-y-preserved-goal,
     shape-impl-Canvas-ellipse-returns-goal, shape-impl-Canvas-fill_ellipse-loop-y-init-goal,
     shape-impl-Canvas-fill_ellipse-loop-y-preserved-goal,
     shape-impl-Canvas-fill_ellipse-returns-goal
 from Rattle.raisedot.crate.proofs.Joining use draws_both
 from Rattle.raisedot.crate.proofs.Line use draws_none, draws_rest, on_line
-from Rattle.raisedot.crate.proofs.Oval use draws_row, outline_reached, outline_within, rim, no_row_before, row_missed, row_reached, skips_row, starts_at
+from Rattle.raisedot.crate.proofs.Oval use draws_row, outline_reached, outline_within, reaches_nowhere, reaches_to, rim, root_small, no_row_before, row_missed, row_reached, skips_row, starts_at
 from Rattle.raisedot.specs use Draws, on_canvas
 from Rattle.raisedot.specs.Shapes use Reaches, in_oval, outline, oval, run
 from RattleIntegers.Integer use eqb_ℤ, magnitude, neg_ℤ, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
 from RattleIntegers.Proofs.Integer use integers
+from native.Nat use mul-le-mul
 from std.Bool use Bool, false, true, ◌&&◌, ◌||◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
@@ -56,7 +60,8 @@ shape-impl-Canvas-fill_ellipse-loop-y-preserved known =
       (elim known.after-match-half_width.branch [
         | inl way ↦
             rw way.self-is
-              (draws_row shape (run _ _ y) _ _ _ y known.loop-y.invariant way.span_around.ensures.value
+              (draws_row shape
+                (run (known.args.centre.0 +ℤ neg_ℤ way.in-Some.field-0) (known.args.centre.0 +ℤ way.in-Some.field-0) y) _ _ _ y known.loop-y.invariant way.span_around.ensures.value
                 (λ i j inside.
                   filled_row _ _ y way.in-Some.field-0 known.args.radii i j
                     (subst (Reaches known.args.radii _) way.in-Some.is reaches)))
@@ -130,7 +135,13 @@ shape-impl-Canvas-ellipse-loop-y-preserved known =
                 (λ i j.
                   run (known.args.centre.0 +ℤ neg_ℤ half) (known.args.centre.0 +ℤ neg_ℤ way.match-half_width-in-Some.inner) y i j
                   || run (known.args.centre.0 +ℤ way.match-half_width-in-Some.inner) (known.args.centre.0 +ℤ half) y i j) _ _ _ y known.loop-y.invariant
-                (draws_both _ _ _ _ _ _ way.span_around.ensures.value way.span_around-in-Some.ensures.value (λ _ _ _. refl))
+                (draws_both
+                  (run (known.args.centre.0 +ℤ neg_ℤ half) (known.args.centre.0 +ℤ neg_ℤ way.match-half_width-in-Some.inner) y)
+                  (run (known.args.centre.0 +ℤ way.match-half_width-in-Some.inner) (known.args.centre.0 +ℤ half) y)
+                  (λ i j.
+                    run (known.args.centre.0 +ℤ neg_ℤ half) (known.args.centre.0 +ℤ neg_ℤ way.match-half_width-in-Some.inner) y i j
+                    || run (known.args.centre.0 +ℤ way.match-half_width-in-Some.inner) (known.args.centre.0 +ℤ half) y i j)
+                  _ _ _ way.span_around.ensures.value way.span_around-in-Some.ensures.value (λ _ _ _. refl))
                 (λ i j inside.
                   rw inner
                     (rim_row _ _ y half known.args.radii beyond i j (subst (Reaches known.args.radii _) way.in-Some.is reaches)
@@ -153,3 +164,64 @@ shape-impl-Canvas-ellipse-returns known =
                 known.rows_around-first.ensures.value inside (outline_within (oval known.args.centre known.args.radii) (pos i) (pos j) lit)).1 in
           grind (integers, upto, known.loop-y-test.is))
         known.loop-y.invariant)
+
+pub shape-half_width-returns-then-distance-radii {𝓁} : shape-half_width-returns-then-distance-radii-goal {𝓁}
+shape-half_width-returns-then-distance-radii known =
+    reaches_nowhere known.args.radii known.args.distance
+      (elim known.after-if-radii-lt0-2.branch [
+        | inl early ↦
+            elim early.after-if-radii-lt0-3.branch [
+              | inl across ↦ inl across.if-radii-lt0.is
+              | inr down ↦ inr (inl down.if-radii-lt0-else-radii-lt0.is)
+            ]
+        | inr late ↦ inr (inr late.if-distance-radii.is)
+      ])
+
+square_below : (n most : ℕ) → n ≤ most → n * n ≤ most * most
+square_below n most less = mul-le-mul less less
+
+fits : (wide high rest : ℕ) → wide < 2 ^ 32 → high < 2 ^ 32 → rest ≤ high * high → wide * wide * rest < 2 ^ 128
+fits wide high rest is_wide is_high less =
+    let most : wide * wide ≤ (2 ^ 32 - 1) * (2 ^ 32 - 1) = square_below wide (2 ^ 32 - 1) (omega only (is_wide)) in
+    let more : high * high ≤ (2 ^ 32 - 1) * (2 ^ 32 - 1) = square_below high (2 ^ 32 - 1) (omega only (is_high)) in
+    let other : rest ≤ (2 ^ 32 - 1) * (2 ^ 32 - 1) = omega only (less, more) in
+    let both : wide * wide * rest ≤ (2 ^ 32 - 1) * (2 ^ 32 - 1) * ((2 ^ 32 - 1) * (2 ^ 32 - 1)) =
+        mul-le-mul {n₁ = wide * wide} {m₁ = rest} {n₂ = (2 ^ 32 - 1) * (2 ^ 32 - 1)} {m₂ = (2 ^ 32 - 1) * (2 ^ 32 - 1)} most other in
+    omega only (both)
+
+pub shape-half_width-overflow_mul-largest {𝓁} : shape-half_width-overflow_mul-largest-goal {𝓁}
+shape-half_width-overflow_mul-largest known =
+    let wide : known.width.result < 2 ^ 32 = grind (integers, known.width.is, known.ranges.radii-field-0) in
+    let high : known.height.result < 2 ^ 32 = grind (integers, known.height.is, known.ranges.radii-field-1) in
+    let rest : known.rest.result ≤ known.height.result * known.height.result = omega only (known.rest.is) in
+    fits _ _ _ wide high rest
+
+pub shape-half_width-cast-result {𝓁} : shape-half_width-cast-result-goal {𝓁}
+shape-half_width-cast-result known =
+    let wide : known.width.result < 2 ^ 32 = grind (integers, known.width.is, known.ranges.radii-field-0) in
+    let square : known.width.result * known.width.result ≤ (2 ^ 32 - 1) * (2 ^ 32 - 1) =
+        square_below known.width.result (2 ^ 32 - 1) (omega only (wide)) in
+    omega only (square, (root_small known.width.result known.height.result known.down.result known.largest.result 0
+        (omega only (known.if-distance-radii.is, known.height.is, known.down.is))
+        (subst (λ rest. known.largest.result ≡ (known.width.result * known.width.result * rest - 1) / (known.height.result * known.height.result))
+          known.rest.is known.largest.is)
+        omega (omega only (known.width.is))).0)
+
+pub shape-half_width-cast-result-2 {𝓁} : shape-half_width-cast-result-2-goal {𝓁}
+shape-half_width-cast-result-2 known =
+    let wide : known.width.result < 2 ^ 32 = grind (integers, known.width.is, known.ranges.radii-field-0) in
+    let root : known.isqrt.result < known.width.result = (root_small known.width.result known.height.result known.down.result known.largest.result known.isqrt.result
+        (omega only (known.if-distance-radii.is, known.height.is, known.down.is))
+        (subst (λ rest. known.largest.result ≡ (known.width.result * known.width.result * rest - 1) / (known.height.result * known.height.result))
+          known.rest.is known.largest.is)
+        known.isqrt.ensures.value.0 (omega only (known.width.is))).1 in
+    (grind only (integers), grind only (integers, wide, root))
+
+pub shape-half_width-returns {𝓁} : shape-half_width-returns-goal {𝓁}
+shape-half_width-returns known =
+    reaches_to known.args.radii known.args.distance known.width.result known.height.result known.down.result
+      known.largest.result known.isqrt.result known.if-radii-lt0.is known.if-radii-lt0-else-radii-lt0.is
+      known.if-distance-radii.is known.width.is known.height.is known.down.is
+      (subst (λ rest. known.largest.result ≡ (known.width.result * known.width.result * rest - 1) / (known.height.result * known.height.result))
+        known.rest.is known.largest.is)
+      known.isqrt.ensures.value

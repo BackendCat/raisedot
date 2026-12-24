@@ -4,10 +4,11 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌
 from Rattle.raisedot.crate.proofs.Line use before, next_line, on_line, same_canvas
 from Rattle.raisedot.specs use Draws, Image, on_canvas
 from Rattle.raisedot.specs.Shapes use Reaches, SpansRows, in_oval, outline, oval, run, squared
-from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, neg_ℤ, negsuc, pos, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
+from RattleIntegers.Integer use eqb_ℤ, leb_ℤ, ltb_ℤ, magnitude, neg_ℤ, negsuc, pos, positive_part, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌<ℤ◌, ◌≤ℤ◌
 from RattleIntegers.Proofs.Integer use integers
 from native.Bool use leb, ltb, ltb-eq-true_iff
-from native.Nat use mul-le-mul, mul-le-mul_left, mul-le-mul_right
+from native.Nat use
+    div-lt_iff_lt-mul, le-div_iff_mul-le, mul-le-mul, mul-le-mul_left, mul-le-mul_right, mul-pos, mul-add, mul_comm
 from std.Bool use Bool, cond, false, false≢true, not, true, ◌&&◌, ◌||◌
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Option use Option, none, some
@@ -219,6 +220,32 @@ outline_within shape x y lit = grind
 
 -- ---- How far a row reaches
 
+smaller_root : (one other : ℕ) → squared one < squared other → one < other
+smaller_root one other less =
+    let sides : (one < other) ⊎ (other ≤ one) = omega in
+    elim sides [
+      | inl is ↦ is
+      | inr not_less ↦ absurd (omega only (less, square_grows other one not_less))
+    ]
+
+square_strictly : (one other : ℕ) → one < other → squared one < squared other
+square_strictly one other less = omega (mul-le-mul less less)
+
+taken_apart : (wide high low : ℕ)
+    → low < high
+    → wide * wide * (high * high - low * low) + low * low * (wide * wide) ≡ wide * wide * (high * high)
+taken_apart wide high low below =
+    let less : low * low ≤ high * high = square_grows low high (omega below) in
+    let whole : (high * high - low * low) + low * low ≡ high * high = omega less in
+    ap (λ part. wide * wide * (high * high - low * low) + part) (mul_comm (low * low) (wide * wide))
+    ∙ sym (mul-add (wide * wide) (high * high - low * low) (low * low))
+    ∙ ap (λ sum. wide * wide * sum) whole
+
+some_rest : (wide high low : ℕ) → low < high → 0 < wide → 0 < wide * wide * (high * high - low * low)
+some_rest wide high low below some_width =
+    let less : low * low < high * high = square_strictly low high below in
+    mul-pos (mul-pos some_width some_width) (omega only (less))
+
 -- The names are those of `half_width`: everything is doubled.
 reach_of : (wide high low largest root across : ℕ)
     → low < high
@@ -228,17 +255,86 @@ reach_of : (wide high low largest root across : ℕ)
     → ltb (squared (2 * across) * squared high + squared low * squared wide) (squared wide * squared high)
       ≡ leb across (root / 2)
 reach_of wide high low largest root across below is_largest is_root some_width =
-    let squares : low * low < high * high = ?squares in
-    let positive : 0 < wide * wide * (high * high - low * low) = ?positive in
-    let split : wide * wide * (high * high - low * low) + low * low * (wide * wide) ≡ wide * wide * (high * high) = ?split in
-    let one : (squared (2 * across) ≤ largest) ↔ (squared (2 * across) * squared high < wide * wide * (high * high - low * low)) = ?one in
-    let other : (squared (2 * across) ≤ largest) ↔ (across ≤ root / 2) = ?other in
-    ?end
+    let inside : ℕ = wide * wide * (high * high - low * low) in
+    let positive : 0 < inside = some_rest wide high low below some_width in
+    let split : inside + low * low * (wide * wide) ≡ wide * wide * (high * high) = taken_apart wide high low below in
+    let one : (squared (2 * across) ≤ (inside - 1) / (high * high)) ↔ (squared (2 * across) * (high * high) ≤ inside - 1) =
+        le-div_iff_mul-le (mul-pos (omega below) (omega below)) in
+    let up : squared (2 * across) ≤ largest → 2 * across < root + 1 =
+        λ less. smaller_root (2 * across) (root + 1) (omega only (less, is_root.1)) in
+    let down : 2 * across ≤ root → squared (2 * across) ≤ largest =
+        λ less. omega only (square_grows (2 * across) root less, is_root.0) in
+    let as_quotient : largest ≡ (inside - 1) / (high * high) = is_largest in
+    let left : ltb (squared (2 * across) * squared high + squared low * squared wide) (squared wide * squared high) ≡ true
+        → across ≤ root / 2 =
+        λ is.
+          let less : squared (2 * across) * (high * high) ≤ inside - 1 = grind only (is, split, positive) in
+          omega only (up (subst (λ most. squared (2 * across) ≤ most) (sym as_quotient) (one.1 less))) in
+    let right : across ≤ root / 2
+        → ltb (squared (2 * across) * squared high + squared low * squared wide) (squared wide * squared high) ≡ true =
+        λ near.
+          let less : squared (2 * across) * (high * high) ≤ inside - 1 =
+              one.0 (subst (λ most. squared (2 * across) ≤ most) as_quotient (down (omega only (near)))) in
+          grind only (less, split, positive) in
+    same_test _ _ left right
+  where
+    same_test : (test : Bool) (n : ℕ) → (test ≡ true → across ≤ n) → (across ≤ n → test ≡ true) → test ≡ leb across n
+    same_test test n one other = grind
 
-root_small : (wide high low largest root : ℕ)
+pub root_small : (wide high low largest root : ℕ)
     → low < high
     → largest ≡ (wide * wide * (high * high - low * low) - 1) / (high * high)
     → root * root ≤ largest
     → 0 < wide
-    → root < wide
-root_small wide high low largest root below is_largest is_root some_width = ?small
+    → (largest < wide * wide) × (root < wide)
+root_small wide high low largest root below is_largest is_root some_width =
+    let inside : ℕ = wide * wide * (high * high - low * low) in
+    let positive : 0 < inside = some_rest wide high low below some_width in
+    let split : inside + low * low * (wide * wide) ≡ wide * wide * (high * high) = taken_apart wide high low below in
+    let less : (inside - 1) / (high * high) < wide * wide =
+        (div-lt_iff_lt-mul (mul-pos (omega below) (omega below))).1 (omega only (positive, split)) in
+    let small : largest < wide * wide = subst (λ most. most < wide * wide) (sym is_largest) less in
+    (small, smaller_root root wide (omega only (small, is_root)))
+
+pub reaches_nowhere : (radii : ℤ × ℤ) (distance : ℕ)
+    → (radii.0 <ℤ pos 0) ⊎ ((radii.1 <ℤ pos 0) ⊎ (positive_part radii.1 < distance))
+    → Reaches radii distance none
+reaches_nowhere (negsuc width, _) distance _ = λ across. refl
+reaches_nowhere (pos width, negsuc height) distance _ = λ across. refl
+reaches_nowhere (pos width, pos height) distance why =
+    let far : height < distance =
+        elim why [
+          | inl low ↦ absurd (grind only (integers, low))
+          | inr rest ↦ elim rest [ inl low_too ↦ absurd (grind only (integers, low_too)) | inr is ↦ is ]
+        ] in
+    λ across.
+      by_cases _ (λ is. omega only (far, rows_within width height _ _ is, from_zero distance))
+  where
+    by_cases : (test : Bool) → (test ≡ true → ⊥) → test ≡ false
+    by_cases true never = absurd (never refl)
+    by_cases false _ = refl
+
+pub reaches_to : (radii : ℤ × ℤ) (distance wide high low largest root : ℕ)
+    → pos 0 ≤ℤ radii.0
+    → pos 0 ≤ℤ radii.1
+    → distance ≤ positive_part radii.1
+    → wide ≡ 2 * positive_part radii.0 + 1
+    → high ≡ 2 * positive_part radii.1 + 1
+    → low ≡ 2 * distance
+    → largest ≡ (wide * wide * (high * high - low * low) - 1) / (high * high)
+    → (root * root ≤ largest) × (largest < (root + 1) * (root + 1))
+    → Reaches radii distance (some (pos (root / 2)))
+reaches_to (pos width, pos height) distance wide high low largest root _ _ near is_wide is_high is_low is_largest is_root =
+    let below : low < high = omega only (near, is_high, is_low) in
+    let small : root < wide = (root_small wide high low largest root below is_largest is_root.0 (omega only (is_wide))).1 in
+    (width, height, root / 2, refl, refl, omega only (small, is_wide),
+      λ across.
+        subst (λ high. ltb (squared (2 * across) * squared high + squared (2 * distance) * squared (2 * width + 1))
+            (squared (2 * width + 1) * squared high) ≡ leb across (root / 2)) is_high
+          (subst (λ low. ltb (squared (2 * across) * squared high + squared low * squared (2 * width + 1))
+              (squared (2 * width + 1) * squared high) ≡ leb across (root / 2)) is_low
+            (subst (λ wide. ltb (squared (2 * across) * squared high + squared low * squared wide)
+                (squared wide * squared high) ≡ leb across (root / 2)) is_wide
+              (reach_of wide high low largest root across below is_largest is_root (omega only (is_wide))))))
+reaches_to (negsuc width, _) distance wide high low largest root bad _ _ _ _ _ _ _ = absurd (grind only (integers, bad))
+reaches_to (pos width, negsuc height) distance wide high low largest root _ bad _ _ _ _ _ _ = absurd (grind only (integers, bad))
