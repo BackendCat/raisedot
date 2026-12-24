@@ -12,6 +12,8 @@ import sys
 
 def strip(text: str) -> str:
     text = re.sub(r'#!\[(targets\("[^"]*"\)|total)\]\n', '', text)
+    # No Rust closure is `Drop`, and Rust needs no such bound to drop one.
+    text = text.replace(' + Drop>', '>')
     text = text.replace('#[derive(Drop)]\n', '').replace('use std::marker::Model;\n', '')
     text = text.replace('use core::slice::fill_bytes;\n', '').replace('#[unconfined]\n', '')
     text = re.sub(r'fill_bytes\(&mut ([\w.]+), (\w+)\)', r'\1.fill(\2)', text)

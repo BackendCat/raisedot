@@ -171,6 +171,13 @@ fn a_frame_is_pasted_where_it_fits() {
 }
 
 #[test]
+fn a_rule_gives_each_pixel_its_colour() {
+    let picture = Picture::from_fn(3, 2, |x, y| Rgb::new(x as u8, y as u8, 7));
+    assert_eq!((picture.width(), picture.height()), (3, 2));
+    assert_eq!((picture.at(2, 0), picture.at(1, 1)), (Rgb::new(2, 0, 7), Rgb::new(1, 1, 7)));
+}
+
+#[test]
 fn text_has_no_colours_and_no_commands() {
     assert_eq!(written("a\x07b", Some(RED)).text(), "a\u{fffd}b\n   \n");
 }
