@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌*◌, ◌+◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
 from Rattle.core.specs.Text.Utf8 use encode_all
 from Rattle.raisedot.crate.given use
     blocks-impl-Frame-blocks-given, blocks-impl-Part-of-given, curve-impl-Canvas-curve-given,
@@ -23,7 +23,9 @@ from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.specs.Frames use Tints, shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, outline, oval, pieces, run
 from Rattle.raisedot.specs.Terminal use Leads
+from Rattle.raisedot.types use screen-Pen
 from RattleIntegers.Integer use magnitude, pos, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
+from RattleOwnership.References use MutValue
 from native.List use length
 from std.Bool use false, true
 from std.List use ◌++◌
@@ -229,6 +231,9 @@ curve-impl-Canvas-curve = record {
 }
 
 -- ---- Screens
+
+abbrev pub screen-impl-Pen-number-size : MutValue screen-Pen → ℕ → ℕ
+screen-impl-Pen-number-size _ number = number
 
 abbrev pub screen-impl-Screen-shows_all {𝓁} : screen-impl-Screen-shows_all-given {𝓁, _}
 screen-impl-Screen-shows_all = record {
