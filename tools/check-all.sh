@@ -81,7 +81,8 @@ step_proved() {
   "$bin/tests/app/app" || { echo "the test program exited with $?"; return 1; }
   "$bin/tests/demo/demo" | cmp - "$repo/tests/demo/expected.txt" || return 1
   "$bin/examples/hello/hello" | cmp - "$repo/examples/hello/expected.txt" || return 1
-  "$bin/examples/framed/framed" | cmp - "$repo/examples/framed/expected.txt"
+  "$bin/examples/framed/framed" | cmp - "$repo/examples/framed/expected.txt" || return 1
+  "$bin/examples/prove/prove" | cmp - "$repo/examples/prove/expected.txt"
 }
 
 step_refused() {

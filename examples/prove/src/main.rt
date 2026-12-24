@@ -1,0 +1,31 @@
+//! Two functions with clauses of their own, proved against the canvas's specification.
+
+#![targets("x86_64-linux")]
+
+use raisedot::Canvas;
+
+ghost { from Rattle.raisedot.specs use lit_at, on_canvas };
+
+/// Lights the top left dot, and says so in the terms of the specification.
+fn mark_corner(canvas: &mut Canvas)
+    requires { on_canvas canvas.old 0 0 ≡ true }
+    ensures { lit_at canvas.new (pos 0) (pos 0) ≡ true }
+{
+    canvas.set(0, 0);
+}
+
+/// Shows and hides a cursor: the picture is as it was.
+fn blink(canvas: &mut Canvas, x: i32, y: i32)
+    ensures { canvas.new ≡ canvas.old }
+{
+    canvas.toggle(x, y);
+    canvas.toggle(x, y);
+}
+
+#[unconfined]
+fn main() {
+    let mut canvas = Canvas::new(1, 1);
+    mark_corner(&mut canvas);
+    blink(&mut canvas, 1, 3);
+    print!("{}", canvas.render());
+}
