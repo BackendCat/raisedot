@@ -5,6 +5,7 @@ use std::marker::Model;
 
 ghost { from Rattle.core.specs.Text.Utf8 use encode_all };
 ghost { from Rattle.raisedot.specs.Frames use Grid, Lays, Pastes, Puts, Tints, Writes, cell_at, bare, grid_of, joined };
+ghost { from Rattle.raisedot.specs.Terminal use IsLook, looks };
 
 /// The first Braille character, which has no dots. The low eight bits of the others are their dots.
 const NO_DOTS: u32 = 0x2800;
@@ -20,6 +21,15 @@ pub struct Cell {
 
 impl Cell {
     pub const EMPTY: Cell = Cell { symbol: ' ', ink: None, paper: None };
+
+    /// A control character would be a command, and a space has no ink.
+    fn look(self) -> Cell
+        ensures { result ≡ looks self }
+        ensures again { IsLook result }
+    {
+        let symbol = if self.symbol.is_control() { char::REPLACEMENT_CHARACTER } else { self.symbol };
+        Cell { symbol, ink: if symbol == ' ' { None } else { self.ink }, paper: self.paper }
+    }
 }
 
 /// The cell (0, 0) is at the top left. What falls outside is left out.
@@ -57,8 +67,17 @@ impl Frame {
         self.rows
     }
 
-    /// Outside it is `Cell::EMPTY`.
+    /// The cell as a terminal shows it: a space has no ink, and the mark U+FFFD stands for a control character, which would be a
+    /// command. Outside it is `Cell::EMPTY`.
     pub fn at(&self, column: u16, row: u16) -> Cell
+        ensures { result ≡ looks (cell_at self.now column row) }
+        ensures again { IsLook result }
+    {
+        self.raw(column, row).look()
+    }
+
+    /// The cell as it was put there.
+    fn raw(&self, column: u16, row: u16) -> Cell
         ensures { result ≡ cell_at self.now column row }
     {
         if column >= self.columns || row >= self.rows {
@@ -82,7 +101,7 @@ impl Frame {
         let mut column = column;
         for symbol in text.chars() {
             if column < self.columns {
-                let paper = self.at(column, row).paper;
+                let paper = self.raw(column, row).paper;
                 self.put(column, row, Cell { symbol, ink, paper });
                 column += 1;
             }
@@ -98,7 +117,7 @@ impl Frame {
             for column in 0..self.columns.min(canvas.columns()) {
                 let dots = canvas.symbol(column, row);
                 if dots as u32 != NO_DOTS {
-                    let below = self.at(column, row);
+                    let below = self.raw(column, row);
                     self.put(column, row, Cell { symbol: joined(below.symbol, dots), ink, paper: below.paper });
                 }
             }
@@ -116,7 +135,7 @@ impl Frame {
                 // A line along the edge of a shape can lie just outside it, where the picture is black.
                 let colour =
                     if inside == Rgb::BLACK { picture.average((x - 2, y - 4), (x + 4, y + 8)) } else { inside };
-                let cell = self.at(column, row);
+                let cell = self.raw(column, row);
                 self.put(column, row, Cell { ink: Some(colour.full_strength()), ..cell });
             }
         }
@@ -128,7 +147,7 @@ impl Frame {
     {
         for down in 0..other.rows.min(self.rows.saturating_sub(row)) {
             for across in 0..other.columns.min(self.columns.saturating_sub(column)) {
-                self.put(column + across, row + down, other.at(across, down));
+                self.put(column + across, row + down, other.raw(across, down));
             }
         }
     }

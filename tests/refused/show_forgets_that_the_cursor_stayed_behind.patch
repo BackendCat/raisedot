@@ -1,10 +1,9 @@
 diff --git a/src/screen.rt b/src/screen.rt
-index 44b5e08..e9c3676 100644
 --- a/src/screen.rt
 +++ b/src/screen.rt
-@@ -45,7 +45,6 @@ impl Screen {
+@@ -50,7 +50,6 @@ impl Screen {
              for column in 0..next.columns() {
-                 let cell = next.at(column, row).look();
+                 let cell = next.at(column, row);
                  if is_known && self.shows(column, row, cell) {
 -                    is_in_place = false;
                      continue;

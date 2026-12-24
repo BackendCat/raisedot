@@ -141,8 +141,8 @@ fn light_becomes_as_many_dots() {
 fn brighter_pixels_take_later_letters() {
     let symbol = |colour, ramp| Frame::ascii(&Picture::new(2, 4, colour), ramp).at(0, 0).symbol;
 
-    assert_eq!([Rgb::BLACK, GREY, Rgb::WHITE].map(|colour| symbol(colour, ASCII_RAMP)), [' ', '#', '@']);
-    assert_eq!([Rgb::BLACK, GREY, Rgb::WHITE].map(|colour| symbol(colour, "aäЯ")), ['a', 'Я', 'Я']);
+    assert_eq!([Rgb::BLACK, GREY, Rgb::WHITE].map(|colour| symbol(colour, ASCII_RAMP)), [' ', '=', '@']);
+    assert_eq!([Rgb::BLACK, GREY, Rgb::WHITE].map(|colour| symbol(colour, "aäЯ")), ['a', 'ä', 'Я']);
     assert_eq!(symbol(Rgb::WHITE, ""), ' ');
 }
 
@@ -168,6 +168,11 @@ fn a_frame_is_pasted_where_it_fits() {
     frame.paste(1, 1, &written("xyz", Some(RED)));
 
     assert_eq!(frame.render(), "abc\n \x1b[38;2;200;0;0mxy\x1b[0m\n");
+}
+
+#[test]
+fn text_has_no_colours_and_no_commands() {
+    assert_eq!(written("a\x07b", Some(RED)).text(), "a\u{fffd}b\n   \n");
 }
 
 #[test]

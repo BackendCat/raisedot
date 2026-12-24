@@ -89,8 +89,8 @@ screen-impl-Screen-show-loop-column-preserved known =
     let down : row < next.rows = rw known.rows-2.ensures.value at known.loop-row-test.is in
     let one_on : (column + 1) % 2 ^ 16 ≡ column + 1 =
       omega only (known.loop-column-test.is, known.columns-2.range) in
-    let is_look : known.look-cell.result ≡ looks (cell_at next column row) =
-      rw known.at.ensures.value at known.look-cell.ensures.value.0 in
+    let is_look : known.at-cell.result ≡ looks (cell_at next column row) =
+      known.at-cell.ensures.value in
     let shown = known.shows.ensures.value known.if-shows.is in
     let sent = rw known.if-is_known-2.is at known.loop-column.invariant in
     rw (one_on, known.if-is_known-2.is)
@@ -120,8 +120,8 @@ screen-impl-Screen-show-loop-column-preserved-2 known =
     let down : row < next.rows = rw known.rows-2.ensures.value at known.loop-row-test.is in
     let one_on : (column + 1) % 2 ^ 16 ≡ column + 1 =
       omega only (known.loop-column-test.is, known.columns-2.range) in
-    let is_look : known.look-cell.result ≡ looks (cell_at next column row) =
-      rw known.at.ensures.value at known.look-cell.ensures.value.0 in
+    let is_look : known.at-cell.result ≡ looks (cell_at next column row) =
+      known.at-cell.ensures.value in
     elim known.if-not-is_in_place.branch [
       | inl way ↦
           let moved = way.go.ensures.value in
@@ -131,12 +131,12 @@ screen-impl-Screen-show-loop-column-preserved-2 known =
               across down in
           let stamps = rw (way.pen-is, moved.1, moved.2) at known.cell.ensures.value in
           rw (one_on, way.is_in_place-is)
-            (cell_sent before next known.match-shown.is_known column row known.look-cell.result
+            (cell_sent before next known.match-shown.is_known column row known.at-cell.result
               pen.ink known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper
               way.borrow-go.new.out known.borrow-cell.new.out there stamps is_look across down)
       | inr way ↦
           rw (one_on, way.is_in_place-is, way.if-not-is_in_place.is)
-            (cell_sent before next known.match-shown.is_known column row known.look-cell.result
+            (cell_sent before next known.match-shown.is_known column row known.at-cell.result
               pen.ink known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper pen.out
               known.borrow-cell.new.out
               (rw way.if-not-is_in_place.is at known.loop-column.invariant)

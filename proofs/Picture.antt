@@ -5,7 +5,7 @@ mod Picture ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use bit_or, ◌*◌, ◌+◌, ◌≤◌
 from Rattle.core.specs.Text.Utf8 use encode
 from Rattle.raisedot.crate.needs use
-    frame-impl-Frame-at-returns-goal, frame-impl-Frame-put-returns-goal,
+    frame-impl-Frame-raw-returns-goal, frame-impl-Frame-put-returns-goal,
     frame-impl-Frame-write-loop-symbol-init-goal, frame-impl-Frame-write-loop-symbol-preserved-goal,
     frame-joined-returns-goal, impl-Canvas-symbol-returns-goal,
     picture-impl-Picture-at-returns-goal, picture-impl-Picture-cropped-loop-y-init-goal,
@@ -62,8 +62,8 @@ picture-impl-Picture-put-returns known =
               (rw (self.is, way.in-None.is) at known.place.ensures.value))
     ]
 
-pub frame-impl-Frame-at-returns {𝓁} : frame-impl-Frame-at-returns-goal {𝓁}
-frame-impl-Frame-at-returns known =
+pub frame-impl-Frame-raw-returns {𝓁} : frame-impl-Frame-raw-returns-goal {𝓁}
+frame-impl-Frame-raw-returns known =
     let self = known.fields_of-self in
     rw self.is (
       cell_read self.columns self.rows self.cells known.args.column known.args.row
@@ -114,7 +114,7 @@ frame-impl-Frame-write-loop-symbol-preserved known =
               known.loop-symbol.column known.args.column known.args.row c known.args.text.now
               known.borrow-next.new known.args.ink _ before way.put.ensures.value
               (ap (λ it. record { symbol = c; ink = known.args.ink; paper = it.paper })
-                way.at-paper.ensures.value)
+                way.raw-paper.ensures.value)
               (rw self.is way.if-column-columns.is))
       | inr way ↦
           rw (way.self-is, way.column-is)

@@ -48,7 +48,7 @@ impl Screen {
         for row in 0..next.rows() {
             let mut is_in_place = false;
             for column in 0..next.columns() {
-                let cell = next.at(column, row).look();
+                let cell = next.at(column, row);
                 if is_known && self.shows(column, row, cell) {
                     is_in_place = false;
                     continue;
@@ -78,7 +78,7 @@ impl Screen {
     {
         for row in 0..next.rows() {
             for column in 0..next.columns() {
-                if !self.shows(column, row, next.at(column, row).look()) {
+                if !self.shows(column, row, next.at(column, row)) {
                     return false;
                 }
             }
@@ -90,7 +90,7 @@ impl Screen {
         ensures { result ≡ true → IsShown self.now column row look }
     {
         match &self.shown {
-            Some(shown) => shown.at(column, row).look() == look,
+            Some(shown) => shown.at(column, row) == look,
             None => false,
         }
     }
@@ -102,27 +102,29 @@ const END: &str = "\x1b[0m\x1b[?2026l";
 const CLEAR: &str = "\x1b[0m\x1b[2J";
 
 impl Frame {
+    /// The characters without their colours and a line break after each row, for logs and files.
+    pub fn text(&self) -> String {
+        let mut text = String::new();
+        for row in 0..self.rows() {
+            for column in 0..self.columns() {
+                text.push(self.at(column, row).symbol);
+            }
+            text.push('\n');
+        }
+        text
+    }
+
     /// The cells as text with colours and a line break after each row, for printing.
     pub fn render(&self) -> String {
         let mut pen = Pen::new();
         for row in 0..self.rows() {
             for column in 0..self.columns() {
-                pen.cell(self.at(column, row).look());
+                pen.cell(self.at(column, row));
             }
             pen.reset();
             pen.out.push('\n');
         }
         pen.out
-    }
-}
-
-impl Cell {
-    /// The cell as a terminal shows it. A control character would be a command, and a space has no ink.
-    fn look(self) -> Cell
-        ensures { (result ≡ looks self) × IsLook result }
-    {
-        let symbol = if self.symbol.is_control() { char::REPLACEMENT_CHARACTER } else { self.symbol };
-        Cell { symbol, ink: if symbol == ' ' { None } else { self.ink }, paper: self.paper }
     }
 }
 

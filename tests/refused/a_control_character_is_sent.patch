@@ -1,8 +1,8 @@
---- a/src/screen.rt
-+++ b/src/screen.rt
-@@ -121,7 +121,7 @@
-     fn look(self) -> Cell
-         ensures { (result ≡ looks self) × IsLook result }
+--- a/src/frame.rt
++++ b/src/frame.rt
+@@ -27,7 +27,7 @@
+         ensures { result ≡ looks self }
+         ensures again { IsLook result }
      {
 -        let symbol = if self.symbol.is_control() { char::REPLACEMENT_CHARACTER } else { self.symbol };
 +        let symbol = self.symbol;
