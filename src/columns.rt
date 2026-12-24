@@ -5,9 +5,12 @@ use std::char::EscapeUnicode;
 ghost { from Rattle.core.specs.Text.Utf8 use encode_all };
 ghost { from Rattle.raisedot.specs.Columns use in_columns, is_one_column };
 
-/// The text in characters that take one column each and command nothing, so that a frame's row keeps its place. Latin, Greek
+/// The text in characters that take one column each in most terminals and command nothing, so that a frame's row keeps its place. Latin, Greek
 /// and Cyrillic letters and the signs that names have stay. Every other character is spelled by its number, such as `\u{6e56}`:
 /// control characters, those that are two columns wide or none, and those that nobody looked up here.
+///
+/// A terminal can be set to East Asian widths. It then draws some of the kept ones in two columns, such as Greek and Cyrillic
+/// letters and the ellipsis, and the blocks of a frame too.
 pub fn one_column(text: &str) -> String
     ensures { (symbols : _) × (text.now ≡ encode_all symbols) × (result ≡ encode_all (in_columns symbols)) }
 {

@@ -139,25 +139,34 @@ the layer found has a dot in that cell, and no later one has. `None` means that 
 
 ## RawPixels: pixels in your memory
 
-For the frames of a film, or an image that a decoder left in its own memory. All fields are public:
+For the frames of a film, or an image that a decoder left in its own memory. That every pixel is there is checked once, by the two calls that make
+a `RawPixels`, and holds from then on:
 
 ```rust
-RawPixels { bytes: &bytes, width: 1920, height: 1080, row_bytes: 3 * 1920, format: PixelFormat::Rgb }
+if let Some(film) = RawPixels::new(&bytes, 1920, 1080, PixelFormat::Rgb) {
+    let picture = film.fitted(240, 160);
+}
 ```
 
-| Name | Types | Meaning |
+| Call | Types | Clauses |
 |---|---|---|
-| `bytes` | `&[u8]` | The rows, from the top one down. The last row may end with its last pixel |
-| `width`, `height` | `u16` | The size in pixels |
-| `row_bytes` | `usize` | From the start of a row to the start of the next: `width * format.bytes()` if there is no gap |
-| `format` | `PixelFormat` | `Rgb`, `Bgr`, `Rgba { behind }` or `Bgra { behind }`, by the order of the bytes. The fourth byte is how opaque the pixel is, and `behind` is the colour that shows through |
+| `RawPixels::new(&bytes, width, height, format)` | `(&[u8], u16, u16, PixelFormat) -> Option<RawPixels>` | `IsView (HasPixels ..) width height result`, for rows of `width * bytes_of format` bytes |
+| `RawPixels::with_row_bytes(&bytes, width, height, row_bytes, format)` | the same, and a `usize` | the same, for rows that start `row_bytes` after each other |
+| `fitted(width, height)` | `(&self, u16, u16) -> Picture` | `(result.width, result.height) ≡ fitted_size self.now.width self.now.height width height` |
 | `format.bytes()` | `PixelFormat -> usize` | `result ≡ bytes_of self`: 3 or 4 |
-| `fitted(width, height)` | `(&self, u16, u16) -> Option<Picture>` | `IsFitted (HasPixels ..) .. result` |
 
-`HasPixels` says that rows do not overlap and that every byte of every pixel is one of `bytes`. `IsFitted` says that there is a picture just if
-`HasPixels` holds, and that its size is the `fitted_size`. Its colours are the ones that `Picture::from_rgba(..)` and then `fitted` give, to the bit: tested.
+`HasPixels` says that every byte of every pixel is one of `bytes`, and that a row has at most `row_bytes`. `IsView` says that the result is `None` just if
+that does not hold. The last row may end with its last pixel, bytes after it do not matter, and a view without pixels needs neither bytes nor any
+particular `row_bytes`. The colours of `fitted` are the ones that `Picture::from_rgba(..)` and then `fitted` give, to the bit: tested.
 
-Some programs write a fourth byte that means nothing, such as `bgr0` in ffmpeg. It is 0, so all of the picture would be `behind`: ask for `bgr24`.
+What the bytes mean:
+
+- Rows come from the top one down. For a buffer that starts with the bottom row, turn the rows round first.
+- `PixelFormat` is `Rgb`, `Bgr`, `Rgba { behind }` or `Bgra { behind }`, by the order of the bytes. Orders may be added, so a `match` on it needs a last arm `_`.
+- A fourth byte is how opaque the pixel is, and the three colours are not multiplied by it. Where they are, as in
+  many textures of games, divide them first: here they would be multiplied twice, and too dark.
+- A pixel is laid over `behind` first, by the numbers as they are stored, and `fitted` averages the light of the results.
+- Some programs write a fourth byte that means nothing, such as `bgr0` and `rgb0` in ffmpeg. It can have any value, so do not read it as opacity: ask for `bgr24` or `rgb24`.
 
 ## Frame: what the terminal should show
 
@@ -167,7 +176,9 @@ A symbol has to be one column wide.
 `one_column(text: &str) -> String` makes a text from outside, such as a title, safe for `write`. Latin, Greek and Cyrillic letters and the signs that
 names have stay. Every other character is spelled by its number, `\u{6e56}`: control characters, those that are two columns wide or none, and those that
 are not in its table, such as arrows. Its clause is `result ≡ encode_all (in_columns symbols)`, where `text.now ≡ encode_all symbols`; `in_columns` is in
-`specs/Columns.antt`. Unicode leaves the width of some characters open, such as Cyrillic letters. A terminal that is set to show those in two columns does so.
+`specs/Columns.antt`. One column is what
+most terminals give them. Unicode calls 203 of the 959 kept characters ambiguous, among them Greek and Cyrillic letters and the ellipsis: a terminal that is set to
+East Asian widths draws those in two columns, and the block characters of `Frame::blocks` too, so frames do not hold together there.
 
 For a file's name, which may not be UTF-8: `one_column(&String::from_utf8_lossy(bytes))`.
 
@@ -201,7 +212,14 @@ its own (mode 1049) and hides the cursor. `LEAVE` undoes both, after it has ende
 no part of the model, and `Brings` does not need it: the first frame, or the first after `forget`, asks nothing of the terminal but room. So send
 `ENTER` before such a frame, not between two others.
 
+Both rest on the terminal having an alternate screen, as nearly all do. Without one, or with it switched off (`alternate-screen off` in tmux), the first
+frame clears what the terminal showed, and `LEAVE` cannot bring it back. `LEAVE` always shows the cursor, also if it was hidden before `ENTER`.
+
 `LEAVE` has to be sent on every way out. Ctrl+C ends a program at once, unless it takes the signal itself: `examples/stream` has a thread that waits for it.
+
+To fill a terminal, ask it for its size, which is not a part of this library (`TIOCGWINSZ` on Linux), and fit the picture within twice its columns and four
+times its rows, the pixels of `Frame::blocks`. Ask again when the window changes (`SIGWINCH`), and call `forget` then, even if the frame keeps its size: a
+terminal that was smaller for a moment may have lost a part of it.
 
 If you skip a frame, do not call `show` for it. Every text that `show` returned has to reach the terminal, or else call `forget`: the next
 difference is made against the last frame that it was given.

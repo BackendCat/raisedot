@@ -19,11 +19,12 @@ impl Model for Screen {
 }
 
 impl Screen {
-    /// The text that gives your program a screen of its own and hides the cursor. Send it before the first frame.
+    /// The text that gives your program a screen of its own and hides the cursor. Send it before the first frame. A terminal
+    /// without an alternate screen (mode 1049) stays on the one it has, and the first frame clears that.
     pub const ENTER: &str = "\x1b[?1049h\x1b[?25l";
 
-    /// The text that brings back the cursor and what the terminal showed before `ENTER`. Send it on every way out. It also works
-    /// after a frame that was cut off.
+    /// The text that shows the cursor and brings back what the terminal showed before `ENTER`, if it has an alternate screen.
+    /// Send it on every way out. It also works after a frame that was cut off.
     pub const LEAVE: &str = "\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l";
 
     /// Nothing is known of the terminal, so the first frame is sent whole.

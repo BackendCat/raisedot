@@ -24,7 +24,7 @@ const SPLITS: [Split; 9] = [
 ];
 
 impl Frame {
-    /// Shows two by four pixels in each cell, by the block character and the two colours that come nearest to them.
+    /// Shows two by four pixels in each cell, by the block character and the two colours that come near them.
     pub fn blocks(picture: &Picture) -> Frame
         ensures { (result.columns ≡ (picture.now.width + 1) / 2) × (result.rows ≡ (picture.now.height + 3) / 4) }
     {
@@ -95,7 +95,8 @@ impl Part {
         part
     }
 
-    /// Of all splits, the one with the largest sum of these has the smallest sum of squared distances from the means.
+    /// The larger the sum of these, the smaller the squared distances from the means. The division drops a rest, so among
+    /// splits that are nearly as good as each other the best one may lose.
     fn likeness(self) -> u32
         ensures { result ≤ 3 * (8 * 255) * (8 * 255) }
     {

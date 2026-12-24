@@ -4,13 +4,15 @@
 
 Programs written for 0.2 build and print the same.
 
-- `RawPixels` and `PixelFormat`: a small picture straight from the bytes of a film's frame, in four orders and with gaps between rows. A frame of 1920 x 1080 takes a third of the time that `from_rgba` and `fitted` took in 0.2.
-- `Screen::ENTER` and `Screen::LEAVE`: the texts for a screen of its own and a hidden cursor.
-- `one_column(text)`: a text in characters that take one column each, for titles from outside.
+- `RawPixels` and `PixelFormat`: a small picture straight from the bytes of a film's frame, in four orders and with gaps between rows. For a frame of 1920 x 1080 this takes less than half as long as a copy as RGBA, `from_rgba` and `fitted`, in the proved Rattle build of `tests/speed`.
+- `Screen::ENTER` and `Screen::LEAVE`: the texts for a screen of its own, in a terminal with an alternate one, and a hidden cursor.
+- `one_column(text)`: a text in characters that take one column each, for titles from outside. Terminals set to East Asian widths draw some of them in two.
 - `Picture::fitted` now promises the size of its result.
-- `Screen::show` takes half the time, since it writes numbers straight into the text. `Picture::scaled` and `fitted` are faster too.
+- `Screen::show` writes numbers straight into the text, without a `String` for each. `Picture::scaled` and `fitted` weigh only the pixels at the edge of what they average.
 - The documents say that every text of `show` has to be sent, or `forget` be called.
-- New example `stream`, which plays what `ffmpeg` writes. `moving` and `shader` run on a screen of their own.
+- New example `stream`, which plays what `ffmpeg` writes.
+
+A program that imports everything from two crates with `*` may now find `PixelFormat`, `RawPixels` or `one_column` in both. Name the one that you mean.
 
 ## 0.2.0
 

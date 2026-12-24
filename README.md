@@ -145,24 +145,23 @@ for frame in frames {
 print!("{}", Screen::LEAVE);
 ```
 
-The first `show` returns the whole frame, each later one only the cells that changed. In [`examples/moving`](examples/moving), 32 frames take **2.5 kB**.
+The first `show` returns the whole frame, each later one of the same size only the cells that changed. In [`examples/moving`](examples/moving), 32 frames take **2.4 kB**.
 
-**A whole frame clears the whole display first.** So `ENTER` gives your program a screen of its own and hides the cursor, and `LEAVE` brings back the old one and the cursor. Ctrl+C ends a program before `LEAVE`, unless it waits for the signal, as [`examples/stream`](examples/stream) does. For a progress bar among other lines, print `frame.render()` instead.
+**A whole frame clears the whole display first.** So `ENTER` gives your program a screen of its own, if the terminal has an alternate one, and hides the cursor. `LEAVE` brings both back. Ctrl+C ends a program before `LEAVE`, unless it waits for the signal, as [`examples/stream`](examples/stream) does. For a progress bar among other lines, print `frame.render()` instead.
 
 Skip pictures as you like, but send every text that `show` returned. After `screen.forget()` the next frame is whole again. Call it when a text was not sent, when another program wrote to the terminal, at Ctrl+L, and at a new window size.
 
 ## Films
 
-`RawPixels` describes pixels in your memory, and `fitted` makes a small picture without copying them all:
+`RawPixels` makes a small picture from pixels in your memory, without copying them all:
 
 ```rust
-let film = RawPixels { bytes: &bytes, width: 1920, height: 1080, row_bytes: 3 * 1920, format: PixelFormat::Rgb };
-if let Some(picture) = film.fitted(240, 160) {
-    print!("{}", screen.show(Frame::blocks(&picture)));
+if let Some(film) = RawPixels::new(&bytes, 1920, 1080, PixelFormat::Rgb) {
+    print!("{}", screen.show(Frame::blocks(&film.fitted(240, 160))));
 }
 ```
 
-`None` means that the lengths do not fit. The orders are `Rgb`, `Bgr`, `Rgba` and `Bgra`, and `row_bytes` may leave a gap after each row. All three steps take **4 ms** on a laptop with a Core Ultra 9 285H. [`examples/stream`](examples/stream) plays what `ffmpeg` writes.
+`None` means that `bytes` is too short. The orders are `Rgb`, `Bgr`, `Rgba` and `Bgra`, and `with_row_bytes` takes rows with gaps. From these bytes to the text takes **4 ms** in a proved, optimized Rattle build ([`tests/speed`](tests/speed)) on a Core Ultra 9 285H. [`examples/stream`](examples/stream) plays what `ffmpeg` writes.
 
 ## What it does not do, and who does
 
@@ -177,8 +176,8 @@ In a build with proofs, the compiler has checked these for every input, not for 
 - Every call returns, and none panics.
 - Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
-- `RawPixels` reads nothing outside its bytes. Lengths that do not fit give `None`.
-- After the text of `show`, a terminal with room for the frame shows it. No control character of yours gets through.
+- `RawPixels` reads nothing outside its bytes.
+- After the text of `show`, a terminal with room for the frame shows it. No control character in your text gets through.
 
 A proof compares the code with a written description: here `Lib`, `Shapes`, `Frames`, and `Terminal` in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
 
@@ -186,7 +185,7 @@ A proof compares the code with a written description: here `Lib`, `Shapes`, `Fra
 
 - How well a look resembles its picture is tested, not proved. `solid` and `pixels` are proved safe in memory, and `pixels` also to return.
 - No sixel images, and no octants, the finer blocks of Unicode 16, which few fonts have yet.
-- Each character has to be one column wide. Most Chinese characters and emoji are two, and shift their row. `one_column(title)` spells them by number: `\u{6e56}`.
+- Each character has to be one column wide. Most Chinese characters and emoji are two, and shift their row. `one_column(title)` spells them by number: `\u{6e56}`. Terminals set to East Asian widths draw blocks, Greek and Cyrillic in two.
 - Colours are 24-bit, with no fallback for terminals of 256 colours.
 - The promise of `show` is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
 - `Canvas::push_row` has a condition, `row < canvas.rows()`. A build with proofs refuses a caller that could break it.

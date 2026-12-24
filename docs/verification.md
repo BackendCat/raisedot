@@ -33,17 +33,18 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   has no proof here.
 - One pixel, one cell, and nothing else. `Picture::put`, `Frame::put`, `write`, `draw` and `paste` say which cells change, what
   they become, and that the others stay. `cropped` says where each pixel comes from.
-- Pixels from a stream are read inside their bytes. `RawPixels::fitted` has the clause `IsFitted`: it gives a picture just if every byte of every
-  pixel is there and rows do not overlap (`HasPixels`), for all lengths and sizes, and then of the size `fitted_size`. `Picture::fitted` has that
-  size too, and `fitted_fits` shows that it is within the one asked for. Every index in the code is a goal of its own, so no byte outside can be read.
+- Pixels that others keep are read inside their bytes. That every byte of every pixel is there (`HasPixels`) is an invariant of `RawPixels`: the two
+  calls that make one have the clause `IsView`, which gives `None` just if it does not hold, for all lengths and sizes, and every index in the code is a
+  goal of its own. `RawPixels::fitted` and `Picture::fitted` have the size `fitted_size`, and `fitted_fits` shows that it is within the one asked for.
 - A text from `one_column` has only characters of its table. Its clause says what becomes of each character; `all_one_column`: all of the result
   are in the table. `one_column_stays`: a text that had only those is unchanged. `one_column_commands_nothing`: no control character is among them.
 - `topmost` finds the last canvas with a dot in the cell.
 - A difference is as good as a whole frame. `Screen::show` has the clause `Brings`: its text is a list of commands, and obeying
   them takes every terminal that has room to one that shows the next frame. If the frame before had the same size, the terminal
-  has to show it still. The first frame, a frame of another size and the frame after `forget` need nothing known before.
-  Every character that is sent goes to a cell with room for it, and none of them is a control character. How much is sent is no
-  part of the promise: that an unchanged cell costs nothing is tested.
+  has to show it still, with plain colours set. The first frame, a frame of another size and the frame after `forget` need nothing known before.
+  Every character of a cell goes to a place with room for it, and none of them is a control character; the only escape sequences in
+  the text are the commands of `Screen` itself. How much is sent is no part of the promise: that an unchanged cell costs nothing is
+  tested. Nor is what the terminal shows outside the frame, or that it shows all changes at once.
 - Merging is drawing. `merge` has the clause `Draws (specs.lit_at other.now)`, for canvases of any two sizes: each dot of
   the other canvas that falls on this one is added at its own `(x, y)`. For canvases of one size, `merge_draws`: merging a
   picture of a shape is drawing the shape, and `merge_joins`: merging two pictures gives the picture of both shapes.
@@ -52,7 +53,7 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
 - Drawing allocates nothing. `specs/Allows.antt` says what each function may do besides computing, and the proved build
   checks each function against it. Its first entry, `("", no_more)`, holds for every function that has no entry of its own,
   so a new function that allocates is refused until it gets one. (Rattle's table passes over `async` functions, those with an
-  IO contract and a few other kinds; there are none here.) Of the canvas, only `new`, `push_row` and `render` have an entry for allocating. The module `screen` has one entry for all of it, since most of its functions add to a text; a new function there is allowed to allocate without being named.
+  IO contract and a few other kinds; there are none here.) Of the canvas, only `new`, `push_row` and `render` have an entry for allocating. The modules `screen` and `columns` have one entry each for all of it, since most of their functions add to a text; a new function there is allowed to allocate without being named.
   The end of a canvas has the narrowest limit that Rattle has for freeing; it also covers allocating without an abort, which
   the derived `Drop` does not do. Two of the planted bugs, a temporary `Vec` in `line` and one in a new function without an entry,
   are refused at exactly this check.
@@ -75,14 +76,15 @@ Linux and for a proved build.
 stands behind it. Compare it with the documents of your terminal. This is what it assumes:
 
 - The whole text arrives, and in order.
-- Every character is one column wide. `write` does not check that; `one_column` is for texts that you do not know.
+- Every character is one column wide. `write` does not check that; `one_column` is for texts that you do not know. A terminal set to East Asian
+  widths breaks this for the block characters, and for Greek and Cyrillic letters.
 - A new character takes the place of the old one, places are counted from the top left corner of the whole window, and
   colours of 24 bits are understood. This is how every terminal starts. A program that changed it, by insert mode or a
   scrolling region, has to change it back first.
 - Between two frames of one size, nothing else changes what the terminal shows. Otherwise call `forget`.
 
 `Screen::ENTER` and `Screen::LEAVE` are not among the eight commands. They need no place in the model: `ENTER` comes before a first frame,
-which is proved from any state of a terminal that has room for it, and `LEAVE` comes after the last.
+which is proved from any state of a terminal that has room for it, and `LEAVE` comes after the last. That a terminal has an alternate screen is assumed.
 
 Two things have no promised effect in the model, since terminals differ there: a command that leaves the terminal, and one more
 character after the last column. The proof shows that `show` sends neither.
@@ -107,7 +109,8 @@ These are outside the proofs:
 
 ## A caller with a goal of its own
 
-One call has a precondition: `push_row(row, text)` requires `row < rows()`. It adds one row of cells without a
+Two calls have a precondition. `Picture::from_fn` requires that its closure can be called for each pixel; a closure that needs nothing
+more than its ranges, as most, leaves no goal. `push_row(row, text)` requires `row < rows()`. It adds one row of cells without a
 line break, for a program that puts the rows in place itself. In a program built without proofs, a row that is not there adds
 nothing. A proved caller has to show that the row exists, and a loop
 over `0..canvas.rows()` shows it, once the default tactic is on (below). This is `examples/framed/src/main.rt`:
@@ -199,8 +202,8 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 | `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, `Columns`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures, frames and streams, the demo; the 256 Braille names; the table of `one_column` against Unicode's data (`tools/check-columns.py`); `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
-| `proved` | the proved build of the library, `solid`, `pixels`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/... //pixels/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` and `pixels` on the Rattle build | the compiler, Bazel |
-| `refused` | 28 planted bugs in `tests/refused` are refused by the proved build where `expected.txt` says; two more build and are caught by the tests that run the code | the compiler, Bazel |
+| `proved` | the proved build of the library, `solid`, `pixels`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/... //pixels/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` and `pixels` on the Rattle build; `tests/stream`, which cuts, stops and stalls `examples/stream` | the compiler, Bazel, `python3` |
+| `refused` | 28 planted bugs in `tests/refused` are refused by the proved build where `expected.txt` says; two more build, and the test that `expected.txt` names fails | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in
 `.cache/upstream/antt/target/release/`), `BAZEL` (the Bazel command) and `RATTLE_WORKSPACE` (another Bazel workspace that depends on
