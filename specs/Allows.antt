@@ -14,6 +14,7 @@ allowances = [
   ("impl-Canvas::render", allocations),
   ("Canvas::impl-Drop", fallible_allocations),
   ("colour::impl-crate-fmt-Debug-for-Rgb", unrestricted),
+  ("columns", allocations),
   ("frame::impl-crate-fmt-Debug-for-Cell", unrestricted),
   ("blocks::impl-Frame::blocks", allocations),
   ("looks::impl-Frame::ascii", allocations),

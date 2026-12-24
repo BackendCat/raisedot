@@ -13,6 +13,7 @@ from std.Option use Option, none, some
 from std.Path use ◌≡◌
 -- What each function may do besides computing: also to be read and trusted.
 pub mod Allows
+pub mod Columns
 pub mod Shapes
 pub mod Frames
 pub mod Terminal

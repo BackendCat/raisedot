@@ -5,6 +5,7 @@
 
 mod blocks;
 mod colour;
+mod columns;
 mod curve;
 mod dither;
 mod edit;
@@ -19,6 +20,7 @@ mod screen;
 mod shape;
 
 pub use colour::Rgb;
+pub use columns::one_column;
 pub use frame::{Cell, Frame};
 pub use looks::ASCII_RAMP;
 pub use picture::Picture;

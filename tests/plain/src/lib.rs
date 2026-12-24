@@ -4,3 +4,4 @@ mod cropping;
 mod frames;
 mod ratatui;
 mod shapes;
+mod streams;

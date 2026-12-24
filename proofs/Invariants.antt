@@ -3,8 +3,8 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
 from Rattle.core.specs.Text.Utf8 use encode_all
 from Rattle.raisedot.crate.given use
-    blocks-impl-Frame-blocks-given, blocks-impl-Part-of-given, curve-impl-Canvas-curve-given,
-    dither-impl-Canvas-dither-given, edit-impl-Canvas-merge-given, frame-impl-Frame-draw-given,
+    blocks-impl-Frame-blocks-given, blocks-impl-Part-of-given, columns-one_column-given,
+    columns-spell-given, curve-impl-Canvas-curve-given, dither-impl-Canvas-dither-given, edit-impl-Canvas-merge-given, frame-impl-Frame-draw-given,
     frame-impl-Frame-paste-given, frame-impl-Frame-tint-given, frame-impl-Frame-write-given,
     impl-Canvas-push_row-given, impl-Canvas-render-given, line-impl-Canvas-line-given,
     looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
@@ -20,6 +20,7 @@ from Rattle.raisedot.crate.proofs.Raster use
     CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, RuledUpTo, TopmostUpTo, WritesUpTo, scanned
 from Rattle.raisedot.crate.proofs.Showing use Part, Place, SameUpTo, Start
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
+from Rattle.raisedot.specs.Columns use in_columns
 from Rattle.raisedot.specs.Frames use Tints, shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, outline, oval, pieces, run
 from Rattle.raisedot.specs.Terminal use Leads
@@ -28,7 +29,7 @@ from RattleIntegers.Integer use magnitude, pos, ◌+ℤ◌, ◌-ℤ◌, ◌≤�
 from RattleOwnership.References use MutValue
 from native.List use length
 from std.Bool use false, true
-from std.List use ◌++◌
+from std.List use List, ◌++◌
 from std.Path use ◌≡◌
 
 abbrev pub impl-Canvas-push_row {𝓁} : impl-Canvas-push_row-given {𝓁, _}
@@ -228,6 +229,22 @@ abbrev pub curve-impl-Canvas-curve {𝓁} : curve-impl-Canvas-curve-given {𝓁,
 curve-impl-Canvas-curve = record {
   loop-i = λ now.
       Draws (pieces now.args.across now.args.down now.count now.i) now.args.self.old now.self.old;
+}
+
+-- ---- Text in columns
+
+abbrev pub columns-one_column {𝓁} : columns-one_column-given {𝓁, _}
+columns-one_column = record {
+  loop-symbol = λ now.
+      (done : List ℕ) × (now.args.text.now ≡ encode_all done ++ now.symbol-iterator)
+      × (now.shown ≡ encode_all (in_columns done));
+}
+
+abbrev pub columns-spell {𝓁} : columns-spell-given {𝓁, _}
+columns-spell = record {
+  loop-letter = λ now.
+      now.text.old ++ encode_all now.letter-iterator ≡ now.args.text.old ++ encode_all now.args.letters;
+  loop-letter-measure = λ now. length now.letter-iterator;
 }
 
 -- ---- Screens

@@ -1,0 +1,24 @@
+-- Text in characters that take one column each.
+
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Text.Char use is_within
+from Rattle.core.specs.Text.Escape use unicode
+from native.Bool use eqb
+from std.Bool use Bool, cond, ◌||◌
+from std.List use List, [], ◌++◌, ◌∷◌
+
+-- Latin, Greek and Cyrillic letters, and the signs that names have. No proof can compare this with Unicode:
+-- `tools/check-columns.py` does so for the same table in `src/columns.rt`.
+abbrev pub is_one_column : ℕ → Bool
+is_one_column c =
+    is_within 0x20 0x7e c
+    || (is_within 0xa1 0xac c || is_within 0xae 0x24f c)
+    || (is_within 0x386 0x38a c || eqb c 0x38c || is_within 0x38e 0x3a1 c || is_within 0x3a3 0x3ff c)
+    || (is_within 0x400 0x482 c || is_within 0x48a 0x52f c)
+    || (is_within 0x2010 0x2015 c || is_within 0x2018 0x201f c)
+    || (eqb c 0x2022 || eqb c 0x2026 || eqb c 0x20ac || eqb c 0x2116)
+
+-- Every other character becomes `\u{..}`, its number in hexadecimal.
+abbrev pub in_columns : List ℕ → List ℕ
+in_columns [] = []
+in_columns (c ∷ rest) = cond (is_one_column c) [ c ] (unicode c) ++ in_columns rest

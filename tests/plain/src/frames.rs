@@ -1,6 +1,6 @@
 //! Pictures, frames and the text that shows them.
 
-use raisedot::{ASCII_RAMP, Canvas, Cell, Frame, Picture, Rgb, Screen, topmost};
+use raisedot::{ASCII_RAMP, Canvas, Cell, Frame, Picture, Rgb, Screen, one_column, topmost};
 
 const RED: Rgb = Rgb { red: 200, green: 0, blue: 0 };
 const FULL_RED: Rgb = Rgb { red: 255, green: 0, blue: 0 };
@@ -227,4 +227,25 @@ fn a_new_size_is_sent_whole() {
 #[test]
 fn a_name_cannot_send_commands() {
     assert_eq!(written("\x1b[J", None).render(), "\u{fffd}[J\n   \n");
+}
+
+#[test]
+fn text_of_one_column_stays() {
+    for text in ["", "lake (2).jpg", "Größe–№3.obj", "озеро, ёлка.png", "Ωmega", "\\u{6e56}"] {
+        assert_eq!(one_column(text), text);
+    }
+}
+
+#[test]
+fn characters_of_no_known_width_are_spelled() {
+    let cases = [
+        ("\u{6e56}.jpg", "\\u{6e56}.jpg"),
+        ("e\u{301}", "e\\u{301}"),
+        ("\x1b[2J\n", "\\u{1b}[2J\\u{a}"),
+        ("\x7f\u{9b}\u{ad}", "\\u{7f}\\u{9b}\\u{ad}"),
+        ("\u{1f600}\u{200b}", "\\u{1f600}\\u{200b}"),
+    ];
+    for (text, shown) in cases {
+        assert_eq!(one_column(text), shown);
+    }
 }

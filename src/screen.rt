@@ -19,6 +19,13 @@ impl Model for Screen {
 }
 
 impl Screen {
+    /// The text that gives your program a screen of its own and hides the cursor. Send it before the first frame.
+    pub const ENTER: &str = "\x1b[?1049h\x1b[?25l";
+
+    /// The text that brings back the cursor and what the terminal showed before `ENTER`. Send it on every way out. It also works
+    /// after a frame that was cut off.
+    pub const LEAVE: &str = "\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l";
+
     /// Nothing is known of the terminal, so the first frame is sent whole.
     pub fn new() -> Screen
         ensures { result ≡ None }
@@ -27,7 +34,8 @@ impl Screen {
     }
 
     /// The text that makes the terminal show `next` from its top left corner on, and nothing if it does so already. Between two
-    /// calls of the same size nothing else may change what the terminal shows; if something may have, call `forget`.
+    /// calls of the same size nothing else may change what the terminal shows; if something may have, call `forget`. Leave out
+    /// frames as you like, but send every text that this returned, or call `forget`.
     pub fn show(&mut self, next: Frame) -> String
         ensures { Brings self.old self.new next result }
     {

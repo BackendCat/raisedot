@@ -1,0 +1,60 @@
+-- The goal of `one_column` that the default tactic leaves.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Columns ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Text.Escape use unicode
+from Rattle.core.specs.Text.Utf8 use encode, encode_all
+from Rattle.raisedot.crate.needs use columns-one_column-loop-symbol-preserved-goal
+from Rattle.raisedot.crate.proofs.Raster use text_more
+from Rattle.raisedot.specs.Columns use in_columns, is_one_column
+from std.Bool use cond, false, true
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+encoded_both : (one two : List ℕ) → encode_all (one ++ two) ≡ encode_all one ++ encode_all two
+encoded_both [] two = refl
+encoded_both (c ∷ one) two =
+    ap (λ rest. encode c ++ rest) (encoded_both one two)
+    ∙ sym (append_assoc (encode c) (encode_all one) (encode_all two))
+
+columns_both : (one two : List ℕ) → in_columns (one ++ two) ≡ in_columns one ++ in_columns two
+columns_both [] two = refl
+columns_both (c ∷ one) two =
+    let first = cond (is_one_column c) [ c ] (unicode c) in
+    ap (λ rest. first ++ rest) (columns_both one two)
+    ∙ sym (append_assoc first (in_columns one) (in_columns two))
+
+shown_more : (done spelled shown next : List ℕ) (c : ℕ)
+    → shown ≡ encode_all (in_columns done)
+    → next ≡ shown ++ encode_all spelled
+    → cond (is_one_column c) [ c ] (unicode c) ≡ spelled
+    → next ≡ encode_all (in_columns (done ++ [ c ]))
+shown_more done spelled shown next c is_shown is_next is_spelled =
+    is_next
+    ∙ rw (is_shown, columns_both done [ c ], is_spelled, append-nil spelled,
+        encoded_both (in_columns done) spelled) refl
+
+pub columns-one_column-loop-symbol-preserved {𝓁} :
+    columns-one_column-loop-symbol-preserved-goal {𝓁}
+columns-one_column-loop-symbol-preserved known =
+    let c = known.in-Some.field-0 in
+    let taken = (rw known.in-Some.is at known.next.ensures.value).lower in
+    let (done, is_text, is_shown) = rw taken.1 at known.loop-symbol.invariant in
+    let choice = known.is_one_column.ensures.value in
+    (done ++ [ c ], text_more done known.args.text.now known.borrow-next.new c is_text,
+      elim known.if-is_one_column.branch [
+        | inl way ↦
+            shown_more done [ c ] known.loop-symbol.shown known.if-is_one_column.shown c is_shown
+              (way.shown-is
+                ∙ way.push.ensures.value
+                ∙ ap (λ more. known.loop-symbol.shown ++ more) (sym (append-nil (encode c))))
+              (rw (sym choice ∙ way.if-is_one_column.is) refl)
+        | inr way ↦
+            shown_more done (unicode c) known.loop-symbol.shown known.if-is_one_column.shown c
+              is_shown
+              (way.shown-is ∙ way.spell.ensures.value
+                ∙ ap (λ letters. known.loop-symbol.shown ++ encode_all letters) way.escape_unicode.ensures.value)
+              (rw (sym choice ∙ way.if-is_one_column.is) refl)
+      ])

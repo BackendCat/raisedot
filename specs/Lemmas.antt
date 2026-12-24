@@ -1,4 +1,6 @@
+pub mod Columns
 pub mod Drawing
 pub mod Examples
+pub mod Fitting
 pub mod Lines
 pub mod Text

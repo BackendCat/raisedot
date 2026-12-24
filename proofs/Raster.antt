@@ -93,7 +93,7 @@ encode_more (first ∷ done) c =
     ap (λ rest. encode first ++ rest) (encode_more done c)
     ∙ sym (append_assoc (encode first) (encode_all done) (encode c))
 
-text_more : (done text rest : List ℕ) (c : ℕ)
+pub text_more : (done text rest : List ℕ) (c : ℕ)
     → text ≡ encode_all done ++ (encode c ++ rest)
     → text ≡ encode_all (done ++ [ c ]) ++ rest
 text_more done text rest c is =

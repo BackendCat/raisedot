@@ -1,0 +1,50 @@
+-- What `one_column` is for: its text has only characters of one column, and a text that had only those is the same.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌, ◌<◌, ◌^◌
+from Rattle.core.specs.Lemmas.Lists use all-append
+from Rattle.core.specs.Text.Char use digit_char, is_control
+from Rattle.core.specs.Text.Escape use hex_digits, hex_length, unicode
+from Rattle.raisedot.specs.Columns use in_columns, is_one_column
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], all, ◌++◌, ◌∷◌
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+digit_stays : (digit : ℕ) → digit < 16 → is_one_column (digit_char digit) ≡ true
+digit_stays digit small = grind
+
+digits_stay : (c count : ℕ) → all (hex_digits c count) is_one_column ≡ true
+unfolding all
+digits_stay c zero = refl
+digits_stay c (suc count) =
+    rw (digit_stays (c / 16 ^ count % 16) omega) (digits_stay c count)
+
+spelled_stays : (c : ℕ) → all (unicode c) is_one_column ≡ true
+unfolding all
+spelled_stays c =
+    all-append (hex_digits c (hex_length c)) [ 0x7d ] is_one_column
+    ∙ rw (digits_stay c (hex_length c)) refl
+
+pub all_one_column : (symbols : List ℕ) → all (in_columns symbols) is_one_column ≡ true
+unfolding all
+all_one_column [] = refl
+all_one_column (c ∷ rest) =
+    all-append (cond (is_one_column c) [ c ] (unicode c)) (in_columns rest) is_one_column
+    ∙ rw (all_one_column rest, first (is_one_column c) refl) refl
+  where
+    first : (is : Bool)
+        → is_one_column c ≡ is
+        → all (cond is [ c ] (unicode c)) is_one_column ≡ true
+    first true stays = rw stays refl
+    first false _ = spelled_stays c
+
+pub one_column_stays :
+    (symbols : List ℕ) → all symbols is_one_column ≡ true → in_columns symbols ≡ symbols
+unfolding all
+one_column_stays [] _ = refl
+one_column_stays (c ∷ rest) stay =
+    let both : (is_one_column c ≡ true) × (all rest is_one_column ≡ true) = grind only stay in
+    rw both.0 (ap (λ more. c ∷ more) (one_column_stays rest both.1))
+
+-- So a frame shows it as it is: `looks` replaces only control characters.
+pub one_column_commands_nothing : (c : ℕ) → is_one_column c ≡ true → is_control c ≡ false
+one_column_commands_nothing c is = grind only is
