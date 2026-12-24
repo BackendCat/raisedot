@@ -56,6 +56,11 @@ pub record frame-Cell : Type 0 where
 pub data raw-PixelFormat : Type 0 where
   Rgb Bgr : raw-PixelFormat
   Rgba Bgra : (behind : colour-Rgb) → raw-PixelFormat
+
+-- Only the size: what is said about the bytes is checked with the code.
+pub record raw-RawPixels : Type 0 where
+  pub width : ℕ
+  pub height : ℕ
 ANTT
 
 # The files that take `ThisTarget` name goals, which the compiler writes, so only the files beside them can be checked, and
