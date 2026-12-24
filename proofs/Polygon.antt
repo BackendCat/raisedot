@@ -19,7 +19,8 @@ from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 -- ---- Its sides
 
 -- Whoever draws the rest of the sides has drawn all of them.
-abbrev pub TrailLeft : (start from : ℤ × ℤ) (points rest : List (ℤ × ℤ)) (before now : Image) → Type 0
+abbrev pub TrailLeft :
+    (start from : ℤ × ℤ) (points rest : List (ℤ × ℤ)) (before now : Image) → Type 0
 TrailLeft start from points rest before now =
     (after : Image) → Draws (trail from rest) now after → Draws (trail start points) before after
 
@@ -27,18 +28,22 @@ pub trail_next : (start from to : ℤ × ℤ) (points rest : List (ℤ × ℤ)) 
     → TrailLeft start from points (to ∷ rest) before now
     → Draws (segment from to) now next
     → TrailLeft start to points rest before next
-trail_next start from to points rest before now next left drawn after others =
-    left after (draws_both (segment from to) (trail to rest) (trail from (to ∷ rest)) now next after drawn others (λ _ _ _. refl))
+trail_next start from to points rest before now next left drawn after others = left after (
+    draws_both (segment from to) (trail to rest) (trail from (to ∷ rest)) now next after drawn
+      others λ _ _ _. refl)
 
 pub trail_done : (start from : ℤ × ℤ) (points : List (ℤ × ℤ)) (before now : Image)
     → TrailLeft start from points [] before now
     → Draws (trail start points) before now
-trail_done start from points before now left = left now (draws_nothing (trail from []) now (λ _ _ _. refl))
+trail_done start from points before now left =
+    left now (draws_nothing (trail from []) now λ _ _ _. refl)
 
 -- ---- The dots inside
 
 -- `is_inside` counts the sides that are done, for the dots of the row from `x` up to `end`.
-abbrev pub StretchLeft : (from : ℤ × ℤ) (points rest : List (ℤ × ℤ)) (x y limit : ℤ) (is_inside : Bool) (end : ℤ) → Type 0
+abbrev pub StretchLeft :
+    (from : ℤ × ℤ) (points rest : List (ℤ × ℤ)) (x y limit : ℤ) (is_inside : Bool) (end : ℤ)
+    → Type 0
 StretchLeft from points rest x y limit is_inside end =
     (x <ℤ end)
     × (end ≤ℤ limit)
@@ -47,7 +52,8 @@ StretchLeft from points rest x y limit is_inside end =
         → at <ℤ end
         → enclosed points at y ≡ is_other is_inside (odd_left from rest at y))
 
-in_turn : (one two three : Bool) → is_other one (is_other two three) ≡ is_other (is_other one two) three
+in_turn :
+    (one two three : Bool) → is_other one (is_other two three) ≡ is_other (is_other one two) three
 in_turn true true true = refl
 in_turn true true false = refl
 in_turn true false _ = refl
@@ -58,29 +64,33 @@ abbrev pub FilledUpTo : List (ℤ × ℤ) → (x y : ℤ) → ℤ → ℤ → Bo
 FilledUpTo points x y i j = ring points i j || scanned (enclosed points) x y i j
 
 -- A side that every dot from `x` up to `end` has on the same side of itself.
-pub stretch_next : (from to : ℤ × ℤ) (points rest : List (ℤ × ℤ)) (x y limit : ℤ) (was is_inside : Bool) (end upto : ℤ) (left : Bool)
+pub stretch_next :
+    (from to : ℤ × ℤ) (points rest : List (ℤ × ℤ)) (x y limit : ℤ) (was is_inside : Bool)
+    (end upto : ℤ) (left : Bool)
     → StretchLeft from points (to ∷ rest) x y limit was end
     → x <ℤ upto
     → upto ≤ℤ end
     → is_inside ≡ is_other was left
     → ((at : ℤ) → x ≤ℤ at → at <ℤ upto → is_left from to at y ≡ left)
     → StretchLeft to points rest x y limit is_inside upto
-stretch_next from to points rest x y limit was is_inside end upto left (_, bounded, same) further less is_new sides =
-    (further, grind only (integers, less, bounded), λ at right_of before.
-      same at right_of (grind only (integers, before, less))
-      ∙ ap (λ side. is_other was (is_other side (odd_left to rest at y))) (sides at right_of before)
-      ∙ in_turn was left _
-      ∙ ap (λ inside. is_other inside (odd_left to rest at y)) (sym is_new))
+stretch_next from to points rest x y limit was is_inside end upto left (_, bounded, same) further
+      less is_new sides =
+    (further, grind only (integers, less, bounded),
+      λ at right_of before.
+        same at right_of (grind only (integers, before, less))
+        ∙ ap (λ side. is_other was (is_other side (odd_left to rest at y)))
+            (sides at right_of before)
+        ∙ in_turn was left _
+        ∙ ap (λ inside. is_other inside (odd_left to rest at y)) (sym is_new))
 
 -- The side as the code tests it.
 pub side_crossed : (a b c d x y : ℤ)
-    → is_left (a, b) (c, d) x y
-      ≡ ((leb_ℤ b y && not (leb_ℤ d y) && leb_ℤ (crossing (a, b) (c, d) y) x)
+    → is_left (a, b) (c, d) x y ≡ (
+        (leb_ℤ b y && not (leb_ℤ d y) && leb_ℤ (crossing (a, b) (c, d) y) x)
         || (leb_ℤ d y && not (leb_ℤ b y) && leb_ℤ (crossing (c, d) (a, b) y) x))
 side_crossed a b c d x y =
-    let one : ltb_ℤ y d ≡ not (leb_ℤ d y) = grind only (integers) in
-    let other : ltb_ℤ y b ≡ not (leb_ℤ b y) = grind only (integers) in
-    rw (one, other) refl
+    let one : ltb_ℤ y d ≡ not (leb_ℤ d y) = grind only integers in
+    let other : ltb_ℤ y b ≡ not (leb_ℤ b y) = grind only integers in rw (one, other) refl
 
 -- ---- Where a side crosses a row
 
@@ -88,17 +98,18 @@ pub crossing_between : (a b c d y : ℤ)
     → a ≤ℤ c
     → b ≤ℤ y
     → y <ℤ d
-    → (magnitude (c -ℤ a) * magnitude (y -ℤ b) + magnitude (d -ℤ b) - 1) / magnitude (d -ℤ b) ≤ magnitude (c -ℤ a)
+    → (magnitude (c -ℤ a) * magnitude (y -ℤ b) + magnitude (d -ℤ b) - 1) / magnitude (d -ℤ b)
+      ≤ magnitude (c -ℤ a)
 crossing_between a b c d y across above below =
     let moved : ℕ = magnitude (c -ℤ a) in
     let height : ℕ = magnitude (d -ℤ b) in
     let done : ℕ = magnitude (y -ℤ b) in
     let some : 0 < height = grind only (integers, above, below) in
     let less : done < height = grind only (integers, above, below) in
-    let most : moved * done ≤ moved * height = mul-le-mul_left moved (omega only (less)) in
+    let most : moved * done ≤ moved * height = mul-le-mul_left moved (omega only less) in
     let bound : (moved * done + height - 1) / height < moved + 1 =
-        (div-lt_iff_lt-mul some).1 (omega only (most, some)) in
-    omega only (bound)
+      (div-lt_iff_lt-mul some).1 (omega only (most, some)) in
+    omega only bound
 
 pub lands : (a c : ℤ) (moved : ℕ)
     → a ≤ℤ c
@@ -113,7 +124,8 @@ pub last_is : (first : ℤ × ℤ) (rest : List (ℤ × ℤ)) (point : ℤ × �
     → last_of first rest ≡ point
 last_is first [] point found = cc
 last_is first (next ∷ rest) point found =
-    last_is next rest point (subst (λ at. get_elem? (first ∷ next ∷ rest) at ≡ some point) (one_on (length rest)) found)
+    last_is next rest point
+      (subst (λ at. get_elem? (first ∷ next ∷ rest) at ≡ some point) (one_on (length rest)) found)
   where
     one_on : (count : ℕ) → suc (suc count) - 1 ≡ suc (suc count - 1)
     one_on count = omega
@@ -124,7 +136,8 @@ pub ring_from_last : (points : List (ℤ × ℤ)) (last : ℤ × ℤ) (before af
     → Draws (ring points) before after
 ring_from_last [] last before after found drawn = absurd cc
 ring_from_last (first ∷ rest) last before after found drawn =
-    subst (λ start. Draws (trail start (first ∷ rest)) before after) (sym (last_is first rest last found)) drawn
+    subst (λ start. Draws (trail start (first ∷ rest)) before after)
+      (sym (last_is first rest last found)) drawn
 
 pub enclosed_from_last : (points : List (ℤ × ℤ)) (last : ℤ × ℤ) (x y : ℤ)
     → get_elem? points (length points - 1) ≡ some last
@@ -133,6 +146,7 @@ enclosed_from_last [] last x y found = refl
 enclosed_from_last (first ∷ rest) last x y found =
     ap (λ start. odd_left start (first ∷ rest) x y) (last_is first rest last found)
 
-pub ring_of_none : (points : List (ℤ × ℤ)) (it : Image) → length points ≤ 0 → Draws (ring points) it it
-ring_of_none [] it _ = draws_nothing (ring []) it (λ _ _ _. refl)
+pub ring_of_none :
+    (points : List (ℤ × ℤ)) (it : Image) → length points ≤ 0 → Draws (ring points) it it
+ring_of_none [] it _ = draws_nothing (ring []) it λ _ _ _. refl
 ring_of_none (first ∷ rest) it few = absurd (omega few)

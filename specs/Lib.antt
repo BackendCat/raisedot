@@ -15,6 +15,7 @@ from std.Path use ◌≡◌
 pub mod Allows
 pub mod Shapes
 pub mod Frames
+pub mod Terminal
 -- Theorems about the definitions below. AnTT checks them, so a reader can skip their proofs.
 pub mod Lemmas
 

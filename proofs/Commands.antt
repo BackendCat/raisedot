@@ -1,0 +1,151 @@
+-- What commands do to a terminal, one after another.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Text.Char use is_control
+from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at, on_frame
+from Rattle.raisedot.specs.Terminal use
+    AreSure, Command, HasRoom, IsLook, IsSure, Leads, Shows, Stamps, Terminal, Turns, all_spelled,
+    inked, looks, obey, obey_all, papered, spelled, stamped, write
+from Rattle.raisedot.types use colour-Rgb, frame-Cell
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, fun_ext, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub spelled_both :
+    (one two : List Command) → all_spelled (one ++ two) ≡ all_spelled one ++ all_spelled two
+spelled_both [] two = refl
+spelled_both (command ∷ rest) two =
+    ap (λ text. spelled command ++ text) (spelled_both rest two)
+    ∙ sym (append_assoc (spelled command) (all_spelled rest) (all_spelled two))
+
+pub obey_both : (one two : List Command) (it : Terminal)
+    → obey_all (one ++ two) it ≡ obey_all two (obey_all one it)
+obey_both [] two it = refl
+obey_both (command ∷ rest) two it = obey_both rest two (obey command it)
+
+pub sure_both : (one two : List Command) (it : Terminal)
+    → AreSure one it
+    → AreSure two (obey_all one it)
+    → AreSure (one ++ two) it
+sure_both [] two it _ last = last
+sure_both (command ∷ rest) two it (first, more) last =
+    (first, sure_both rest two (obey command it) more last)
+
+-- ---- One cell
+
+written_look : (look : frame-Cell) (ink paper : Option Colour)
+    → IsLook look
+    → paper ≡ look.paper
+    → (eqb look.symbol 0x20 ≡ false → ink ≡ look.ink)
+    → record { symbol = look.symbol; ink = cond (eqb look.symbol 0x20) none ink; paper = paper }
+      ≡ look
+written_look look ink paper is_look paper_is ink_is =
+    let kept : cond (eqb look.symbol 0x20) none look.ink ≡ look.ink =
+      let symbol : cond (is_control look.symbol) 0xfffd look.symbol ≡ look.symbol =
+        ap (λ it. it.symbol) is_look in
+      let seen : cond (eqb (cond (is_control look.symbol) 0xfffd look.symbol) 0x20) none look.ink
+          ≡ look.ink =
+        ap (λ it. it.ink) is_look in
+      rw symbol at seen in
+    ap
+      (λ colour. record {
+        symbol = look.symbol;
+        ink = cond (eqb look.symbol 0x20) none ink;
+        paper = colour;
+      })
+      paper_is
+    ∙ ap (λ colour. record { symbol = look.symbol; ink = colour; paper = look.paper })
+        (by_cases (eqb look.symbol 0x20) refl ∙ kept)
+  where
+    by_cases : (is_space : Bool)
+        → eqb look.symbol 0x20 ≡ is_space
+        → cond is_space none ink ≡ cond is_space none look.ink
+    by_cases true _ = refl
+    by_cases false is = ink_is is
+
+pub writes_look : (look : frame-Cell) (it : Terminal)
+    → IsLook look
+    → it.paper ≡ look.paper
+    → (eqb look.symbol 0x20 ≡ false → it.ink ≡ look.ink)
+    → obey (write look.symbol) it ≡ stamped look it.ink it.paper it
+writes_look look it is_look paper ink =
+    ap
+      (λ cell. record it {
+        cell = λ i j. cond (eqb i it.column && eqb j it.row) cell (it.cell i j);
+        column = it.column + 1;
+      })
+      (written_look look it.ink it.paper is_look paper ink)
+
+pub paper_turned : (was now : Option Colour) (before after : List ℕ)
+    → Turns (papered now) was now before after
+    → (one : List Command) × (after ≡ before ++ all_spelled one)
+      × ((it : Terminal)
+          → it.paper ≡ was
+          → AreSure one it × (obey_all one it ≡ record it { paper = now }))
+paper_turned was now before after (inl (same, still)) = ([], still ∙ sym (append-nil before),
+    λ it is. (tt, ap (λ colour. record it { paper = colour }) (is ∙ same)))
+paper_turned was now before after (inr more) = ([ papered now ],
+    more ∙ ap (λ text. before ++ text) (sym (append-nil (spelled (papered now)))),
+    λ it _. ((tt, tt), refl))
+
+pub ink_turned : (was now : Option Colour) (before after : List ℕ)
+    → Turns (inked now) was now before after
+    → (one : List Command) × (after ≡ before ++ all_spelled one)
+      × ((it : Terminal)
+          → it.ink ≡ was
+          → AreSure one it × (obey_all one it ≡ record it { ink = now }))
+ink_turned was now before after (inl (same, still)) = ([], still ∙ sym (append-nil before),
+    λ it is. (tt, ap (λ colour. record it { ink = colour }) (is ∙ same)))
+ink_turned was now before after (inr more) = ([ inked now ],
+    more ∙ ap (λ text. before ++ text) (sym (append-nil (spelled (inked now)))),
+    λ it _. ((tt, tt), refl))
+
+-- A pen that takes a paper, then an ink if there is something to see of it, and writes.
+pub stamps_after :
+    (look : frame-Cell) (before middle last after : List ℕ) (ink ink_after paper : Option Colour)
+    → IsLook look
+    → Turns (papered look.paper) paper look.paper before middle
+    → Turns (inked ink_after) ink ink_after middle last
+    → (eqb look.symbol 0x20 ≡ false → ink_after ≡ look.ink)
+    → after ≡ last ++ spelled (write look.symbol)
+    → Stamps look before after ink ink_after paper look.paper
+stamps_after look before middle last after ink ink_after paper is_look papers inks ink_is end =
+    joined (paper_turned paper look.paper before middle papers)
+      (ink_turned ink ink_after middle last inks)
+  where
+    joined :
+        ((one : List Command) × (middle ≡ before ++ all_spelled one)
+          × ((it : Terminal)
+              → it.paper ≡ paper
+              → AreSure one it × (obey_all one it ≡ record it { paper = look.paper })))
+        → ((two : List Command) × (last ≡ middle ++ all_spelled two)
+            × ((it : Terminal)
+                → it.ink ≡ ink
+                → AreSure two it × (obey_all two it ≡ record it { ink = ink_after })))
+        → Stamps look before after ink ink_after paper look.paper
+    joined (one, one_text, one_does) (two, two_text, two_does) =
+        (one ++ (two ++ [ write look.symbol ]),
+          end
+            ∙ rw (two_text, one_text, spelled_both one (two ++ [ write look.symbol ]),
+                  spelled_both two [ write look.symbol ], append-nil (spelled (write look.symbol)))
+                (append_assoc (before ++ all_spelled one) (all_spelled two)
+                    (spelled (write look.symbol))
+                  ∙ append_assoc before (all_spelled one)
+                      (all_spelled two ++ spelled (write look.symbol))),
+          λ it ink_was paper_was across down.
+            let papered_it : Terminal = record it { paper = look.paper } in
+            let inked_it : Terminal = record papered_it { ink = ink_after } in
+            let first = one_does it paper_was in
+            let second = two_does papered_it ink_was in
+            (sure_both one (two ++ [ write look.symbol ]) it first.0 (
+                rw first.1 (
+                  sure_both two [ write look.symbol ] papered_it second.0
+                    (rw second.1 ((across, down), tt)))),
+              obey_both one (two ++ [ write look.symbol ]) it
+                ∙ ap (obey_all (two ++ [ write look.symbol ])) first.1
+                ∙ obey_both two [ write look.symbol ] papered_it
+                ∙ ap (obey_all [ write look.symbol ]) second.1
+                ∙ writes_look look inked_it is_look refl ink_is))

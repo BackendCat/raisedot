@@ -29,8 +29,8 @@ module raisedot/crate.antt proofs
 # AnTT reads a module's file through a link, but not a module's folder.
 ln -s "$upstream/rattle/library/core/specs/Text/Utf8.antt" $src/core/specs/Text/Utf8.antt
 
-# `Allows.antt` names the compiler's `RattleDescriptions`, so it is left out of the check.
-grep -v '^pub mod Allows$' specs/Lib.antt > $src/raisedot/specs.antt
+# `Allows.antt` names the compiler's `RattleDescriptions`, and `Terminal.antt` the compiler's prelude, so both are left out.
+grep -vE '^pub mod (Allows|Terminal)$' specs/Lib.antt > $src/raisedot/specs.antt
 mkdir $src/raisedot/specs
 ln -s "$PWD"/specs/{Frames,Shapes,Lemmas}.antt $src/raisedot/specs/
 cp -rs "$PWD/lemmas" $src/raisedot/specs/Lemmas
@@ -51,9 +51,10 @@ pub record frame-Cell : Type 0 where
   pub paper : Option colour-Rgb
 ANTT
 
-# The files that take `ThisTarget` name goals, which the compiler writes, so only the files beside them can be checked.
+# The files that take `ThisTarget` name goals, which the compiler writes, so only the files beside them can be checked, and
+# of these no file about terminals.
 cp -rs "$PWD/proofs" $src/raisedot/crate/proofs
-for file in $(cd proofs && grep -l ThisTarget *.antt); do rm "$src/raisedot/crate/proofs/$file"; done
+for file in $(cd proofs && grep -lE 'ThisTarget|specs[.]Terminal' *.antt); do rm "$src/raisedot/crate/proofs/$file"; done
 module raisedot/crate/proofs.antt $(cd $src/raisedot/crate/proofs && ls *.antt | sed 's/[.]antt$//')
 
 cat > $library/antt-project.json <<JSON

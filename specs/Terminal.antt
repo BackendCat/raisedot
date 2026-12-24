@@ -1,0 +1,156 @@
+-- A model of what a terminal does with the text of a `Screen`, in which every symbol is one cell wide. No code stands behind
+-- it: a reader has to compare it with the terminal's own documents.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Numbers.Decimal use of_natural
+from Rattle.core.specs.Text.Char use is_control
+from Rattle.core.specs.Text.Utf8 use encode
+from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at, on_frame
+from Rattle.raisedot.types use colour-Rgb, frame-Cell
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- A control character would be a command, so a mark for the unknown stands in its place. A space has no ink.
+abbrev pub looks : frame-Cell → frame-Cell
+looks it =
+    let symbol = cond (is_control it.symbol) 0xfffd it.symbol in
+    record { symbol = symbol; ink = cond (eqb symbol 0x20) none it.ink; paper = it.paper }
+
+-- The place and the colours are those that the next symbol gets.
+pub record Terminal : Type 0 where
+  pub columns : ℕ
+  pub rows : ℕ
+  pub cell : (column row : ℕ) → frame-Cell
+  pub column : ℕ
+  pub row : ℕ
+  pub ink : Option Colour
+  pub paper : Option Colour
+
+pub data Command : Type 0 where
+  -- From `hold` to `release` a terminal that knows them collects changes. Others show each at once.
+  hold : Command
+  release : Command
+  plain : Command
+  clear : Command
+  go : (column row : ℕ) → Command
+  inked : Option Colour → Command
+  papered : Option Colour → Command
+  write : (symbol : ℕ) → Command
+
+-- ---- As text. 27 is Escape, 91 is `[`, 59 is `;`, and 109 is `m`.
+
+abbrev pub channels : Colour → List ℕ
+channels it =
+    of_natural it.red ++ (59 ∷ (of_natural it.green ++ (59 ∷ (of_natural it.blue ++ [ 109 ]))))
+
+abbrev pub spelled : Command → List ℕ
+spelled hold = [ 27, 91, 63, 50, 48, 50, 54, 104 ]
+spelled release = [ 27, 91, 63, 50, 48, 50, 54, 108 ]
+spelled plain = [ 27, 91, 48, 109 ]
+spelled clear = [ 27, 91, 50, 74 ]
+spelled (go column row) =
+    27 ∷ 91 ∷ (of_natural (row + 1) ++ (59 ∷ (of_natural (column + 1) ++ [ 72 ])))
+spelled (inked (some ink)) = 27 ∷ 91 ∷ 51 ∷ 56 ∷ 59 ∷ 50 ∷ 59 ∷ channels ink
+spelled (inked none) = [ 27, 91, 51, 57, 109 ]
+spelled (papered (some paper)) = 27 ∷ 91 ∷ 52 ∷ 56 ∷ 59 ∷ 50 ∷ 59 ∷ channels paper
+spelled (papered none) = [ 27, 91, 52, 57, 109 ]
+spelled (write symbol) = encode symbol
+
+abbrev pub all_spelled : List Command → List ℕ
+all_spelled [] = []
+all_spelled (command ∷ rest) = spelled command ++ all_spelled rest
+
+-- ---- As deeds
+
+abbrev pub obey : Command → Terminal → Terminal
+obey hold it = it
+obey release it = it
+obey plain it = record it { ink = none; paper = none }
+obey clear it = record it { cell = λ _ _. record { symbol = 0x20; ink = none; paper = it.paper } }
+obey (go column row) it = record it { column = column; row = row }
+obey (inked ink) it = record it { ink = ink }
+obey (papered paper) it = record it { paper = paper }
+obey (write symbol) it = record it {
+  cell = λ i j.
+      cond (eqb i it.column && eqb j it.row)
+        (record { symbol = symbol; ink = cond (eqb symbol 0x20) none it.ink; paper = it.paper })
+        (it.cell i j);
+  column = it.column + 1;
+}
+
+-- Terminals differ in what they do off the edge, and after a symbol in the last column.
+abbrev pub IsSure : Command → Terminal → Type 0
+IsSure (go column row) it = (column < it.columns) × (row < it.rows)
+IsSure (write _) it = (it.column < it.columns) × (it.row < it.rows)
+IsSure _ _ = Unit {0}
+
+abbrev pub obey_all : List Command → Terminal → Terminal
+obey_all [] it = it
+obey_all (command ∷ rest) it = obey_all rest (obey command it)
+
+abbrev pub AreSure : List Command → Terminal → Type 0
+AreSure [] _ = Unit {0}
+AreSure (command ∷ rest) it = IsSure command it × AreSure rest (obey command it)
+
+-- ---- What a screen promises
+
+abbrev pub HasRoom : Grid → Terminal → Type 0
+HasRoom frame it = (frame.columns ≤ it.columns) × (frame.rows ≤ it.rows)
+
+-- The frame stands at the top left, and the colours are plain again. Nothing is known without a frame.
+abbrev pub Shows : Option Grid → Terminal → Type 0
+Shows none _ = Unit {0}
+Shows (some frame) it =
+    (it.ink ≡ none)
+    × (it.paper ≡ none)
+    × ((column row : ℕ)
+        → on_frame frame column row ≡ true
+        → it.cell column row ≡ looks (cell_at frame column row))
+
+-- The text is a list of commands, and takes every terminal of one kind to one of the other.
+abbrev pub Leads : (text : List ℕ) (from to : Terminal → Type 0) → Type 0
+Leads text from to =
+    (commands : List Command) × (text ≡ all_spelled commands)
+    × ((it : Terminal) → from it → AreSure commands it × to (obey_all commands it))
+
+-- After the text a terminal shows the frame, whether it was sent whole or as the difference from the frame before.
+abbrev pub Brings : (before after : Option Grid) (frame : Grid) (text : List ℕ) → Type 0
+Brings before after frame text =
+    (after ≡ some frame)
+    × Leads text (λ it. HasRoom frame it × Shows before it) (Shows (some frame))
+
+-- ---- For the private parts of the crate
+
+-- What a cell does to a terminal: it stands at the place, and the terminal is left with these colours.
+abbrev pub stamped : (look : frame-Cell) (ink paper : Option Colour) → Terminal → Terminal
+stamped look ink paper it = record it {
+  cell = λ i j. cond (eqb i it.column && eqb j it.row) look (it.cell i j);
+  column = it.column + 1;
+  ink = ink;
+  paper = paper;
+}
+
+-- A look that a frame's cell can have.
+abbrev pub IsLook : frame-Cell → Type 0
+IsLook look = looks look ≡ look
+
+-- The command is left out only if it would change nothing.
+abbrev pub Turns : Command → (was now : Option Colour) (before after : List ℕ) → Type 0
+Turns command was now before after =
+    ((was ≡ now) × (after ≡ before)) ⊎ (after ≡ before ++ spelled command)
+
+abbrev pub Stamps :
+    (look : frame-Cell) (before after : List ℕ) (ink ink_after paper paper_after : Option Colour)
+    → Type 0
+Stamps look before after ink ink_after paper paper_after =
+    (commands : List Command) × (after ≡ before ++ all_spelled commands)
+    × ((it : Terminal)
+        → it.ink ≡ ink
+        → it.paper ≡ paper
+        → it.column < it.columns
+        → it.row < it.rows
+        → AreSure commands it × (obey_all commands it ≡ stamped look ink_after paper_after it))

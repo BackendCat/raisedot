@@ -1,0 +1,158 @@
+-- The goals of the screen that the default tactic leaves.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Screen ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.raisedot.crate.needs use
+    screen-impl-Pen-cell-returns-goal, screen-impl-Screen-show-loop-column-preserved-2-goal,
+    screen-impl-Screen-show-loop-column-preserved-goal, screen-impl-Screen-show-loop-row-init-goal,
+    screen-impl-Screen-show-returns-goal
+from Rattle.raisedot.crate.proofs.Commands use stamps_after
+from Rattle.raisedot.crate.proofs.Showing use
+    Part, Place, Start, begun_clear, begun_known, cell_sent, gone, leads_as, leads_more, part_all,
+    part_kept
+from Rattle.raisedot.specs.Frames use cell_at, on_frame
+from Rattle.raisedot.specs.Terminal use
+    Leads, Shows, clear, hold, looks, obey_all, plain, release, spelled
+from native.Bool use eqb
+from std.Bool use false, true, ◌&&◌
+from std.List use [], append-nil, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub screen-impl-Pen-cell-returns {𝓁} : screen-impl-Pen-cell-returns-goal {𝓁}
+screen-impl-Pen-cell-returns known =
+    let look = known.args.look in
+    let before = known.args.self.old in
+    let papers = known.borrow-take_paper.new in
+    let paper_is = known.take_paper.ensures.left.0 in
+    let ink_stays = known.take_paper.ensures.left.1 in
+    elim known.if-symbol-ne32.branch [
+      | inl way ↦
+          rw (known.end-self, way.self-is, way.take_ink.ensures.left.0, way.take_ink.ensures.left.1,
+              paper_is)
+            (stamps_after look before.out papers.out way.borrow-take_ink.new.out
+              known.borrow-push.new before.ink look.ink before.paper known.requires
+              known.take_paper.ensures.value (rw ink_stays at way.take_ink.ensures.value)
+              (λ _. refl) (rw way.self-is at known.push.ensures.value))
+      | inr way ↦
+          rw (known.end-self, way.self-is, paper_is, ink_stays)
+            (stamps_after look before.out papers.out papers.out known.borrow-push.new before.ink
+              before.ink before.paper known.requires known.take_paper.ensures.value
+              (inl (refl, refl)) (λ other. grind only (other, way.if-symbol-ne32.is))
+              (rw way.self-is at known.push.ensures.value))
+    ]
+
+pub screen-impl-Screen-show-loop-row-init {𝓁} : screen-impl-Screen-show-loop-row-init-goal {𝓁}
+screen-impl-Screen-show-loop-row-init known =
+    let next = known.args.next in
+    let before = known.args.self.old in
+    let opened : known.borrow-push_str.new ≡ spelled hold =
+      rw known.new-pen.ensures.value.0 at known.push_str.ensures.value in
+    elim known.if-not-is_known.branch [
+      | inl way ↦
+          rw (way.if-not-is_known.is, known.new-pen.ensures.value.1, known.new-pen.ensures.value.2)
+            (begun_clear before next known.if-not-is_known.pen-out
+              (way.pen-out-is ∙ rw opened at way.push_str-then-not-is_known.ensures.value))
+      | inr way ↦
+          rw (way.if-not-is_known.is, known.new-pen.ensures.value.1, known.new-pen.ensures.value.2)
+            (elim known.match-shown.branch [
+              | inl shown ↦ elim shown.after-if-columns-columns.branch [
+                | inl same ↦
+                    begun_known before next shown.in-Some.field-0 known.if-not-is_known.pen-out
+                      (known.fields_of-self.is ∙ shown.in-Some.is)
+                      (sym shown.columns.ensures.value
+                        ∙ same.if-columns-columns.is
+                        ∙ shown.columns-in-Some.ensures.value)
+                      (sym same.rows.ensures.value
+                        ∙ same.if-rows-rows.is
+                        ∙ same.rows-then-columns-columns.ensures.value)
+                      (way.pen-out-is ∙ opened)
+                | inr other ↦
+                    absurd (cc only (other.is_known-is, shown.is_known-is, way.if-not-is_known.is))
+              ]
+              | inr none_shown ↦ absurd (cc only (none_shown.is_known-is, way.if-not-is_known.is))
+            ])
+    ]
+
+pub screen-impl-Screen-show-loop-column-preserved {𝓁} :
+    screen-impl-Screen-show-loop-column-preserved-goal {𝓁}
+screen-impl-Screen-show-loop-column-preserved known =
+    let next = known.args.next in
+    let before = known.args.self.old in
+    let column = known.loop-column.column in
+    let row = known.loop-row.row in
+    let pen = known.loop-column.pen in
+    let across : column < next.columns =
+      rw known.columns-2.ensures.value at known.loop-column-test.is in
+    let down : row < next.rows = rw known.rows-2.ensures.value at known.loop-row-test.is in
+    let one_on : (column + 1) % 2 ^ 16 ≡ column + 1 =
+      omega only (known.loop-column-test.is, known.columns-2.range) in
+    let is_look : known.look-cell.result ≡ looks (cell_at next column row) =
+      rw known.at.ensures.value at known.look-cell.ensures.value.0 in
+    let shown = known.shows.ensures.value known.if-shows.is in
+    let sent = rw known.if-is_known.is at known.loop-column.invariant in
+    rw (one_on, known.if-is_known.is)
+      (leads_as pen.out (Start before next)
+        (λ it.
+          Part before next true column row pen.ink pen.paper it
+          × Place known.loop-column.is_in_place column row it)
+        (λ it.
+          Part before next true (column + 1) row pen.ink pen.paper it
+          × Place false (column + 1) row it)
+        sent
+        λ it at.
+          (part_kept before next shown.0 column row pen.ink pen.paper it shown.1
+              (grind only (across, down)) (shown.2 ∙ is_look) at.0,
+            λ clash. absurd (grind only clash)))
+
+pub screen-impl-Screen-show-loop-column-preserved-2 {𝓁} :
+    screen-impl-Screen-show-loop-column-preserved-2-goal {𝓁}
+screen-impl-Screen-show-loop-column-preserved-2 known =
+    let next = known.args.next in
+    let before = known.args.self.old in
+    let column = known.loop-column.column in
+    let row = known.loop-row.row in
+    let pen = known.loop-column.pen in
+    let across : column < next.columns =
+      rw known.columns-2.ensures.value at known.loop-column-test.is in
+    let down : row < next.rows = rw known.rows-2.ensures.value at known.loop-row-test.is in
+    let one_on : (column + 1) % 2 ^ 16 ≡ column + 1 =
+      omega only (known.loop-column-test.is, known.columns-2.range) in
+    let is_look : known.look-cell.result ≡ looks (cell_at next column row) =
+      rw known.at.ensures.value at known.look-cell.ensures.value.0 in
+    elim known.if-not-is_in_place.branch [
+      | inl way ↦
+          let moved = way.go.ensures.value in
+          let there =
+            gone before next known.match-shown.is_known known.loop-column.is_in_place column row
+              pen.ink pen.paper pen.out way.borrow-go.new.out known.loop-column.invariant moved.0
+              across down in
+          let stamps = rw (way.pen-is, moved.1, moved.2) at known.cell.ensures.value in
+          rw (one_on, way.is_in_place-is)
+            (cell_sent before next known.match-shown.is_known column row known.look-cell.result
+              pen.ink known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper
+              way.borrow-go.new.out known.borrow-cell.new.out there stamps is_look across down)
+      | inr way ↦
+          rw (one_on, way.is_in_place-is, way.if-not-is_in_place.is)
+            (cell_sent before next known.match-shown.is_known column row known.look-cell.result
+              pen.ink known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper pen.out
+              known.borrow-cell.new.out
+              (rw way.if-not-is_in_place.is at known.loop-column.invariant)
+              (rw way.pen-is at known.cell.ensures.value) is_look across down)
+    ]
+
+pub screen-impl-Screen-show-returns {𝓁} : screen-impl-Screen-show-returns-goal {𝓁}
+screen-impl-Screen-show-returns known =
+    let next = known.args.next in
+    let before = known.args.self.old in
+    let row = known.loop-row.row in
+    let pen = known.loop-row.pen in
+    let all : next.rows ≤ row = rw known.rows-2.ensures.value at known.loop-row-test.is in
+    (known.end-self,
+      leads_more pen.out known.borrow-push_str-2.new (Start before next)
+        (Part before next known.match-shown.is_known 0 row pen.ink pen.paper) (Shows (some next))
+        [ plain, release ] known.loop-row.invariant known.push_str-2.ensures.value
+        λ it part. ((tt, (tt, tt)),
+          part_all before next known.match-shown.is_known row pen.ink pen.paper it all part))

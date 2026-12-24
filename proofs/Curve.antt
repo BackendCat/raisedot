@@ -27,11 +27,17 @@ cube_most count few =
 -- The four weights add up to the cube, so the sum is at most the cube times the largest number.
 abbrev pub weighed : (left done a b c d : ℕ) → ℕ
 weighed left done a b c d =
-    left * left * left * a + 3 * left * left * done * b + 3 * left * done * done * c + done * done * done * d
+    left * left * left * a
+    + 3 * left * left * done * b
+    + 3 * left * done * done * c
+    + done * done * done * d
 
 spread : (left done value : ℕ)
     → cube (left + done) * value
-      ≡ left * left * left * value + 3 * left * left * done * value + 3 * left * done * done * value + done * done * done * value
+      ≡ left * left * left * value
+        + 3 * left * left * done * value
+        + 3 * left * done * done * value
+        + done * done * done * value
 spread left done value = omega
 
 pub weighed_most : (left done count a b c d : ℕ)
@@ -48,12 +54,10 @@ weighed_most left done count a b c d all a_most b_most c_most d_most =
     let four = mul-le-mul_left (done * done * done) d_most in
     rw (← all, spread left done most) (omega only (one, two, three, four))
 
-pub nearest_most : (sum whole : ℕ)
-    → 0 < whole
-    → sum ≤ whole * most
-    → (2 * sum + 3 * whole) / (6 * whole) < 2 ^ 32
+pub nearest_most :
+    (sum whole : ℕ) → 0 < whole → sum ≤ whole * most → (2 * sum + 3 * whole) / (6 * whole) < 2 ^ 32
 nearest_most sum whole some bound =
-    (div-lt_iff_lt-mul (omega only (some))).1 (omega only (some, bound))
+    (div-lt_iff_lt-mul (omega only some)).1 (omega only (some, bound))
 
 pub cube_some : (count : ℕ) → 0 < count → 0 < cube count
 cube_some count some = mul-pos (mul-pos some some) some
@@ -68,17 +72,17 @@ pub weighed_fits : (left done count a b c d : ℕ)
     → weighed left done a b c d < 2 ^ 100
 weighed_fits left done count a b c d all few a_most b_most c_most d_most =
     let sum = weighed_most left done count a b c d all a_most b_most c_most d_most in
-    let whole = cube_most count few in
-    omega only (sum, whole)
+    let whole = cube_most count few in omega only (sum, whole)
 
 abbrev pub bent : (one two three : ℤ) → ℕ
 bent one two three = magnitude (one -ℤ times 2 two +ℤ three)
 
-pub bent_most : (one two three : ℤ) → InThird one → InThird two → InThird three → bent one two three < 2 ^ 36
+pub bent_most :
+    (one two three : ℤ) → InThird one → InThird two → InThird three → bent one two three < 2 ^ 36
 bent_most one two three one_in two_in three_in = grind only (integers, one_in, two_in, three_in)
 
 pub bent_is : (one two three : ℤ) → magnitude (one -ℤ pos 2 *ℤ two +ℤ three) ≡ bent one two three
-bent_is one two three = ap (λ twice. magnitude (one -ℤ twice +ℤ three)) (grind only (integers))
+bent_is one two three = ap (λ twice. magnitude (one -ℤ twice +ℤ three)) (grind only integers)
 
 pub larger : (one other : ℕ) {limit : ℕ}
     → one < limit

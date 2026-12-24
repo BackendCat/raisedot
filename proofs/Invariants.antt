@@ -3,26 +3,30 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌*◌, ◌+◌, ◌≤◌
 from Rattle.core.specs.Text.Utf8 use encode_all
 from Rattle.raisedot.crate.given use
-    edit-impl-Canvas-merge-given, impl-Canvas-push_row-given, impl-Canvas-render-given,
-    blocks-impl-Frame-blocks-given, curve-impl-Canvas-curve-given, blocks-impl-Part-of-given, dither-impl-Canvas-dither-given,
-    frame-impl-Frame-draw-given, frame-impl-Frame-paste-given, frame-impl-Frame-tint-given, frame-impl-Frame-write-given,
+    blocks-impl-Frame-blocks-given, blocks-impl-Part-of-given, curve-impl-Canvas-curve-given,
+    dither-impl-Canvas-dither-given, edit-impl-Canvas-merge-given, frame-impl-Frame-draw-given,
+    frame-impl-Frame-paste-given, frame-impl-Frame-tint-given, frame-impl-Frame-write-given,
+    impl-Canvas-push_row-given, impl-Canvas-render-given, line-impl-Canvas-line-given,
     looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
     picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
-    line-impl-Canvas-line-given, shape-impl-Canvas-ellipse-given,
+    polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
+    screen-impl-Screen-show-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
-    shape-impl-Canvas-span_around-given, topmost-given, polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given,
-    polygon-stretch-given
+    shape-impl-Canvas-span_around-given, topmost-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Line use before
-from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.crate.proofs.Polygon use FilledUpTo, StretchLeft, TrailLeft
-from Rattle.raisedot.crate.proofs.Raster use CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, TopmostUpTo, WritesUpTo, scanned
+from Rattle.raisedot.crate.proofs.Raster use
+    CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, TopmostUpTo, WritesUpTo, scanned
+from Rattle.raisedot.crate.proofs.Showing use Part, Place, Start
+from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.specs.Frames use Tints, shade
-from Rattle.raisedot.specs.Shapes use box, enclosed, oval, outline, pieces, run
+from Rattle.raisedot.specs.Shapes use box, enclosed, outline, oval, pieces, run
+from Rattle.raisedot.specs.Terminal use Leads
 from RattleIntegers.Integer use magnitude, pos, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
 from native.List use length
-from std.List use ◌++◌
 from std.Bool use false, true
+from std.List use ◌++◌
 from std.Path use ◌≡◌
 
 abbrev pub impl-Canvas-push_row {𝓁} : impl-Canvas-push_row-given {𝓁, _}
@@ -59,8 +63,12 @@ edit-impl-Canvas-merge = record {
 abbrev pub shape-impl-Canvas-span_around {𝓁} : shape-impl-Canvas-span_around-given {𝓁, _}
 shape-impl-Canvas-span_around = record {
   loop-x = λ now.
-      Draws (before false (run (now.args.centre +ℤ now.args.offsets.0) (now.args.centre +ℤ now.args.offsets.1) now.args.y) now.x) now.args.self.old
-        now.self.old;
+      Draws
+        (before false
+          (run (now.args.centre +ℤ now.args.offsets.0) (now.args.centre +ℤ now.args.offsets.1)
+            now.args.y)
+          now.x)
+        now.args.self.old now.self.old;
 }
 
 abbrev pub shape-impl-Canvas-fill_rectangle {𝓁} : shape-impl-Canvas-fill_rectangle-given {𝓁, _}
@@ -111,8 +119,7 @@ picture-impl-Picture-scaled = record {
 
 abbrev pub topmost {𝓁} : topmost-given {𝓁, _}
 topmost = record {
-  loop-i = λ now.
-      TopmostUpTo now.i now.args.layers.now now.args.column now.args.row now.found;
+  loop-i = λ now. TopmostUpTo now.i now.args.layers.now now.args.column now.args.row now.found;
 }
 
 abbrev pub frame-impl-Frame-write {𝓁} : frame-impl-Frame-write-given {𝓁, _}
@@ -124,8 +131,8 @@ frame-impl-Frame-write = record {
 
 abbrev pub frame-impl-Frame-draw {𝓁} : frame-impl-Frame-draw-given {𝓁, _}
 frame-impl-Frame-draw = record {
-  loop-row = λ now.
-      LaysUpTo 0 now.row now.args.canvas.now now.args.ink now.args.self.old now.self.old;
+  loop-row =
+      λ now. LaysUpTo 0 now.row now.args.canvas.now now.args.ink now.args.self.old now.self.old;
   loop-column = λ now.
       LaysUpTo now.column now.row now.args.canvas.now now.args.ink now.args.self.old now.self.old;
 }
@@ -153,9 +160,7 @@ blocks-impl-Frame-blocks = record {
 }
 
 abbrev pub blocks-impl-Part-of {𝓁} : blocks-impl-Part-of-given {𝓁, _}
-blocks-impl-Part-of = record {
-  loop-i = λ now. now.part.count ≤ now.i;
-}
+blocks-impl-Part-of = record { loop-i = λ now. now.part.count ≤ now.i }
 
 abbrev pub looks-impl-Frame-ascii {𝓁} : looks-impl-Frame-ascii-given {𝓁, _}
 looks-impl-Frame-ascii = record {
@@ -167,8 +172,8 @@ looks-impl-Frame-ascii = record {
 
 abbrev pub dither-impl-Canvas-dither {𝓁} : dither-impl-Canvas-dither-given {𝓁, _}
 dither-impl-Canvas-dither = record {
-  loop-y = λ now.
-      Draws (before true (shade now.args.picture.now) now.y) now.args.self.old now.self.old;
+  loop-y =
+      λ now. Draws (before true (shade now.args.picture.now) now.y) now.args.self.old now.self.old;
   loop-x = λ now.
       Draws (scanned (shade now.args.picture.now) now.x now.y) now.args.self.old now.self.old;
 }
@@ -191,8 +196,8 @@ polygon-stretch = record {
 
 abbrev pub polygon-impl-Canvas-fill_polygon {𝓁} : polygon-impl-Canvas-fill_polygon-given {𝓁, _}
 polygon-impl-Canvas-fill_polygon = record {
-  loop-y = λ now.
-      Draws (FilledUpTo now.args.points.now (pos 0) now.y) now.args.self.old now.self.old;
+  loop-y =
+      λ now. Draws (FilledUpTo now.args.points.now (pos 0) now.y) now.args.self.old now.self.old;
   loop-x = λ now.
       (pos 0 ≤ℤ now.x)
       × (now.x ≤ℤ now.width)
@@ -206,4 +211,17 @@ abbrev pub curve-impl-Canvas-curve {𝓁} : curve-impl-Canvas-curve-given {𝓁,
 curve-impl-Canvas-curve = record {
   loop-i = λ now.
       Draws (pieces now.args.across now.args.down now.count now.i) now.args.self.old now.self.old;
+}
+
+-- ---- Screens
+
+abbrev pub screen-impl-Screen-show {𝓁} : screen-impl-Screen-show-given {𝓁, _}
+screen-impl-Screen-show = record {
+  loop-row = λ now.
+      Leads now.pen.out (Start now.args.self.old now.args.next)
+        (Part now.args.self.old now.args.next now.is_known 0 now.row now.pen.ink now.pen.paper);
+  loop-column = λ now. Leads now.pen.out (Start now.args.self.old now.args.next) λ it.
+      Part now.args.self.old now.args.next now.is_known now.column now.row now.pen.ink now.pen.paper
+        it
+      × Place now.is_in_place now.column now.row it;
 }

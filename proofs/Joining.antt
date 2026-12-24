@@ -16,10 +16,9 @@ pub draws_both : (one two both : ℤ → ℤ → Bool) (start now next : Image)
     → Draws two now next
     → Agree start both (λ x y. one x y || two x y)
     → Draws both start next
-draws_both one two both start now next first second same =
-    ((first.0.0 ∙ second.0.0, first.0.1 ∙ second.0.1),
-      λ x y.
-        grind (first.0.0, first.0.1, first.1 x y, second.1 x y, same x y))
+draws_both one two both start now next first second same = ((first.0.0 ∙ second.0.0,
+      first.0.1 ∙ second.0.1),
+    λ x y. grind (first.0.0, first.0.1, first.1 x y, second.1 x y, same x y))
 
 pub draws_same : (one other : ℤ → ℤ → Bool) (start now : Image)
     → Draws one start now
@@ -27,7 +26,6 @@ pub draws_same : (one other : ℤ → ℤ → Bool) (start now : Image)
     → Draws other start now
 draws_same one other start now drawn same = (drawn.0, λ x y. grind (drawn.1 x y, same x y))
 
-pub draws_nothing : (shape : ℤ → ℤ → Bool) (it : Image)
-    → Agree it shape (λ _ _. false)
-    → Draws shape it it
+pub draws_nothing :
+    (shape : ℤ → ℤ → Bool) (it : Image) → Agree it shape (λ _ _. false) → Draws shape it it
 draws_nothing shape it none = ((refl, refl), λ x y. grind (none x y))

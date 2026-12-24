@@ -1,6 +1,11 @@
 //! Frames as text and escape sequences, without what the terminal already shows.
 
 use crate::{Cell, Frame, Rgb};
+use std::marker::Model;
+
+ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
+ghost { from Rattle.raisedot.specs.Frames use Grid, cell_at };
+ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, Stamps, Turns, channels, go, inked, looks, papered, spelled };
 
 /// Remembers what the terminal shows, so that the next frame costs only the bytes of its changes.
 #[derive(Drop)]
@@ -8,15 +13,24 @@ pub struct Screen {
     shown: Option<Frame>,
 }
 
+impl Model for Screen {
+    ghost Value = { Option Grid };
+    ghost Screen = { λ shown. shown };
+}
+
 impl Screen {
     /// Nothing is known of the terminal, so the first frame is sent whole.
-    pub fn new() -> Screen {
+    pub fn new() -> Screen
+        ensures { result ≡ None }
+    {
         Screen { shown: None }
     }
 
     /// The text that makes the terminal show `next` from its top left corner on. Between two calls nothing else may write to
     /// the terminal, or change its size without a frame of the new size.
-    pub fn show(&mut self, next: Frame) -> String {
+    pub fn show(&mut self, next: Frame) -> String
+        ensures { Brings self.old self.new next result }
+    {
         let is_known = match &self.shown {
             Some(shown) => shown.columns() == next.columns() && shown.rows() == next.rows(),
             None => false,
@@ -46,7 +60,9 @@ impl Screen {
         pen.out
     }
 
-    fn shows(&self, column: u16, row: u16, look: Cell) -> bool {
+    fn shows(&self, column: u16, row: u16, look: Cell) -> bool
+        ensures { result ≡ true → (shown : Grid) × (self.now ≡ Some shown) × (looks (cell_at shown column row) ≡ look) }
+    {
         match &self.shown {
             Some(shown) => shown.at(column, row).look() == look,
             None => false,
@@ -76,7 +92,9 @@ impl Frame {
 
 impl Cell {
     /// The cell as a terminal shows it. A control character would be a command, and a space has no ink.
-    fn look(self) -> Cell {
+    fn look(self) -> Cell
+        ensures { (result ≡ looks self) × IsLook result }
+    {
         let symbol = if self.symbol.is_control() { char::REPLACEMENT_CHARACTER } else { self.symbol };
         Cell { symbol, ink: if symbol == ' ' { None } else { self.ink }, paper: self.paper }
     }
@@ -92,7 +110,9 @@ struct Pen {
 
 impl Pen {
     /// The terminal has to have no colours set, as after a reset.
-    fn new() -> Pen {
+    fn new() -> Pen
+        ensures { (result.out ≡ []) × (result.ink ≡ None) × (result.paper ≡ None) }
+    {
         Pen { out: String::new(), ink: None, paper: None }
     }
 
@@ -104,26 +124,49 @@ impl Pen {
         }
     }
 
-    fn cell(&mut self, look: Cell) {
-        if self.paper != look.paper {
-            match look.paper {
-                Some(paper) => self.colour("\x1b[48;2;", paper),
-                None => self.out.push_str("\x1b[49m"),
-            }
-            self.paper = look.paper;
-        }
-        if look.symbol != ' ' && self.ink != look.ink {
-            match look.ink {
-                Some(ink) => self.colour("\x1b[38;2;", ink),
-                None => self.out.push_str("\x1b[39m"),
-            }
-            self.ink = look.ink;
+    fn cell(&mut self, look: Cell)
+        requires { IsLook look }
+        ensures { Stamps look self.old.out self.new.out self.old.ink self.new.ink self.old.paper self.new.paper }
+    {
+        self.take_paper(look.paper);
+        if look.symbol != ' ' {
+            self.take_ink(look.ink);
         }
         self.out.push(look.symbol);
     }
 
+    fn take_ink(&mut self, ink: Option<Rgb>)
+        ensures { Turns (inked ink) self.old.ink ink self.old.out self.new.out }
+        ensures left { (self.new.ink ≡ ink) × (self.new.paper ≡ self.old.paper) }
+    {
+        if self.ink == ink {
+            return;
+        }
+        match ink {
+            Some(ink) => self.colour("\x1b[38;2;", ink),
+            None => self.out.push_str("\x1b[39m"),
+        }
+        self.ink = ink;
+    }
+
+    fn take_paper(&mut self, paper: Option<Rgb>)
+        ensures { Turns (papered paper) self.old.paper paper self.old.out self.new.out }
+        ensures left { (self.new.paper ≡ paper) × (self.new.ink ≡ self.old.ink) }
+    {
+        if self.paper == paper {
+            return;
+        }
+        match paper {
+            Some(paper) => self.colour("\x1b[48;2;", paper),
+            None => self.out.push_str("\x1b[49m"),
+        }
+        self.paper = paper;
+    }
+
     /// Terminals count from 1.
-    fn go(&mut self, column: u16, row: u16) {
+    fn go(&mut self, column: u16, row: u16)
+        ensures { (self.new.out ≡ self.old.out ++ spelled (go column row)) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+    {
         self.out.push_str("\x1b[");
         self.number(row as u32 + 1);
         self.out.push(';');
@@ -131,7 +174,9 @@ impl Pen {
         self.out.push('H');
     }
 
-    fn colour(&mut self, selector: &str, colour: Rgb) {
+    fn colour(&mut self, selector: &str, colour: Rgb)
+        ensures { (self.new.out ≡ self.old.out ++ (selector.now ++ channels colour)) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+    {
         self.out.push_str(selector);
         self.number(colour.red as u32);
         self.out.push(';');
@@ -141,7 +186,9 @@ impl Pen {
         self.out.push('m');
     }
 
-    fn number(&mut self, number: u32) {
+    fn number(&mut self, number: u32)
+        ensures { (self.new.out ≡ self.old.out ++ of_natural number) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+    {
         self.out.push_str(&number.to_string());
     }
 }

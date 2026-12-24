@@ -1,0 +1,258 @@
+-- What a terminal shows while the text of a frame comes in.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.raisedot.crate.proofs.Commands use obey_both, spelled_both, sure_both
+from Rattle.raisedot.crate.proofs.Raster use raster
+from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at, on_frame
+from Rattle.raisedot.specs.Terminal use
+    AreSure, Command, HasRoom, IsLook, IsSure, Leads, Shows, Stamps, Terminal, all_spelled, clear,
+    go, hold, looks, obey, obey_all, plain, release, spelled, stamped, write
+from Rattle.raisedot.types use colour-Rgb, frame-Cell
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub leads_more : (text more : List ℕ) (from to next : Terminal → Type 0) (added : List Command)
+    → Leads text from to
+    → more ≡ text ++ all_spelled added
+    → ((it : Terminal) → to it → AreSure added it × next (obey_all added it))
+    → Leads more from next
+leads_more text more from to next added (commands, is_text, does) is_more adds = (commands ++ added,
+    is_more ∙ rw (is_text, spelled_both commands added) refl,
+    λ it start.
+      let first = does it start in
+      let second = adds (obey_all commands it) first.1 in
+      (sure_both commands added it first.0 second.0,
+        subst next (sym (obey_both commands added it)) second.1))
+
+pub leads_as : (text : List ℕ) (from to next : Terminal → Type 0)
+    → Leads text from to
+    → ((it : Terminal) → to it → next it)
+    → Leads text from next
+leads_as text from to next (commands, is_text, does) same =
+    (commands, is_text, λ it start. ((does it start).0, same _ (does it start).1))
+
+abbrev pub Start : (before : Option Grid) (next : Grid) → Terminal → Type 0
+Start before next it = HasRoom next it × Shows before it
+
+-- The cells before the place `(column, row)` show the next frame, and the others still the one before, if it counts.
+abbrev pub Part :
+    (before : Option Grid) (next : Grid) (is_known : Bool) (column row : ℕ)
+    (ink paper : Option Colour)
+    → Terminal
+    → Type 0
+Part before next is_known column row ink paper it =
+    HasRoom next it
+    × (it.ink ≡ ink)
+    × (it.paper ≡ paper)
+    × ((i j : ℕ)
+        → on_frame next i j ≡ true
+        → raster column row i j ≡ true
+        → it.cell i j ≡ looks (cell_at next i j))
+    × ((i j : ℕ) (was : Grid)
+        → on_frame next i j ≡ true
+        → raster column row i j ≡ false
+        → is_known ≡ true
+        → before ≡ some was
+        → it.cell i j ≡ looks (cell_at was i j))
+
+abbrev pub Place : (is_in_place : Bool) (column row : ℕ) → Terminal → Type 0
+Place is_in_place column row it = is_in_place ≡ true → (it.column ≡ column) × (it.row ≡ row)
+
+-- ---- One cell on
+
+shown_next : (column row i j : ℕ)
+    → raster (column + 1) row i j ≡ true
+    → ((i ≡ column) × (j ≡ row)) ⊎ (raster column row i j ≡ true)
+shown_next column row i j before = grind only before
+
+not_yet : (column row i j : ℕ) → raster (column + 1) row i j ≡ false → raster column row i j ≡ false
+not_yet column row i j after = grind only after
+
+not_here :
+    (column row i j : ℕ) → raster (column + 1) row i j ≡ false → (eqb i column && eqb j row) ≡ false
+not_here column row i j after = grind only after
+
+past : (column row i j : ℕ) → raster column row i j ≡ true → (eqb i column && eqb j row) ≡ false
+past column row i j earlier = grind only earlier
+
+hit : (column row : ℕ) → (eqb column column && eqb row row) ≡ true
+hit column row = grind
+
+here_now : (column row : ℕ) → raster column row column row ≡ false
+here_now column row = grind
+
+pub part_kept :
+    (before : Option Grid) (next was : Grid) (column row : ℕ) (ink paper : Option Colour)
+    (it : Terminal)
+    → before ≡ some was
+    → on_frame next column row ≡ true
+    → looks (cell_at was column row) ≡ looks (cell_at next column row)
+    → Part before next true column row ink paper it
+    → Part before next true (column + 1) row ink paper it
+part_kept before next was column row ink paper it is_was on same (room, inks, papers, done, left) =
+    (room, inks, papers,
+      λ i j on_it before_it. elim (shown_next column row i j before_it) [
+        | inl here ↦
+            rw (here.0, here.1) (left column row was on (here_now column row) refl is_was ∙ same)
+        | inr earlier ↦ done i j on_it earlier
+      ],
+      λ i j was on_it after. left i j was on_it (not_yet column row i j after))
+
+pub part_stamped :
+    (before : Option Grid) (next : Grid) (is_known : Bool) (column row : ℕ) (look : frame-Cell)
+    (ink ink_after paper paper_after : Option Colour) (it : Terminal)
+    → look ≡ looks (cell_at next column row)
+    → it.column ≡ column
+    → it.row ≡ row
+    → Part before next is_known column row ink paper it
+    → Part before next is_known
+        (column + 1)
+        row ink_after paper_after
+        (stamped look ink_after paper_after it)
+part_stamped before next is_known column row look ink ink_after paper paper_after it is_look
+      at_column at_row (room, _, _, done, left) =
+    (room, refl, refl,
+      λ i j on_it before_it. elim (shown_next column row i j before_it) [
+        | inl here ↦ rw (here.0, here.1, at_column, at_row, hit column row) is_look
+        | inr earlier ↦ rw (at_column, at_row, past column row i j earlier) (done i j on_it earlier)
+      ],
+      λ i j was on_it after known is_was.
+        rw (at_column, at_row, not_here column row i j after)
+          (left i j was on_it (not_yet column row i j after) known is_was))
+
+-- ---- Rows
+
+pub part_row :
+    (before : Option Grid) (next : Grid) (is_known : Bool) (column row : ℕ)
+    (ink paper : Option Colour) (it : Terminal)
+    → next.columns ≤ column
+    → Part before next is_known column row ink paper it
+    → Part before next is_known 0 (row + 1) ink paper it
+part_row before next is_known column row ink paper it all (room, inks, papers, done, left) = (room,
+    inks, papers, λ i j on_it before_it. done i j on_it (same i j on_it before_it),
+    λ i j was on_it after. left i j was on_it (other i j on_it after))
+  where
+    same : (i j : ℕ)
+        → on_frame next i j ≡ true
+        → raster 0 (row + 1) i j ≡ true
+        → raster column row i j ≡ true
+    same i j on_it before_it = grind only (all, on_it, before_it)
+
+    other : (i j : ℕ)
+        → on_frame next i j ≡ true
+        → raster 0 (row + 1) i j ≡ false
+        → raster column row i j ≡ false
+    other i j on_it after = grind only (all, on_it, after)
+
+pub part_all :
+    (before : Option Grid) (next : Grid) (is_known : Bool) (row : ℕ) (ink paper : Option Colour)
+    (it : Terminal)
+    → next.rows ≤ row
+    → Part before next is_known 0 row ink paper it
+    → Shows (some next) (obey_all [ plain, release ] it)
+part_all before next is_known row ink paper it all (_, _, _, done, _) =
+    (refl, refl, λ i j on_it. done i j on_it (every i j on_it))
+  where
+    every : (i j : ℕ) → on_frame next i j ≡ true → raster 0 row i j ≡ true
+    every i j on_it = grind only (all, on_it)
+
+-- ---- The text of each step
+
+pub begun_known : (before : Option Grid) (next was : Grid) (text : List ℕ)
+    → before ≡ some was
+    → was.columns ≡ next.columns
+    → was.rows ≡ next.rows
+    → text ≡ spelled hold
+    → Leads text (Start before next) (Part before next true 0 0 none none)
+begun_known before next was text is_was wide high is_text = ([ hold ], is_text,
+    λ it start. ((tt, tt), begin it start.0 (subst (λ shown. Shows shown it) is_was start.1)))
+  where
+    none_yet : (i j : ℕ) → raster 0 0 i j ≡ false
+    none_yet i j = grind
+
+    begin : (it : Terminal)
+        → HasRoom next it
+        → Shows (some was) it
+        → Part before next true 0 0 none none it
+    begin it room (inks, papers, cells) = (room, inks, papers,
+        λ i j _ before_it. absurd (grind only (none_yet i j, before_it)),
+        λ i j other on_it _ _ is_other.
+          let same : some was ≡ some other = sym is_was ∙ is_other in
+          let one : was ≡ other = cc only same in
+          let on : on_frame was i j ≡ true = rw (wide, high) on_it in
+          subst (λ frame. it.cell i j ≡ looks (cell_at frame i j)) one (cells i j on))
+
+pub begun_clear : (before : Option Grid) (next : Grid) (text : List ℕ)
+    → text ≡ spelled hold ++ (spelled plain ++ spelled clear)
+    → Leads text (Start before next) (Part before next false 0 0 none none)
+begun_clear before next text is_text = ([ hold, plain, clear ], is_text,
+    λ it start. ((tt, (tt, (tt, tt))), (start.0, refl, refl,
+      λ i j _ before_it. absurd (grind only (none_yet i j, before_it)),
+      λ i j was _ _ known. absurd (grind only known))))
+  where
+    none_yet : (i j : ℕ) → raster 0 0 i j ≡ false
+    none_yet i j = grind
+
+pub gone :
+    (before : Option Grid) (next : Grid) (is_known was_in_place : Bool) (column row : ℕ)
+    (ink paper : Option Colour) (text more : List ℕ)
+    → Leads text
+        (Start before next)
+        (λ it. Part before next is_known column row ink paper it × Place was_in_place column row it)
+    → more ≡ text ++ spelled (go column row)
+    → column < next.columns
+    → row < next.rows
+    → Leads more
+        (Start before next)
+        λ it. Part before next is_known column row ink paper it × Place true column row it
+gone before next is_known was_in_place column row ink paper text more sent is_more across down =
+    leads_more text more (Start before next)
+      (λ it. Part before next is_known column row ink paper it × Place was_in_place column row it)
+      (λ it. Part before next is_known column row ink paper it × Place true column row it)
+      [ go column row ] sent
+      (is_more ∙ ap (λ added. text ++ added) (sym (append-nil (spelled (go column row)))))
+      λ it at.
+        let room = at.0.0 in
+        (((omega only (across, room), omega only (down, room)), tt), (at.0, λ _. (refl, refl)))
+
+pub cell_sent :
+    (before : Option Grid) (next : Grid) (is_known : Bool) (column row : ℕ) (look : frame-Cell)
+    (ink ink_after paper paper_after : Option Colour) (text more : List ℕ)
+    → Leads text
+        (Start before next)
+        (λ it. Part before next is_known column row ink paper it × Place true column row it)
+    → Stamps look text more ink ink_after paper paper_after
+    → look ≡ looks (cell_at next column row)
+    → column < next.columns
+    → row < next.rows
+    → Leads more (Start before next) λ it.
+      Part before next is_known (column + 1) row ink_after paper_after it
+      × Place true (column + 1) row it
+cell_sent before next is_known column row look ink ink_after paper paper_after text more sent
+      (added, is_more, does) is_look across down =
+    leads_more text more (Start before next)
+      (λ it. Part before next is_known column row ink paper it × Place true column row it)
+      (λ it.
+        Part before next is_known (column + 1) row ink_after paper_after it
+        × Place true (column + 1) row it)
+      added sent is_more
+      λ it at.
+        let part = at.0 in
+        let place = at.1 refl in
+        let room = part.0 in
+        let done =
+          does it part.1 part.2 (omega only (across, room, place))
+            (omega only (down, room, place)) in
+        (done.0,
+          subst
+            (λ it.
+              Part before next is_known (column + 1) row ink_after paper_after it
+              × Place true (column + 1) row it)
+            (sym done.1)
+            (part_stamped before next is_known column row look ink ink_after paper paper_after it
+                is_look place.0 place.1 part,
+              λ _. (ap (λ n. n + 1) place.0, place.1)))

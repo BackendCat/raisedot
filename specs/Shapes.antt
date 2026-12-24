@@ -19,8 +19,8 @@ abbrev pub outline : Shape → Shape
 outline shape x y =
     shape x y
     && not (
-      (shape (x -ℤ pos 1) y && shape (x +ℤ pos 1) y)
-      && (shape x (y -ℤ pos 1) && shape x (y +ℤ pos 1)))
+        (shape (x -ℤ pos 1) y && shape (x +ℤ pos 1) y)
+        && (shape x (y -ℤ pos 1) && shape x (y +ℤ pos 1)))
 
 -- ---- Rectangles
 
@@ -41,7 +41,8 @@ squared n = n * n
 abbrev pub in_oval : (width height across down : ℕ) → Bool
 in_oval width height across down =
     ltb
-      (squared (2 * across) * squared (2 * height + 1) + squared (2 * down) * squared (2 * width + 1))
+      (squared (2 * across) * squared (2 * height + 1)
+        + squared (2 * down) * squared (2 * width + 1))
       (squared (2 * width + 1) * squared (2 * height + 1))
 
 abbrev pub oval : (centre radii : ℤ × ℤ) → Shape
@@ -117,7 +118,8 @@ third_at thirds i = get_or thirds i (pos 0)
 abbrev pub bend : List ℤ → ℕ
 bend thirds =
     let first = magnitude (third_at thirds 0 -ℤ times 2 (third_at thirds 1) +ℤ third_at thirds 2) in
-    let second = magnitude (third_at thirds 1 -ℤ times 2 (third_at thirds 2) +ℤ third_at thirds 3) in
+    let second =
+      magnitude (third_at thirds 1 -ℤ times 2 (third_at thirds 2) +ℤ third_at thirds 3) in
     cond (leb first second) second first
 
 -- The coordinate nearest to the curve after `step` of `count` equal steps of time; a half goes up. The lift keeps every
@@ -128,12 +130,12 @@ lifted third = magnitude (third +ℤ pos (3 * 2 ^ 31))
 abbrev pub curve_at : (thirds : List ℤ) (step count : ℕ) → ℤ
 curve_at thirds step count =
     let left = count - step in
-    let sum = left * left * left * lifted (third_at thirds 0)
-          + 3 * left * left * step * lifted (third_at thirds 1)
-          + 3 * left * step * step * lifted (third_at thirds 2)
-          + step * step * step * lifted (third_at thirds 3) in
-    let whole = count * count * count in
-    pos ((2 * sum + 3 * whole) / (6 * whole)) -ℤ pos (2 ^ 31)
+    let sum =
+      left * left * left * lifted (third_at thirds 0)
+      + 3 * left * left * step * lifted (third_at thirds 1)
+      + 3 * left * step * step * lifted (third_at thirds 2)
+      + step * step * step * lifted (third_at thirds 3) in
+    let whole = count * count * count in pos ((2 * sum + 3 * whole) / (6 * whole)) -ℤ pos (2 ^ 31)
 
 abbrev pub at_both : (across down : List ℤ) (step count : ℕ) → ℤ × ℤ
 at_both across down step count = (curve_at across step count, curve_at down step count)
@@ -165,8 +167,7 @@ run left right y i j = (leb_ℤ left i && leb_ℤ i right) && eqb_ℤ j y
 -- How far an ellipse reaches to each side, `distance` rows away from its centre.
 abbrev pub Reaches : (radii : ℤ × ℤ) (distance : ℕ) → Option ℤ → Type 0
 Reaches radii distance (some half) =
-    (width height reach : ℕ)
-    × (radii ≡ (pos width, pos height))
+    (width height reach : ℕ) × (radii ≡ (pos width, pos height))
     × (half ≡ pos reach)
     × (reach ≤ width)
     × ((across : ℕ) → in_oval width height across distance ≡ leb across reach)
@@ -196,6 +197,4 @@ InThird third = (pos 0 ≤ℤ third +ℤ pos (3 * 2 ^ 31)) × (third +ℤ pos 3 
 
 abbrev pub InThirds : List ℤ → Type 0
 InThirds thirds =
-    (length thirds ≡ 4)
-    × ((i : ℕ) (third : ℤ) → get_elem? thirds i ≡ some third
-        → InThird third)
+    (length thirds ≡ 4) × ((i : ℕ) (third : ℤ) → get_elem? thirds i ≡ some third → InThird third)

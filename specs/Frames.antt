@@ -1,6 +1,6 @@
 -- Pictures of colours and frames of cells. A reader has to trust this file, as well as `Lib.antt`.
 
-from Prim.Native.Nat use suc, zero, ℕ, bit_or, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use bit_or, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.raisedot.specs use Image, symbol
 from Rattle.raisedot.types use colour-Rgb, frame-Cell
 from RattleIntegers.Integer use eqb_ℤ, negsuc, pos, ℤ, ◌+ℤ◌
@@ -100,7 +100,10 @@ has_dot it column row = not (eqb (symbol_at it column row) 0x2800)
 abbrev pub IsTopmost : List Image → (column row : ℕ) → Option ℕ → Type 0
 IsTopmost layers column row (some found) =
     ((it : Image) × (get_elem? layers found ≡ some it) × (has_dot it column row ≡ true))
-    × ((i : ℕ) (it : Image) → found < i → get_elem? layers i ≡ some it → has_dot it column row ≡ false)
+    × ((i : ℕ) (it : Image)
+        → found < i
+        → get_elem? layers i ≡ some it
+        → has_dot it column row ≡ false)
 IsTopmost layers column row none =
     (i : ℕ) (it : Image) → get_elem? layers i ≡ some it → has_dot it column row ≡ false
 
@@ -122,9 +125,8 @@ abbrev pub cell_at : Grid → (column row : ℕ) → frame-Cell
 cell_at it column row = cond (on_frame it column row) (it.cell column row) empty
 
 -- The size stays, and each cell of the frame where `is_there` gets a new value.
-abbrev pub Changes : (is_there : (column row : ℕ) → Bool)
-    → (new : (column row : ℕ) → frame-Cell)
-    → (before after : Grid)
+abbrev pub Changes :
+    (is_there : (column row : ℕ) → Bool) (new : (column row : ℕ) → frame-Cell) (before after : Grid)
     → Type 0
 Changes is_there new before after =
     (before.columns ≡ after.columns)
@@ -138,7 +140,8 @@ abbrev pub Puts : (column row : ℕ) → frame-Cell → (before after : Grid) �
 Puts column row cell = Changes (λ i j. eqb i column && eqb j row) λ _ _. cell
 
 -- One symbol for each cell from `column` on.
-abbrev pub Writes : (column row : ℕ) (symbols : List ℕ) (ink : Option Colour) (before after : Grid) → Type 0
+abbrev pub Writes :
+    (column row : ℕ) (symbols : List ℕ) (ink : Option Colour) (before after : Grid) → Type 0
 Writes column row symbols ink before =
     Changes (λ i j. eqb j row && (leb column i && ltb (i - column) (length symbols)))
       (λ i j. record {
@@ -151,9 +154,10 @@ Writes column row symbols ink before =
 -- The dots of both, or only the new ones over a symbol that is no Braille.
 abbrev pub joined : (below dots : ℕ) → ℕ
 joined below dots =
-    cond (leb 0x2800 below && leb below 0x28ff) (0x2800 + bit_or (below % 0x100) (dots % 0x100)) dots
+    cond (leb 0x2800 below && leb below 0x28ff) (0x2800 + bit_or (below % 0x100) (dots % 0x100))
+      dots
 
-abbrev pub Lays : Image → (ink : Option Colour) → (before after : Grid) → Type 0
+abbrev pub Lays : Image → (ink : Option Colour) (before after : Grid) → Type 0
 Lays canvas ink before =
     Changes (has_dot canvas)
       (λ i j. record {
@@ -168,10 +172,8 @@ abbrev pub Tints : (before after : Grid) → Type 0
 Tints before after =
     (before.columns ≡ after.columns)
     × (before.rows ≡ after.rows)
-    × ((column row : ℕ)
-        → (cell_at after column row).symbol ≡ (cell_at before column row).symbol)
-    × ((column row : ℕ)
-        → (cell_at after column row).paper ≡ (cell_at before column row).paper)
+    × ((column row : ℕ) → (cell_at after column row).symbol ≡ (cell_at before column row).symbol)
+    × ((column row : ℕ) → (cell_at after column row).paper ≡ (cell_at before column row).paper)
 
 abbrev pub Pastes : (column row : ℕ) → Grid → (before after : Grid) → Type 0
 Pastes column row other =
