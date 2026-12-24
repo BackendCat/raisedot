@@ -1,0 +1,126 @@
+//! Pictures in true pixels, for terminals that know kitty's graphics protocol
+//! (https://sw.kovidgoyal.net/kitty/graphics-protocol).
+
+#![targets("x86_64-linux")]
+#![total]
+
+#[cfg(test)]
+mod tests;
+
+use raisedot::{Picture, Rgb};
+
+/// Asks the terminal whether it knows the protocol. It answers with a graphics sequence that says `OK`, or not at all.
+pub const QUESTION: &str = "\x1b_Gi=9,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\";
+
+/// Ends an image that was cut off on its way, wherever that was. Without one it does nothing.
+pub const BREAK_OFF: &str = "\x1b\\\x1b_Gm=0,q=2;\x1b\\";
+
+/// The first number of ours. The terminal knows images by number, and other programs may have some there too.
+const OURS: u32 = 0x5244_0000;
+
+/// The protocol allows no longer pieces.
+const PIECE: usize = 4096;
+
+/// Shows images one after another in the same place. An image stays until the next one is there, so nothing flickers.
+#[derive(Clone, Copy)]
+pub struct Projector {
+    slot: u16,
+    is_second: bool,
+}
+
+impl Projector {
+    /// Projectors with different slots show their images side by side, and none touches another's.
+    pub fn new(slot: u16) -> Projector {
+        Projector { slot, is_second: false }
+    }
+
+    /// The text that takes this projector's image away.
+    pub fn remove(&self) -> String {
+        let mut text = removed(self.number(false));
+        text.push_str(&removed(self.number(true)));
+        text
+    }
+
+    /// The two images of a slot take turns.
+    fn number(&self, is_second: bool) -> String {
+        (OURS + 2 * self.slot as u32 + is_second as u32).to_string()
+    }
+
+    /// The text that stretches a picture over this many cells from the cursor on, and leaves the cursor where it is. A picture
+    /// without pixels shows nothing.
+    pub fn show(&mut self, picture: &Picture, columns: u16, rows: u16) -> String {
+        if picture.width() == 0 || picture.height() == 0 {
+            return self.remove();
+        }
+
+        let this = self.number(self.is_second);
+        self.is_second = !self.is_second;
+
+        let encoded = encoded(picture);
+        let mut text = String::new();
+        let mut rest = encoded.as_str();
+        let mut is_first = true;
+        // Each piece but the last takes 4,096 characters, so there are at most this many.
+        for _ in 0..encoded.len() / PIECE + 1 {
+            let (piece, after) = rest.split_at_checked(PIECE).unwrap_or((rest, ""));
+            text.push_str("\x1b_G");
+            if is_first {
+                text.push_str("a=T,f=24,q=2,C=1,i=");
+                text.push_str(&this);
+                for (key, number) in [
+                    (",s=", picture.width() as u32),
+                    (",v=", picture.height() as u32),
+                    (",c=", columns as u32),
+                    (",r=", rows as u32),
+                ] {
+                    text.push_str(key);
+                    text.push_str(&number.to_string());
+                }
+                text.push(',');
+            }
+            text.push_str(if after.is_empty() { "m=0;" } else { "m=1;" });
+            text.push_str(piece);
+            text.push_str("\x1b\\");
+            if after.is_empty() {
+                break;
+            }
+            rest = after;
+            is_first = false;
+        }
+        text.push_str(&removed(self.number(self.is_second)));
+        text
+    }
+}
+
+fn removed(number: String) -> String {
+    let mut text = String::from("\x1b_Ga=d,d=I,q=2,i=");
+    text.push_str(&number);
+    text.push_str("\x1b\\");
+    text
+}
+
+/// The pixels as RFC 4648 writes bytes: four letters for the three bytes of each.
+fn encoded(picture: &Picture) -> String {
+    let mut text = String::new();
+    for y in 0..picture.height() {
+        for x in 0..picture.width() {
+            let Rgb { red, green, blue } = picture.at(x, y);
+            text.push(letter(red >> 2));
+            text.push(letter((red & 3) << 4 | green >> 4));
+            text.push(letter((green & 15) << 2 | blue >> 6));
+            text.push(letter(blue & 63));
+        }
+    }
+    text
+}
+
+fn letter(six_bits: u8) -> char {
+    let byte = match six_bits {
+        0..=25 => b'A' + six_bits,
+        26..=51 => b'a' + (six_bits - 26),
+        52..=61 => b'0' + (six_bits - 52),
+        62 => b'+',
+        _ => b'/',
+    };
+    byte as char
+}

@@ -75,12 +75,12 @@ bazel_setup() {
 step_proved() {
   bazel_setup || return $?
   cd "$home" || return 1
-  $bazel build $label//:raisedot $label//solid $label//tests/app $label//tests/demo $label//examples/... || return 1
-  $bazel test $label//tests/... $label//solid/... || return 1
+  $bazel build $label//:raisedot $label//solid $label//pixels $label//tests/app $label//tests/demo $label//examples/... || return 1
+  $bazel test $label//tests/... $label//solid/... $label//pixels/... || return 1
   bin=$($bazel info bazel-bin)/$out
   "$bin/tests/app/app" || { echo "the test program exited with $?"; return 1; }
   "$bin/tests/demo/demo" | cmp - "$repo/tests/demo/expected.txt" || return 1
-  for example in clock framed hello looks moving prove; do
+  for example in clock framed hello looks moving prove shader; do
     "$bin/examples/$example/$example" | cmp - "$repo/examples/$example/expected.txt" || return 1
   done
 }

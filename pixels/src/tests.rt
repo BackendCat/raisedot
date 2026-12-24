@@ -1,0 +1,52 @@
+use crate::{Projector, encoded};
+use raisedot::{Picture, Rgb};
+
+#[test]
+#[partial]
+fn pixels_are_spelled_as_the_standard_says() {
+    let mut picture = Picture::new(2, 1, Rgb::BLACK);
+    picture.put(0, 0, Rgb::new(b'f', b'o', b'o'));
+    picture.put(1, 0, Rgb::new(0xfb, 0xff, 0xbf));
+
+    assert_eq!(encoded(&picture), "Zm9v+/+/");
+}
+
+#[test]
+#[partial]
+fn the_next_image_comes_before_the_last_one_goes() {
+    let picture = Picture::new(1, 1, Rgb::BLACK);
+    let mut projector = Projector::new(0);
+
+    assert_eq!(
+        projector.show(&picture, 4, 2),
+        "\x1b_Ga=T,f=24,q=2,C=1,i=1380188160,s=1,v=1,c=4,r=2,m=0;AAAA\x1b\\\x1b_Ga=d,d=I,q=2,i=1380188161\x1b\\"
+    );
+    assert!(projector.show(&picture, 4, 2).starts_with("\x1b_Ga=T,f=24,q=2,C=1,i=1380188161,"));
+}
+
+#[test]
+#[partial]
+fn a_large_image_goes_in_pieces() {
+    let text = Projector::new(0).show(&Picture::new(64, 32, Rgb::WHITE), 4, 2);
+
+    // 6,144 bytes are 8,192 letters: exactly two pieces.
+    assert_eq!(text.matches("m=1;").count(), 1);
+    assert_eq!(text.matches("m=0;").count(), 1);
+}
+
+#[test]
+#[partial]
+fn projectors_with_different_slots_share_no_image() {
+    let picture = Picture::new(1, 1, Rgb::BLACK);
+
+    assert_eq!(Projector::new(1).remove(), "\x1b_Ga=d,d=I,q=2,i=1380188162\x1b\\\x1b_Ga=d,d=I,q=2,i=1380188163\x1b\\");
+    assert!(Projector::new(1).show(&picture, 1, 1).contains("i=1380188162,"));
+}
+
+#[test]
+#[partial]
+fn an_empty_picture_leaves_no_image() {
+    let mut projector = Projector::new(0);
+
+    assert_eq!(projector.show(&Picture::new(0, 5, Rgb::BLACK), 4, 2), projector.remove());
+}
