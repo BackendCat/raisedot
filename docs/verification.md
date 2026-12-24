@@ -33,6 +33,11 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   has no proof here.
 - One pixel, one cell, and nothing else. `Picture::put`, `Frame::put`, `write`, `draw` and `paste` say which cells change, what
   they become, and that the others stay. `cropped` says where each pixel comes from.
+- Pixels from a stream are read inside their bytes. `RawPixels::fitted` has the clause `IsFitted`: it gives a picture just if every byte of every
+  pixel is there and rows do not overlap (`HasPixels`), for all lengths and sizes, and then of the size `fitted_size`. `Picture::fitted` has that
+  size too, and `fitted_fits` shows that it is within the one asked for. Every index in the code is a goal of its own, so no byte outside can be read.
+- A text from `one_column` has only characters of its table. Its clause says what becomes of each character; `all_one_column`: all of the result
+  are in the table. `one_column_stays`: a text that had only those is unchanged. `one_column_commands_nothing`: no control character is among them.
 - `topmost` finds the last canvas with a dot in the cell.
 - A difference is as good as a whole frame. `Screen::show` has the clause `Brings`: its text is a list of commands, and obeying
   them takes every terminal that has room to one that shows the next frame. If the frame before had the same size, the terminal
@@ -57,7 +62,7 @@ the same two calls, and `draw_then_toggle` and `toggle_then_draw` likewise. So t
 
 ## What the proofs rest on
 
-To know what is proved, read `specs/Lib.antt`, `specs/Shapes.antt`, `specs/Frames.antt`, `specs/Terminal.antt`,
+To know what is proved, read `specs/Lib.antt`, `specs/Shapes.antt`, `specs/Frames.antt`, `specs/Terminal.antt`, `specs/Columns.antt`,
 `specs/Allows.antt` and the clauses in `src/`. These are trusted, and so is the compiler. They rest on `encode_all`, the UTF-8 of Rattle's `core`; Rattle's integers; AnTT with its native numbers. The weight
 of each dot in a character is tied to Unicode by `tools/check-braille-names.py` and by ratatui's table (`tests/oracle`), and
 not by a proof.
@@ -70,11 +75,14 @@ Linux and for a proved build.
 stands behind it. Compare it with the documents of your terminal. This is what it assumes:
 
 - The whole text arrives, and in order.
-- Every character is one column wide. The library cannot see that; it depends on what you write.
+- Every character is one column wide. `write` does not check that; `one_column` is for texts that you do not know.
 - A new character takes the place of the old one, places are counted from the top left corner of the whole window, and
   colours of 24 bits are understood. This is how every terminal starts. A program that changed it, by insert mode or a
   scrolling region, has to change it back first.
 - Between two frames of one size, nothing else changes what the terminal shows. Otherwise call `forget`.
+
+`Screen::ENTER` and `Screen::LEAVE` are not among the eight commands. They need no place in the model: `ENTER` comes before a first frame,
+which is proved from any state of a terminal that has room for it, and `LEAVE` comes after the last.
 
 Two things have no promised effect in the model, since terminals differ there: a command that leaves the terminal, and one more
 character after the last column. The proof shows that `show` sends neither.
@@ -82,7 +90,10 @@ character after the last column. The proof shows that `show` sends neither.
 These calls have no clause, or one about the size only. They are proved to return and not to panic, and tested otherwise:
 
 - `Frame::blocks`, `dots` and `ascii`: how close the look is to the picture;
-- `Picture::scaled`, `fitted`, `from_rgba` and the colour that `tint` picks: averages of light;
+- the colours of `Picture::scaled`, `Picture::fitted`, `RawPixels::fitted` and `tint`: averages of light, all computed by one function, `average` in
+  `src/light.rt`. The tests compare it with the definition, pixel by pixel, and `RawPixels::fitted` with the way through a whole picture. One planted
+  bug reads rows without their gaps: that stays inside the bytes, so the proofs accept it, and the tests do not;
+- `Picture::from_rgba`;
 - `Frame::render` and `Frame::text`: the text for printing. That of `render` is made by the same functions as that of `show`.
 
 The crate `solid` is proved safe in memory and nothing more: it may panic, and its geometry is tested. The crate `pixels` is
@@ -185,11 +196,11 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 |---|---|---|
 | `docs` | the documents show the examples as they are, and the picture in the README is what `examples/evening` prints | `python3` |
 | `rules` | no build rule turns proofs off, except `tests/plain`, which is run and not proved | `grep` |
-| `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
-| `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures and frames, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
+| `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, `Columns`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
+| `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures, frames and streams, the demo; the 256 Braille names; the table of `one_column` against Unicode's data (`tools/check-columns.py`); `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
 | `proved` | the proved build of the library, `solid`, `pixels`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/... //pixels/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` and `pixels` on the Rattle build | the compiler, Bazel |
-| `refused` | each of the 22 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
+| `refused` | 28 planted bugs in `tests/refused` are refused by the proved build where `expected.txt` says; two more build and are caught by the tests that run the code | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in
 `.cache/upstream/antt/target/release/`), `BAZEL` (the Bazel command) and `RATTLE_WORKSPACE` (another Bazel workspace that depends on

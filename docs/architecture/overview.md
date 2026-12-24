@@ -17,6 +17,8 @@ for picture in pictures {
 }
 ```
 
+A frame of a film that already lies in memory needs no `Picture` of the full size: `RawPixels::fitted` makes the small one from its bytes.
+
 This is also why everything inside can be proved. What raisedot returns depends only on what it was given.
 
 ## The parts
@@ -46,7 +48,7 @@ Why there are four and not one:
 
 | Folder | |
 |---|---|
-| `src/` | the code: one file for each family of shapes, and `picture`, `blocks`, `looks`, `frame`, `screen` |
+| `src/` | the code: one file for each family of shapes, and `picture`, `raw`, `light`, `blocks`, `looks`, `frame`, `screen`, `columns` |
 | `solid/` | a crate for itself: models, camera, light, triangles, and the lines of a drawing |
 | `pixels/` | a crate for itself: a picture as true pixels, in the protocol of kitty |
 | `specs/` | what the calls promise. Read these to know what is proved |

@@ -66,7 +66,7 @@ bazel_dep(name = "raisedot")
 git_override(
     module_name = "raisedot",
     remote = "https://github.com/BackendCat/raisedot.git",
-    tag = "v0.2.0",
+    tag = "v0.3.0",
 )
 
 bazel_dep(name = "rattle")
@@ -129,56 +129,46 @@ A look is one function from a `Picture` to what shows it. [`examples/looks`](exa
 | Lines | `view.lines(&model, camera)` of the crate `solid` | The outline and sharp edges of a model, for `Canvas::line` |
 | True pixels | `Projector::show(&picture, columns, rows)` of the crate `pixels` | Everything, in terminals that know [kitty's images](https://sw.kovidgoyal.net/kitty/graphics-protocol/) |
 
-A picture comes from bytes, or from a rule: `Picture::from_fn` asks for the colour of each pixel, which makes it a shader. [`examples/shader`](examples/shader) moves one.
+`Picture::from_fn` asks a rule for the colour of each pixel, which makes it a shader. [`examples/shader`](examples/shader) moves one.
 
-Three crates, each usable alone: `@raisedot` for cells, `@raisedot//solid` for a `Picture` of a triangle model as seen by a camera, and `@raisedot//pixels`.
+Three crates, each usable alone: `@raisedot` for cells, `@raisedot//solid` for a `Picture` of a triangle model, and `@raisedot//pixels`.
 
 ## Moving pictures
 
 ```rust
 let mut screen = Screen::new();
+print!("{}", Screen::ENTER);
 for frame in frames {
     print!("{}", screen.show(frame));
     // Flush, then wait for the next frame.
 }
+print!("{}", Screen::LEAVE);
 ```
 
-The first `show` returns the whole frame, each later one only the cells that changed.
+The first `show` returns the whole frame, each later one only the cells that changed. In [`examples/moving`](examples/moving), 32 frames take **2.5 kB**.
 
-**A whole frame clears the whole display first.** So print `\x1b[?1049h` at the start, which gives your program a screen of its own, and `\x1b[?1049l` at the end, which brings the old one back. For a few lines among others, such as a progress bar, print `frame.render()` instead.
+**A whole frame clears the whole display first.** So `ENTER` gives your program a screen of its own and hides the cursor, and `LEAVE` brings back the old one and the cursor. Ctrl+C ends a program before `LEAVE`, unless it waits for the signal, as [`examples/stream`](examples/stream) does. For a progress bar among other lines, print `frame.render()` instead.
 
-Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, at Ctrl+L, and at every change of the window's size. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take **2.4 kB**.
+Skip pictures as you like, but send every text that `show` returned. After `screen.forget()` the next frame is whole again. Call it when a text was not sent, when another program wrote to the terminal, at Ctrl+L, and at a new window size.
 
-## In a TUI
+## Films
 
-A TUI library sends the changes itself, so `Screen` has no place there. A widget is a loop that copies cells. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
+`RawPixels` describes pixels in your memory, and `fitted` makes a small picture without copying them all:
 
 ```rust
-struct Drawing<'a>(&'a Frame);
-
-impl Widget for Drawing<'_> {
-    fn render(self, area: Rect, buffer: &mut Buffer) {
-        let colour = |colour: Option<Rgb>| colour.map_or(Color::Reset, |it| Color::Rgb(it.red, it.green, it.blue));
-        for row in 0..area.height.min(self.0.rows()) {
-            for column in 0..area.width.min(self.0.columns()) {
-                let cell = self.0.at(column, row);
-                buffer[(area.x + column, area.y + row)]
-                    .set_char(cell.symbol)
-                    .set_fg(colour(cell.ink))
-                    .set_bg(colour(cell.paper));
-            }
-        }
-    }
+let film = RawPixels { bytes: &bytes, width: 1920, height: 1080, row_bytes: 3 * 1920, format: PixelFormat::Rgb };
+if let Some(picture) = film.fitted(240, 160) {
+    print!("{}", screen.show(Frame::blocks(&picture)));
 }
 ```
 
-In what `at` gives, a control character has become a mark, so no text can send commands through the widget.
+`None` means that the lengths do not fit. The orders are `Rgb`, `Bgr`, `Rgba` and `Bgra`, and `row_bytes` may leave a gap after each row. All three steps take **4 ms** on a laptop with a Core Ultra 9 285H. [`examples/stream`](examples/stream) plays what `ffmpeg` writes.
 
 ## What it does not do, and who does
 
-- **Windows, keys and the mouse:** a TUI library, such as [`lib/tui`](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui) with [`lib/crossterm`](https://github.com/johnpyp/rattle-libs/tree/main/lib/crossterm) in rattle-libs.
-- **Image files and video:** a decoder. `ffmpeg` turns nearly everything into plain pixels, and a video is a loop over pictures.
-- **Time, easing and the terminal's modes:** your program.
+- **Windows, keys and the mouse:** a TUI library, such as [`lib/tui`](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui) with [`lib/crossterm`](https://github.com/johnpyp/rattle-libs/tree/main/lib/crossterm) in rattle-libs. [A short widget](docs/api.md#a-widget-for-a-tui) copies a `Frame` into it, without `Screen`.
+- **Image files and video:** a decoder. `ffmpeg` turns nearly everything into plain pixels.
+- **Time, easing and raw mode:** your program.
 
 ## Guarantees
 
@@ -187,6 +177,7 @@ In a build with proofs, the compiler has checked these for every input, not for 
 - Every call returns, and none panics.
 - Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
+- `RawPixels` reads nothing outside its bytes. Lengths that do not fit give `None`.
 - After the text of `show`, a terminal with room for the frame shows it. No control character of yours gets through.
 
 A proof compares the code with a written description: here `Lib`, `Shapes`, `Frames`, and `Terminal` in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
@@ -195,7 +186,7 @@ A proof compares the code with a written description: here `Lib`, `Shapes`, `Fra
 
 - How well a look resembles its picture is tested, not proved. `solid` and `pixels` are proved safe in memory, and `pixels` also to return.
 - No sixel images, and no octants, the finer blocks of Unicode 16, which few fonts have yet.
-- Each character has to be one column wide. Most Chinese characters and emoji are two, and shift the rest of their row.
+- Each character has to be one column wide. Most Chinese characters and emoji are two, and shift their row. `one_column(title)` spells them by number: `\u{6e56}`.
 - Colours are 24-bit, with no fallback for terminals of 256 colours.
 - The promise of `show` is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
 - `Canvas::push_row` has a condition, `row < canvas.rows()`. A build with proofs refuses a caller that could break it.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+Programs written for 0.2 build and print the same.
+
+- `RawPixels` and `PixelFormat`: a small picture straight from the bytes of a film's frame, in four orders and with gaps between rows. A frame of 1920 x 1080 takes a third of the time that `from_rgba` and `fitted` took in 0.2.
+- `Screen::ENTER` and `Screen::LEAVE`: the texts for a screen of its own and a hidden cursor.
+- `one_column(text)`: a text in characters that take one column each, for titles from outside.
+- `Picture::fitted` now promises the size of its result.
+- `Screen::show` takes half the time, since it writes numbers straight into the text. `Picture::scaled` and `fitted` are faster too.
+- The documents say that every text of `show` has to be sent, or `forget` be called.
+- New example `stream`, which plays what `ffmpeg` writes. `moving` and `shader` run on a screen of their own.
+
 ## 0.2.0
 
 Programs written for 0.1 build and print the same.

@@ -133,12 +133,43 @@ the layer found has a dot in that cell, and no later one has. `None` means that 
 | `put(x, y, colour)` | `(&mut self, i32, i32, Rgb)` | `Paints x y colour self.old self.new` |
 | `cropped(left, top, width, height)` | `(&self, i32, i32, u16, u16) -> Picture` | `IsCropped self.now left top width height result` |
 | `scaled(width, height)` | `(&self, u16, u16) -> Picture` | the size only. A pixel is the average light of what it covers, where a pixel covered in part counts for that part |
-| `fitted(width, height)` | the same | none, tested. The largest size of the same shape within these, where a side has one pixel at least. Empty if one of the four sides is 0 |
+| `fitted(width, height)` | the same | `(result.width, result.height) ≡ fitted_size self.now.width self.now.height width height`. The largest size of the same shape within these, where a side has one pixel at least. Empty if one of the four sides is 0 |
+
+`fitted_fits` in `Lemmas.Fitting` shows that a `fitted_size` is within the size that was asked for.
+
+## RawPixels: pixels in your memory
+
+For the frames of a film, or an image that a decoder left in its own memory. All fields are public:
+
+```rust
+RawPixels { bytes: &bytes, width: 1920, height: 1080, row_bytes: 3 * 1920, format: PixelFormat::Rgb }
+```
+
+| Name | Types | Meaning |
+|---|---|---|
+| `bytes` | `&[u8]` | The rows, from the top one down. The last row may end with its last pixel |
+| `width`, `height` | `u16` | The size in pixels |
+| `row_bytes` | `usize` | From the start of a row to the start of the next: `width * format.bytes()` if there is no gap |
+| `format` | `PixelFormat` | `Rgb`, `Bgr`, `Rgba { behind }` or `Bgra { behind }`, by the order of the bytes. The fourth byte is how opaque the pixel is, and `behind` is the colour that shows through |
+| `format.bytes()` | `PixelFormat -> usize` | `result ≡ bytes_of self`: 3 or 4 |
+| `fitted(width, height)` | `(&self, u16, u16) -> Option<Picture>` | `IsFitted (HasPixels ..) .. result` |
+
+`HasPixels` says that rows do not overlap and that every byte of every pixel is one of `bytes`. `IsFitted` says that there is a picture just if
+`HasPixels` holds, and that its size is the `fitted_size`. Its colours are the ones that `Picture::from_rgba(..)` and then `fitted` give, to the bit: tested.
+
+Some programs write a fourth byte that means nothing, such as `bgr0` in ffmpeg. It is 0, so all of the picture would be `behind`: ask for `bgr24`.
 
 ## Frame: what the terminal should show
 
 `Cell { symbol: char, ink: Option<Rgb>, paper: Option<Rgb> }`; `None` is the terminal's own colour, and `Cell::EMPTY` is a space.
 A symbol has to be one column wide.
+
+`one_column(text: &str) -> String` makes a text from outside, such as a title, safe for `write`. Latin, Greek and Cyrillic letters and the signs that
+names have stay. Every other character is spelled by its number, `\u{6e56}`: control characters, those that are two columns wide or none, and those that
+are not in its table, such as arrows. Its clause is `result ≡ encode_all (in_columns symbols)`, where `text.now ≡ encode_all symbols`; `in_columns` is in
+`specs/Columns.antt`. Unicode leaves the width of some characters open, such as Cyrillic letters. A terminal that is set to show those in two columns does so.
+
+For a file's name, which may not be UTF-8: `one_column(&String::from_utf8_lossy(bytes))`.
 
 | Call | Types | Clauses |
 |---|---|---|
@@ -165,10 +196,45 @@ A symbol has to be one column wide.
 `Brings` is in `specs/Terminal.antt`: `self.new` is the new frame, and the text takes every terminal that has room for the frame
 to one that shows it. If `self.old` is a frame of the same size, the terminal has to show that one before.
 
+`Screen::ENTER` and `Screen::LEAVE` are texts to send before the first frame and after the last one. `ENTER` gives the program a screen of
+its own (mode 1049) and hides the cursor. `LEAVE` undoes both, after it has ended a frame that was cut off. What the terminal does with these two is
+no part of the model, and `Brings` does not need it: the first frame, or the first after `forget`, asks nothing of the terminal but room. So send
+`ENTER` before such a frame, not between two others.
+
+`LEAVE` has to be sent on every way out. Ctrl+C ends a program at once, unless it takes the signal itself: `examples/stream` has a thread that waits for it.
+
+If you skip a frame, do not call `show` for it. Every text that `show` returned has to reach the terminal, or else call `forget`: the next
+difference is made against the last frame that it was given.
+
 A `Screen` owns the whole display. A frame that is sent whole starts by clearing all of it, also outside the frame, and even an
 empty one does. The text ends with plain colours. It is held together by synchronized output (mode 2026), which it turns on and
-off again, and it sets no other mode: entering another screen and hiding the cursor are up to you. A program that draws in a part
+off again, and `show` sets no other mode. A program that draws in a part
 of the display, such as a widget in a TUI, takes the cells from the `Frame` with `at` and needs no `Screen`.
+
+## A widget for a TUI
+
+A TUI library sends the changes itself, so `Screen` has no place there. A widget is a loop that copies the cells of a `Frame`. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
+
+```rust
+struct Drawing<'a>(&'a Frame);
+
+impl Widget for Drawing<'_> {
+    fn render(self, area: Rect, buffer: &mut Buffer) {
+        let colour = |colour: Option<Rgb>| colour.map_or(Color::Reset, |it| Color::Rgb(it.red, it.green, it.blue));
+        for row in 0..area.height.min(self.0.rows()) {
+            for column in 0..area.width.min(self.0.columns()) {
+                let cell = self.0.at(column, row);
+                buffer[(area.x + column, area.y + row)]
+                    .set_char(cell.symbol)
+                    .set_fg(colour(cell.ink))
+                    .set_bg(colour(cell.paper));
+            }
+        }
+    }
+}
+```
+
+In what `at` gives, a control character has become a mark, so no text can send commands through the widget.
 
 ## Lemmas for callers
 
@@ -187,6 +253,8 @@ when a goal stays open.
 
 | Module | Names |
 |---|---|
+| `Lemmas.Columns` | `all_one_column`, `one_column_stays`, `one_column_commands_nothing` |
+| `Lemmas.Fitting` | `fitted_fits` |
 | `Lemmas.Drawing` | `draws_commute`, `draws_again`, `drawn_off_canvas`, `line_off_canvas`, `merge_draws`, `merge_joins`, `flip_back` |
 | `Lemmas.Lines` | `near_line`, `near_line_down`, `no_gap_line`, `no_gap_line_down`, `has_ends`, `none_past_ends`, `one_per_step`, `some_per_step`, `either_way` |
 | `Lemmas.Text` | `text_length`, `text_shows_all`, `dot_in_text`, `symbol_is_dots` |
