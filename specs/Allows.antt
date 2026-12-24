@@ -27,5 +27,7 @@ allowances = [
   ("picture::impl-Picture::new", allocations),
   ("picture::impl-Picture::scaled", allocations),
   ("picture::Picture::impl-Drop", fallible_allocations),
+  ("raw::impl-RawPixels::fitted", allocations),
+  ("raw::impl-crate-fmt-Debug-for-PixelFormat", unrestricted),
   ("screen", allocations),
 ]

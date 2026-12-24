@@ -9,7 +9,7 @@ from Rattle.raisedot.crate.given use
     impl-Canvas-push_row-given, impl-Canvas-render-given, line-impl-Canvas-line-given,
     looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
     picture-impl-Picture-from_fn-given, picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
-    polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
+    raw-impl-RawPixels-fitted-given, polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
     screen-impl-Screen-show-given, screen-impl-Screen-shows_all-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
     shape-impl-Canvas-span_around-given, topmost-given
@@ -122,6 +122,12 @@ abbrev pub picture-impl-Picture-scaled {𝓁} : picture-impl-Picture-scaled-give
 picture-impl-Picture-scaled = record {
   loop-y = λ now. (now.scaled.width ≡ now.args.width) × (now.scaled.height ≡ now.args.height);
   loop-x = λ now. (now.scaled.width ≡ now.args.width) × (now.scaled.height ≡ now.args.height);
+}
+
+abbrev pub raw-impl-RawPixels-fitted {𝓁} : raw-impl-RawPixels-fitted-given {𝓁, _}
+raw-impl-RawPixels-fitted = record {
+  loop-y = λ now. (now.picture.width ≡ now.width) × (now.picture.height ≡ now.height);
+  loop-x = λ now. (now.picture.width ≡ now.width) × (now.picture.height ≡ now.height);
 }
 
 -- ---- Frames

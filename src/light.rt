@@ -1,0 +1,103 @@
+//! Averages of light. Every picture in another size comes from here, whatever holds its pixels.
+
+use crate::Rgb;
+use crate::colour::{from_light, to_light};
+
+/// A stretch of a row or a column. It may start and end inside a pixel, so it is measured in parts of one.
+#[derive(Drop)]
+pub(crate) struct Span {
+    start: u32,
+    end: u32,
+    /// How many parts a pixel has.
+    parts: u32,
+    ghost divided: { 0 < parts },
+}
+
+impl Span {
+    /// From one pixel up to and without another.
+    pub(crate) fn whole(start: i32, end: i32) -> Span {
+        Span { start: start.max(0) as u32, end: end.max(0) as u32, parts: 1 }
+    }
+
+    /// What the pixel `i` of `count` covers among `size` old ones.
+    pub(crate) fn covered(i: u16, count: u16, size: u16) -> Span
+        requires { i < count }
+    {
+        Span { start: i as u32 * size as u32, end: (i as u32 + 1) * size as u32, parts: count as u32 }
+    }
+
+    /// The first pixel that it touches.
+    fn first(&self) -> u32 {
+        self.start / self.parts
+    }
+
+    /// The first pixel after it.
+    fn end(&self) -> u32 {
+        self.end.div_ceil(self.parts)
+    }
+
+    /// How many parts of this pixel it covers.
+    fn part(&self, pixel: u32) -> u64 {
+        let start = pixel as u64 * self.parts as u64;
+        let end = (pixel as u64 + 1) * self.parts as u64;
+        end.min(self.end as u64).saturating_sub(start.max(self.start as u64))
+    }
+}
+
+/// The average light of a rectangle in a picture of this size, whose colours `colour` gives by `x` and `y`. What lies off the
+/// picture does not count.
+pub(crate) fn average<F: Fn(u32, u32) -> Rgb + Drop>(across: &Span, down: &Span, width: u16, height: u16, colour: F) -> Rgb
+    requires { (x y : ℕ) → x < width → y < height → F-Fn.pre colour (x, y) }
+{
+    let (first, end) = (across.first(), across.end().min(width as u32));
+    let mut all = Light::NONE;
+    for y in down.first()..down.end().min(height as u32) {
+        let (mut row, mut inner) = (Light::NONE, Light::NONE);
+        for x in first..end {
+            // Only the ends can be covered in part. Weighing each pixel would take a third longer.
+            if x == first || x + 1 == end {
+                row.add(Light::of(colour(x, y)), across.part(x));
+            } else {
+                inner.add(Light::of(colour(x, y)), 1);
+            }
+        }
+        row.add(inner, across.parts as u64);
+        all.add(row, down.part(y));
+    }
+    all.average()
+}
+
+/// A sum of light, and of the parts of pixels that it came from. All parts together stay below 2^32, and the light of one
+/// below 2^16, so no sum here ever wraps.
+#[derive(Clone, Copy)]
+struct Light {
+    red: u64,
+    green: u64,
+    blue: u64,
+    parts: u64,
+}
+
+impl Light {
+    const NONE: Light = Light { red: 0, green: 0, blue: 0, parts: 0 };
+
+    fn of(colour: Rgb) -> Light {
+        let Rgb { red, green, blue } = colour;
+        Light { red: to_light(red) as u64, green: to_light(green) as u64, blue: to_light(blue) as u64, parts: 1 }
+    }
+
+    fn add(&mut self, other: Light, times: u64) {
+        self.red = self.red.wrapping_add(other.red.wrapping_mul(times));
+        self.green = self.green.wrapping_add(other.green.wrapping_mul(times));
+        self.blue = self.blue.wrapping_add(other.blue.wrapping_mul(times));
+        self.parts = self.parts.wrapping_add(other.parts.wrapping_mul(times));
+    }
+
+    /// Black if there is none.
+    fn average(self) -> Rgb {
+        if self.parts == 0 {
+            return Rgb::BLACK;
+        }
+        let stored = |light: u64| from_light((light / self.parts).min(255 * 255) as u32);
+        Rgb::new(stored(self.red), stored(self.green), stored(self.blue))
+    }
+}

@@ -1,0 +1,96 @@
+//! Pixels as other programs keep them, such as the frames of a film, and the way from them to a picture of the size to show.
+
+use crate::light::{Span, average};
+use crate::picture::fitted_size;
+use crate::{Picture, Rgb};
+
+ghost { from Rattle.raisedot.specs.Frames use HasPixels, IsFitted, bytes_of };
+
+/// The bytes of a pixel, in the order in which they come. What is not opaque shows `behind`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PixelFormat {
+    /// `rgb24` in ffmpeg.
+    Rgb,
+    Bgr,
+    /// The fourth byte is how opaque the pixel is.
+    Rgba { behind: Rgb },
+    Bgra { behind: Rgb },
+}
+
+impl PixelFormat {
+    /// How many bytes a pixel has.
+    pub fn bytes(self) -> usize
+        ensures { result ≡ bytes_of self }
+    {
+        match self {
+            PixelFormat::Rgb | PixelFormat::Bgr => 3,
+            PixelFormat::Rgba { .. } | PixelFormat::Bgra { .. } => 4,
+        }
+    }
+}
+
+/// Borrowed pixels, row by row from the top left. Making a picture from them copies nothing but what the picture has.
+#[derive(Clone, Copy)]
+pub struct RawPixels<'a> {
+    pub bytes: &'a [u8],
+    pub width: u16,
+    pub height: u16,
+    /// From the start of a row to the start of the next: `width * format.bytes()` if there are no gaps between them.
+    pub row_bytes: usize,
+    pub format: PixelFormat,
+}
+
+impl RawPixels<'_> {
+    /// The picture as large as it can be, in its own shape, within `width` x `height`: the same as `Picture::fitted` gives, without
+    /// a copy of all the pixels first. `None` if a pixel's bytes are not there, or if `row_bytes` is too few for a row.
+    pub fn fitted(&self, width: u16, height: u16) -> Option<Picture>
+        ensures { IsFitted (HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format)) self.now.width self.now.height width height result }
+    {
+        if !self.has_all() {
+            return None;
+        }
+
+        let (width, height) = fitted_size(self.width, self.height, width, height);
+        let mut picture = Picture::new(width, height, Rgb::BLACK);
+        for y in 0..height {
+            let down = Span::covered(y, height, self.height);
+            for x in 0..width {
+                let across = Span::covered(x, width, self.width);
+                let light = average(&across, &down, self.width, self.height, |x, y| self.at(x, y));
+                picture.put(x as i32, y as i32, light);
+            }
+        }
+        Some(picture)
+    }
+
+    /// The last row may end with its last pixel, without the gap after it.
+    fn has_all(&self) -> bool
+        ensures { result ≡ true ↔ HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format) }
+    {
+        let row = self.width as usize * self.format.bytes();
+        if row > self.row_bytes {
+            return false;
+        }
+        if self.width == 0 || self.height == 0 {
+            return true;
+        }
+        match self.row_bytes.checked_mul(self.height as usize - 1) {
+            Some(before) => before <= self.bytes.len() && row <= self.bytes.len() - before,
+            None => false,
+        }
+    }
+
+    fn at(&self, x: u32, y: u32) -> Rgb
+        requires has { HasPixels (length self.now.bytes.now) self.now.width self.now.height self.now.row_bytes (bytes_of self.now.format) }
+        requires inside { (x < self.now.width) × (y < self.now.height) }
+    {
+        let start = y as usize * self.row_bytes + x as usize * self.format.bytes();
+        let (first, green, last) = (self.bytes[start], self.bytes[start + 1], self.bytes[start + 2]);
+        match self.format {
+            PixelFormat::Rgb => Rgb::new(first, green, last),
+            PixelFormat::Bgr => Rgb::new(last, green, first),
+            PixelFormat::Rgba { behind } => Rgb::new(first, green, last).over(behind, self.bytes[start + 3]),
+            PixelFormat::Bgra { behind } => Rgb::new(last, green, first).over(behind, self.bytes[start + 3]),
+        }
+    }
+}

@@ -9,10 +9,12 @@ mod curve;
 mod dither;
 mod edit;
 mod frame;
+mod light;
 mod line;
 mod looks;
 mod picture;
 mod polygon;
+mod raw;
 mod screen;
 mod shape;
 
@@ -20,6 +22,7 @@ pub use colour::Rgb;
 pub use frame::{Cell, Frame};
 pub use looks::ASCII_RAMP;
 pub use picture::Picture;
+pub use raw::{PixelFormat, RawPixels};
 pub use screen::Screen;
 
 use std::marker::Model;

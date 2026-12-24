@@ -1,10 +1,10 @@
 //! Pictures in memory: a rectangle of colours that can be read, painted and scaled.
 
 use crate::Rgb;
-use crate::colour::{from_light, to_light};
+use crate::light::{Span, average};
 use std::marker::Model;
 
-ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, IsCropped, IsRuled, Paints, Pixels, even, pixel_at, pixels_of };
+ghost { from Rattle.raisedot.specs.Frames use HoldsPixel, IsCropped, IsRuled, Paints, Pixels, even, fitted_size, pixel_at, pixels_of };
 
 /// Sizes are in pixels. The pixel (0, 0) is at the top left, and `y` grows down.
 #[derive(Drop)]
@@ -54,11 +54,7 @@ impl Picture {
         let mut picture = Picture::new(width, height, behind);
         for i in 0..count {
             let opacity = bytes[4 * i + 3];
-            picture.pixels[i] = Rgb {
-                red: blend(bytes[4 * i], behind.red, opacity),
-                green: blend(bytes[4 * i + 1], behind.green, opacity),
-                blue: blend(bytes[4 * i + 2], behind.blue, opacity),
-            };
+            picture.pixels[i] = Rgb::new(bytes[4 * i], bytes[4 * i + 1], bytes[4 * i + 2]).over(behind, opacity);
         }
         Some(picture)
     }
@@ -130,18 +126,11 @@ impl Picture {
 
     /// The picture as large as it can be, in its own shape, within `width` x `height`. A side that would come out below one
     /// pixel is one. Without pixels here or there it is empty.
-    pub fn fitted(&self, width: u16, height: u16) -> Picture {
-        if self.width == 0 || self.height == 0 || width == 0 || height == 0 {
-            return Picture::new(0, 0, Rgb::BLACK);
-        }
-
-        let (own_width, own_height) = (self.width as u32, self.height as u32);
-        let (width, height) = (width as u32, height as u32);
-        if own_width * height <= width * own_height {
-            self.scaled(at_least_one(own_width * height / own_height), at_least_one(height))
-        } else {
-            self.scaled(at_least_one(width), at_least_one(own_height * width / own_width))
-        }
+    pub fn fitted(&self, width: u16, height: u16) -> Picture
+        ensures { (result.width, result.height) ≡ fitted_size self.now.width self.now.height width height }
+    {
+        let (width, height) = fitted_size(self.width, self.height, width, height);
+        self.scaled(width, height)
     }
 
     /// The average light from one pixel up to and without another. What lies off the picture does not count.
@@ -149,25 +138,8 @@ impl Picture {
         self.light(&Span::whole(start.0, end.0), &Span::whole(start.1, end.1))
     }
 
-    /// The average light of a rectangle, where what lies off the picture does not count.
     fn light(&self, across: &Span, down: &Span) -> Rgb {
-        let (mut red, mut green, mut blue, mut covered) = (0u64, 0u64, 0u64, 0u64);
-        for y in down.first()..down.end().min(self.height as u32) {
-            for x in across.first()..across.end().min(self.width as u32) {
-                let colour = self.at(x as i32, y as i32);
-                // All parts together stay below 2^32, and light below 2^16, so nothing is ever cut here.
-                let part = down.part(y).saturating_mul(across.part(x));
-                red = red.saturating_add(part.saturating_mul(to_light(colour.red) as u64));
-                green = green.saturating_add(part.saturating_mul(to_light(colour.green) as u64));
-                blue = blue.saturating_add(part.saturating_mul(to_light(colour.blue) as u64));
-                covered = covered.saturating_add(part);
-            }
-        }
-        if covered == 0 {
-            return Rgb::BLACK;
-        }
-
-        Rgb::new(stored(red / covered), stored(green / covered), stored(blue / covered))
+        average(across, down, self.width, self.height, |x, y| self.at(x as i32, y as i32))
     }
 
     /// The pixel's index, if it is on the picture. The only place that clips a pixel.
@@ -181,56 +153,19 @@ impl Picture {
     }
 }
 
-/// A stretch of a row or a column. It may start and end inside a pixel, so it is measured in parts of one.
-#[derive(Drop)]
-struct Span {
-    start: u32,
-    end: u32,
-    /// How many parts a pixel has.
-    parts: u32,
-    ghost divided: { 0 < parts },
-}
-
-impl Span {
-    /// From one pixel up to and without another.
-    fn whole(start: i32, end: i32) -> Span {
-        Span { start: start.max(0) as u32, end: end.max(0) as u32, parts: 1 }
+/// The largest size of this shape within `width` x `height`.
+pub(crate) fn fitted_size(own_width: u16, own_height: u16, width: u16, height: u16) -> (u16, u16)
+    ensures { result ≡ fitted_size own_width own_height width height }
+{
+    if own_width == 0 || own_height == 0 || width == 0 || height == 0 {
+        return (0, 0);
     }
 
-    /// What the pixel `i` of `count` covers among `size` old ones.
-    fn covered(i: u16, count: u16, size: u16) -> Span
-        requires { i < count }
-    {
-        Span { start: i as u32 * size as u32, end: (i as u32 + 1) * size as u32, parts: count as u32 }
+    let across = own_width as u32 * height as u32;
+    let down = own_height as u32 * width as u32;
+    if across <= down {
+        ((across / own_height as u32).max(1) as u16, height)
+    } else {
+        (width, (down / own_width as u32).max(1) as u16)
     }
-
-    /// The first pixel that it touches.
-    fn first(&self) -> u32 {
-        self.start / self.parts
-    }
-
-    /// The first pixel after it.
-    fn end(&self) -> u32 {
-        self.end.div_ceil(self.parts)
-    }
-
-    /// How many parts of this pixel it covers.
-    fn part(&self, pixel: u32) -> u64 {
-        let start = pixel as u64 * self.parts as u64;
-        let end = (pixel as u64 + 1) * self.parts as u64;
-        end.min(self.end as u64).saturating_sub(start.max(self.start as u64))
-    }
-}
-
-fn stored(light: u64) -> u8 {
-    from_light(light.min(255 * 255) as u32)
-}
-
-fn at_least_one(size: u32) -> u16 {
-    size.max(1).min(65535) as u16
-}
-
-fn blend(front: u8, behind: u8, opacity: u8) -> u8 {
-    let mixed = front as u32 * opacity as u32 + behind as u32 * (255 - opacity as u32);
-    (mixed / 255) as u8
 }
