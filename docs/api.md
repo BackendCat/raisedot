@@ -1,0 +1,132 @@
+# raisedot: calls, clauses and names for proofs
+
+Every public call of `Canvas` with its types and its clauses, the names of the specification, and the lemmas for callers.
+The clauses are the ones in `src/`; the definitions they use are in `specs/Lib.antt`.
+
+## Set up a project that proves its own functions
+
+`MODULE.bazel` and `BUILD.bazel` are in the [README](../README.md#install). Put these four lines in `proofs/Lib.antt`
+of your project. They turn on Rattle's default tactic, which tries every goal of your code:
+
+```antt
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+```
+
+Without that file, the build stops with ``error: `framed` has goals that proofs/ doesn't answer``, then lists each goal, for
+example `goal push_row-requires` or `goal overflow_sub-height`. The message ends with "put this line in proofs/Lib.antt",
+the last line of the file above; the other three are the file's head. A program that has no goal builds without the file.
+
+## Prove your own function
+
+[`examples/prove`](../examples/prove) is a program with two functions of this kind, built and run in the checks:
+
+```rust
+//! Two functions with clauses of their own, proved against the canvas's specification.
+
+#![targets("x86_64-linux")]
+
+use raisedot::Canvas;
+
+ghost { from Rattle.raisedot.specs use lit_at, on_canvas };
+
+/// Lights the top left dot, and says so in the terms of the specification.
+fn mark_corner(canvas: &mut Canvas)
+    requires { on_canvas canvas.old 0 0 ≡ true }
+    ensures { lit_at canvas.new (pos 0) (pos 0) ≡ true }
+{
+    canvas.set(0, 0);
+}
+
+/// Shows and hides a cursor: the picture is as it was.
+fn blink(canvas: &mut Canvas, x: i32, y: i32)
+    ensures { canvas.new ≡ canvas.old }
+{
+    canvas.toggle(x, y);
+    canvas.toggle(x, y);
+}
+
+#[unconfined]
+fn main() {
+    let mut canvas = Canvas::new(1, 1);
+    mark_corner(&mut canvas);
+    blink(&mut canvas, 1, 3);
+    print!("{}", canvas.render());
+}
+```
+
+Its output:
+
+```text
+⠁
+```
+
+- `canvas.old` and `canvas.new` are the canvas before and after a call that takes `&mut Canvas`. `canvas.now` is the canvas
+  of a `&Canvas`. Each is a `specs.Image` in the clauses.
+- Name a definition of the specification with `from Rattle.raisedot.specs use ...` inside `ghost { }`. Messages print it as
+  `specs.lit_at`, but in your crate `specs` is your own module: `specs.lit_at` there fails with "module
+  `Rattle.<your crate>.specs` has no `lit_at` that can be named from here".
+- Dots in clauses are `ℤ`, and a bare `0` is refused: write `pos 0`. A `u8` or `u16` value converts by itself, as in
+  `lit_at canvas.new (pos x) (pos y)` with `x: u8`.
+- `lit_at canvas x y` is true when the dot is lit and on the canvas. `on_canvas canvas x y` (with `x`, `y` natural numbers)
+  says that the dot is on it. Both are `Bool`, so a clause compares with `≡ true` or `≡ false`.
+
+## The calls
+
+`Canvas` has a derived `Drop` and nothing else: no `Clone`, no `PartialEq`, no `Debug`, no `Display`. Use `render()` for text.
+
+| Call | Types | Clauses |
+|---|---|---|
+| `Canvas::new(columns, rows)` | `(u16, u16) -> Canvas` | `result ≡ specs.blank columns rows`. Aborts if the heap cannot hold `columns * rows` bytes |
+| `columns()` | `&self -> u16` | `result ≡ self.now.columns` |
+| `rows()` | `&self -> u16` | `result ≡ self.now.rows` |
+| `width()` | `&self -> i32` | `result ≡ pos (2 * self.now.columns)` |
+| `height()` | `&self -> i32` | `result ≡ pos (4 * self.now.rows)` |
+| `is_set(x, y)` | `(&self, i32, i32) -> bool` | `result ≡ specs.lit_at self.now x y` |
+| `set(x, y)` | `(&mut self, i32, i32)` | `specs.Draws (specs.dot x y) self.old self.new` |
+| `unset(x, y)` | `(&mut self, i32, i32)` | `specs.Erases (specs.dot x y) self.old self.new` |
+| `toggle(x, y)` | `(&mut self, i32, i32)` | `specs.Flips (specs.dot x y) self.old self.new` |
+| `clear()` | `&mut self` | `self.new ≡ specs.blank self.old.columns self.old.rows` |
+| `merge(&other)` | `(&mut self, &Canvas)` | `specs.Draws (specs.lit_at other.now) self.old self.new` |
+| `line(start, end)` | `(&mut self, (i32, i32), (i32, i32))` | `specs.Draws (specs.segment start end) self.old self.new` |
+| `push_row(row, &mut text)` | `(&self, u16, &mut String)` | `requires row < self.now.rows`; `text.new ≡ text.old ++ specs.row_text self.now row` |
+| `render()` | `&self -> String` | `result ≡ specs.text self.now`; `length result ≡ self.now.rows * (3 * self.now.columns + 1)` |
+
+`Draws`, `Erases` and `Flips` say that the size is the same and that, for every dot `(x, y)` of the canvas, the dot is added,
+cleared or flipped when the shape holds it, and is as it was otherwise. A shape is a function from two `ℤ` to `Bool`.
+Only `new`, `push_row` and `render` allocate; the proofs check it. Every call returns and none panics, as long as
+`push_row` gets a row that exists.
+
+## Lemmas for callers
+
+`from Rattle.raisedot.specs.Lemmas.Drawing use ...` in the `proofs/Lib.antt` of your project, and put the names in a rule set
+next to `auto`:
+
+```antt
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.raisedot.specs.Lemmas.Drawing use flip_back
+
+pub ruleset default_tactic = (auto, flip_back)
+```
+
+`auto` alone proves `blink` above and the claim that two lines drawn in either order give the same picture. Add a lemma
+when a goal stays open.
+
+| Module | Names |
+|---|---|
+| `Lemmas.Drawing` | `draws_commute`, `draws_again`, `drawn_off_canvas`, `line_off_canvas`, `merge_draws`, `merge_joins`, `flip_back` |
+| `Lemmas.Lines` | `near_line`, `near_line_down`, `no_gap_line`, `no_gap_line_down`, `has_ends`, `none_past_ends`, `one_per_step`, `some_per_step`, `either_way` |
+| `Lemmas.Text` | `text_length`, `text_shows_all`, `dot_in_text`, `symbol_is_dots` |
+
+`unset` and `toggle` do not commute with drawing, and no lemma says they do.
+
+## Mistakes that the compiler reports
+
+- `expected u16, found usize` for `Canvas::new(values.len(), 4)`. Write `values.len() as u16`; the cast is a goal, so a
+  `requires { length values.now < 1000 }` or similar has to bound the length.
+- `goal push_row-requires`: the row is not known to be on the canvas. Loop over `0..canvas.rows()`, and have the four
+  lines of `proofs/Lib.antt` above.
+- `` the numeral `0` is checked against `ℤ` ``: write `pos 0`.
+- `` `Canvas` doesn't implement `Display` ``: print `canvas.render()`.
