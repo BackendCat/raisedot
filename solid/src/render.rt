@@ -18,6 +18,12 @@ pub struct View {
     pub(crate) nearness: Vec<f32>,
 }
 
+impl View {
+    pub fn into_picture(self) -> Picture {
+        self.picture
+    }
+}
+
 /// What there is where the model is not.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Behind {
