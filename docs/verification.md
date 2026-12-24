@@ -83,9 +83,10 @@ These calls have no clause, or one about the size only. They are proved to retur
 
 - `Frame::blocks`, `dots` and `ascii`: how close the look is to the picture;
 - `Picture::scaled`, `fitted`, `from_rgba` and the colour that `tint` picks: averages of light;
-- `Frame::render`: the text for printing. It is made by the same functions as that of `show`.
+- `Frame::render` and `Frame::text`: the text for printing. That of `render` is made by the same functions as that of `show`.
 
-The crate `solid` is proved safe in memory and nothing more: it may panic, and its geometry is tested.
+The crate `solid` is proved safe in memory and nothing more: it may panic, and its geometry is tested. The crate `pixels` is
+proved to return and not to panic, and its text is tested.
 
 These are outside the proofs:
 
@@ -187,7 +188,7 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 | `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures and frames, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
-| `proved` | the proved build of the library, `solid`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` on the Rattle build | the compiler, Bazel |
+| `proved` | the proved build of the library, `solid`, `pixels`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/... //pixels/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` and `pixels` on the Rattle build | the compiler, Bazel |
 | `refused` | each of the 22 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in

@@ -105,14 +105,27 @@ Draw dots on a `Canvas`, lay canvases and text into a `Frame`, and print it. Poi
 | `symbol(column, row)`, `render()` | One cell as a character, or all as text |
 | **`Frame`**: `draw(&canvas, ink)` | Lays the canvas over the frame, in one colour |
 | `write(column, row, text, ink)` | One character in each cell |
+| `render()`, `text()` | The frame as text, with its colours or without, for a log or a file |
 | `at`, `put(column, row, cell)`, `paste(column, row, &other)` | One cell, or a whole frame |
-| **`Picture`**: `from_rgba`, `at`, `put(x, y, colour)`, `scaled`, `fitted`, `cropped` | A colour for each pixel |
+| **`Picture`**: `from_rgba`, `from_fn(width, height, rule)`, `at`, `put(x, y, colour)`, `scaled`, `fitted`, `cropped` | A colour for each pixel |
 
 An ink of `None` is the terminal's own colour. Where two canvases meet in a cell, the later one gives its colour. For clicks, `topmost(&canvases, column, row)` tells which canvas shows in a cell: give each object its own.
 
-A frame shows a `Picture` as block characters in two colours (`Frame::blocks(&picture)`, the most detail), as dots (`Frame::dots`), or as letters by brightness (`Frame::ascii(&picture, ASCII_RAMP)`, or a ramp of yours). [`examples/looks`](examples/looks) prints all three. raisedot reads no image files.
+## Looks
 
-The second crate here, `@raisedot//solid`, makes a `Picture` of a triangle model as seen by a camera.
+A look is one function from a `Picture` to what shows it. [`examples/looks`](examples/looks) prints the first three side by side.
+
+| Look | Call | What it keeps |
+|---|---|---|
+| Blocks | `Frame::blocks(&picture)` | Two colours in each cell, the most detail that characters have |
+| Dots | `Frame::dots(&picture)` | The light of each pixel as dots, and one colour in each cell |
+| Letters | `Frame::ascii(&picture, ASCII_RAMP)` | One brightness and one colour in each cell. The ramp can be yours |
+| Lines | `view.lines(&model, camera)` of the crate `solid` | The outline and sharp edges of a model, for `Canvas::line` |
+| True pixels | `Projector::show(&picture, columns, rows)` of the crate `pixels` | Everything, in terminals that know [kitty's images](https://sw.kovidgoyal.net/kitty/graphics-protocol/) |
+
+A picture comes from bytes, or from a rule: `Picture::from_fn` asks for the colour of each pixel, which makes it a shader. [`examples/shader`](examples/shader) moves one.
+
+There are three crates here, and each can be used alone: `@raisedot` for cells, `@raisedot//solid` for a `Picture` of a triangle model as seen by a camera, and `@raisedot//pixels`.
 
 ## Moving pictures
 
@@ -125,6 +138,37 @@ for frame in frames {
 ```
 
 The first `show` returns the whole frame, each later one only the cells that changed, and an unchanged frame gives an empty text. Call `screen.forget()` when the terminal may show something else by now, and the next frame is whole again: after another program wrote to it, when the user asks with Ctrl+L, and at every change of the window's size, even if the frame stays as large as it was. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
+
+## In a TUI
+
+A TUI library owns the screen and sends the changes itself, so `Screen` has no place there. A widget is a loop that copies cells. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
+
+```rust
+struct Drawing<'a>(&'a Frame);
+
+impl Widget for Drawing<'_> {
+    fn render(self, area: Rect, buffer: &mut Buffer) {
+        let colour = |colour: Option<Rgb>| colour.map_or(Color::Reset, |it| Color::Rgb(it.red, it.green, it.blue));
+        for row in 0..area.height.min(self.0.rows()) {
+            for column in 0..area.width.min(self.0.columns()) {
+                let cell = self.0.at(column, row);
+                buffer[(area.x + column, area.y + row)]
+                    .set_char(cell.symbol)
+                    .set_fg(colour(cell.ink))
+                    .set_bg(colour(cell.paper));
+            }
+        }
+    }
+}
+```
+
+`at` gives a cell as a terminal shows it. A control character has become a mark by then, so no text of yours can send commands through the widget.
+
+## What it does not do, and who does
+
+- **Windows, keys and the mouse:** a TUI library, such as [`lib/tui`](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui) with [`lib/crossterm`](https://github.com/johnpyp/rattle-libs/tree/main/lib/crossterm) in rattle-libs.
+- **Image files and video:** a decoder. `ffmpeg` turns nearly everything into plain pixels, and a video is a loop over pictures.
+- **Time and easing:** your program. A drawing here depends only on what it was given.
 
 ## Guarantees
 
@@ -139,7 +183,8 @@ A proof compares the code with a written description: here `Lib`, `Shapes`, `Fra
 
 ## Limits
 
-- How well a look resembles its picture is tested, not proved. `solid` is proved safe in memory, and nothing more.
+- How well a look resembles its picture is tested, not proved. `solid` and `pixels` are proved safe in memory, and `pixels` also to return.
+- No sixel images, and no octants, the finer blocks of Unicode 16, which few fonts have yet.
 - Each character has to be one column wide. Most Chinese characters and emoji are two, and shift the rest of their row.
 - Colours are 24-bit, with no fallback for terminals of 256 colours.
 - That promise is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).

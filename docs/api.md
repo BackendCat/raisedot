@@ -126,6 +126,7 @@ the layer found has a dot in that cell, and no later one has. `None` means that 
 | Call | Types | Clauses |
 |---|---|---|
 | `Picture::new(width, height, colour)` | `(u16, u16, Rgb) -> Picture` | `result ≡ even width height colour` |
+| `Picture::from_fn(width, height, colour)` | `(u16, u16, Fn(u16, u16) -> Rgb) -> Picture` | `requires` that `colour` can be called for each pixel; `IsRuled F-Fn.post colour width height result`: each pixel is what `colour` gives for it |
 | `Picture::from_rgba(width, height, &bytes, behind)` | `(u16, u16, &[u8], Rgb) -> Option<Picture>` | none, tested. Four bytes for a pixel, row by row; what is transparent shows `behind`. `None` if there are fewer than `4 * width * height` bytes |
 | `width()`, `height()` | `&self -> i32` | the size |
 | `at(x, y)` | `(&self, i32, i32) -> Rgb` | `result ≡ pixel_at self.now x y`: black outside |
@@ -143,7 +144,7 @@ A symbol has to be one column wide.
 |---|---|---|
 | `Frame::new(columns, rows)` | `(u16, u16) -> Frame` | `result ≡ bare columns rows` |
 | `columns()`, `rows()` | `&self -> u16` | the size |
-| `at(column, row)` | `(&self, u16, u16) -> Cell` | `result ≡ cell_at self.now column row`: empty outside |
+| `at(column, row)` | `(&self, u16, u16) -> Cell` | `result ≡ looks (cell_at self.now column row)`: as a terminal shows it. A control character is U+FFFD, and a space has no ink. Empty outside |
 | `put(column, row, cell)` | `(&mut self, u16, u16, Cell)` | `Puts column row cell self.old self.new` |
 | `write(column, row, text, ink)` | `(&mut self, u16, u16, &str, Option<Rgb>)` | `Writes column row symbols ink self.old self.new`, where `text.now ≡ encode_all symbols`: the paper stays |
 | `draw(&canvas, ink)` | `(&mut self, &Canvas, Option<Rgb>)` | `Lays canvas.now ink self.old self.new`: new dots join the ones that are there; cells without a new dot stay |
@@ -151,6 +152,7 @@ A symbol has to be one column wide.
 | `paste(column, row, &other)` | `(&mut self, u16, u16, &Frame)` | `Pastes column row other.now self.old self.new` |
 | `Frame::blocks(&picture)`, `Frame::dots(&picture)`, `Frame::ascii(&picture, ramp)` | `-> Frame` | the size only: `(width + 1) / 2` by `(height + 3) / 4` cells. The look is tested. `ASCII_RAMP` is a ramp to begin with |
 | `render()` | `&self -> String` | none, tested. Colours as escape sequences, plain colours and a line break after each row |
+| `text()` | `&self -> String` | none, tested. The same without colours |
 
 ## Screen: only what changed
 

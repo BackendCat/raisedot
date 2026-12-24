@@ -1,6 +1,7 @@
 # Architecture
 
-raisedot turns pictures into cells and sends the ones that changed. It opens no file, reads no key and knows no time.
+raisedot goes from shapes, text and pictures to what a terminal has to be sent. No files, no keys, no time, no loop: those belong to
+the program, or to a TUI library, which takes the cells of a frame and sends them itself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/img/dark/split.svg">
@@ -34,7 +35,8 @@ Why there are four and not one:
 - A cell can show one ink. Colour therefore belongs to the **Frame**, and a drawing in several colours is several canvases,
   laid over each other. They are also the layers that `topmost` looks through for a click.
 - A **Picture** has a colour for each pixel, which no cell can show. The three looks each give up something else: `blocks` keeps
-  two colours of eight pixels, `dots` the brightness of each pixel, `ascii` one brightness and one colour.
+  two colours of eight pixels, `dots` the brightness of each pixel, `ascii` one brightness and one colour. The number of dots and the step of the ramp follow the light, not the stored
+  number, so that dark and bright parts of a shape stay apart.
 - A **Screen** is the only part with a memory: the last frame. What it sends is a list of commands (go there, this ink, this
   character). [`specs/Terminal.antt`](../../specs/Terminal.antt) says what a terminal does with each, and `show` is proved
   against that.
@@ -44,7 +46,8 @@ Why there are four and not one:
 | Folder | |
 |---|---|
 | `src/` | the code: one file for each family of shapes, and `picture`, `blocks`, `looks`, `frame`, `screen` |
-| `solid/` | the second crate: models, camera, light, triangles, and the lines of a drawing |
+| `solid/` | a crate for itself: models, camera, light, triangles, and the lines of a drawing |
+| `pixels/` | a crate for itself: a picture as true pixels, in the protocol of kitty |
 | `specs/` | what the calls promise. Read these to know what is proved |
 | `lemmas/`, `proofs/` | theorems about the descriptions, and the answers that the compiler asks for |
 | `tests/`, `examples/` | programs that run, and planted bugs that have to be refused |
