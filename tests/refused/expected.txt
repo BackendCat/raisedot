@@ -21,3 +21,5 @@ topmost_stops_at_the_first | refused | `topmost` has goals
 write_drops_the_paper | refused | `way.at-paper.result.paper` .left.
 show_forgets_that_the_cursor_stayed_behind | refused | `known.loop-column.is_in_place` .expected.
 ink_is_sent_as_paper | refused | `screen-impl-Pen-take_ink` has goals
+show_sends_no_change_at_all | refused | goal returns-then-is_known
+a_control_character_is_sent | refused | `screen-impl-Cell-look` has goals

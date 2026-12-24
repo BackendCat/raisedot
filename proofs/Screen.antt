@@ -92,8 +92,8 @@ screen-impl-Screen-show-loop-column-preserved known =
     let is_look : known.look-cell.result ≡ looks (cell_at next column row) =
       rw known.at.ensures.value at known.look-cell.ensures.value.0 in
     let shown = known.shows.ensures.value known.if-shows.is in
-    let sent = rw known.if-is_known.is at known.loop-column.invariant in
-    rw (one_on, known.if-is_known.is)
+    let sent = rw known.if-is_known-2.is at known.loop-column.invariant in
+    rw (one_on, known.if-is_known-2.is)
       (leads_as pen.out (Start before next)
         (λ it.
           Part before next true column row pen.ink pen.paper it

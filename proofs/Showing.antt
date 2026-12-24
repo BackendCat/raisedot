@@ -5,7 +5,7 @@ from Rattle.raisedot.crate.proofs.Commands use obey_both, spelled_both, sure_bot
 from Rattle.raisedot.crate.proofs.Raster use raster
 from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at, on_frame
 from Rattle.raisedot.specs.Terminal use
-    AreSure, Command, HasRoom, IsLook, IsSure, Leads, Shows, Stamps, Terminal, all_spelled, clear,
+    AreSure, Command, HasRoom, IsLook, IsShown, IsSure, Kept, Leads, Shows, Stamps, Terminal, all_spelled, clear,
     go, hold, looks, obey, obey_all, plain, release, spelled, stamped, write
 from Rattle.raisedot.types use colour-Rgb, frame-Cell
 from native.Bool use eqb, leb, ltb
@@ -36,7 +36,7 @@ leads_as text from to next (commands, is_text, does) same =
     (commands, is_text, λ it start. ((does it start).0, same _ (does it start).1))
 
 abbrev pub Start : (before : Option Grid) (next : Grid) → Terminal → Type 0
-Start before next it = HasRoom next it × Shows before it
+Start before next it = HasRoom next it × Kept before next it
 
 -- The cells before the place `(column, row)` show the next frame, and the others still the one before, if it counts.
 abbrev pub Part :
@@ -160,6 +160,15 @@ part_all before next is_known row ink paper it all (_, _, _, done, _) =
     every : (i j : ℕ) → on_frame next i j ≡ true → raster 0 row i j ≡ true
     every i j on_it = grind only (all, on_it)
 
+-- ---- A frame that looks as the one before
+
+abbrev pub SameUpTo : (column row : ℕ) (before : Option Grid) (next : Grid) → Type 0
+SameUpTo column row before next =
+    (i j : ℕ)
+    → on_frame next i j ≡ true
+    → raster column row i j ≡ true
+    → IsShown before i j (looks (cell_at next i j))
+
 -- ---- The text of each step
 
 pub begun_known : (before : Option Grid) (next was : Grid) (text : List ℕ)
@@ -169,7 +178,7 @@ pub begun_known : (before : Option Grid) (next was : Grid) (text : List ℕ)
     → text ≡ spelled hold
     → Leads text (Start before next) (Part before next true 0 0 none none)
 begun_known before next was text is_was wide high is_text = ([ hold ], is_text,
-    λ it start. ((tt, tt), begin it start.0 (subst (λ shown. Shows shown it) is_was start.1)))
+    λ it start. ((tt, tt), begin it start.0 (subst (λ shown. Kept shown next it) is_was start.1 wide high)))
   where
     none_yet : (i j : ℕ) → raster 0 0 i j ≡ false
     none_yet i j = grind

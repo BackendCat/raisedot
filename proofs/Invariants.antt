@@ -10,7 +10,7 @@ from Rattle.raisedot.crate.given use
     looks-impl-Frame-ascii-given, picture-impl-Picture-cropped-given,
     picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
     polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
-    screen-impl-Screen-show-given, shape-impl-Canvas-ellipse-given,
+    screen-impl-Screen-show-given, screen-impl-Screen-shows_all-given, shape-impl-Canvas-ellipse-given,
     shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
     shape-impl-Canvas-span_around-given, topmost-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
@@ -18,7 +18,7 @@ from Rattle.raisedot.crate.proofs.Line use before
 from Rattle.raisedot.crate.proofs.Polygon use FilledUpTo, StretchLeft, TrailLeft
 from Rattle.raisedot.crate.proofs.Raster use
     CroppedUpTo, HasCells, LaysUpTo, PastesUpTo, TopmostUpTo, WritesUpTo, scanned
-from Rattle.raisedot.crate.proofs.Showing use Part, Place, Start
+from Rattle.raisedot.crate.proofs.Showing use Part, Place, SameUpTo, Start
 from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.specs.Frames use Tints, shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, outline, oval, pieces, run
@@ -214,6 +214,12 @@ curve-impl-Canvas-curve = record {
 }
 
 -- ---- Screens
+
+abbrev pub screen-impl-Screen-shows_all {𝓁} : screen-impl-Screen-shows_all-given {𝓁, _}
+screen-impl-Screen-shows_all = record {
+  loop-row = λ now. SameUpTo 0 now.row now.args.self.now now.args.next.now;
+  loop-column = λ now. SameUpTo now.column now.row now.args.self.now now.args.next.now;
+}
 
 abbrev pub screen-impl-Screen-show {𝓁} : screen-impl-Screen-show-given {𝓁, _}
 screen-impl-Screen-show = record {

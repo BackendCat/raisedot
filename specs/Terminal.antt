@@ -82,10 +82,12 @@ obey (write symbol) it = record it {
   column = it.column + 1;
 }
 
--- Terminals differ in what they do off the edge, and after a symbol in the last column.
+-- Terminals differ in what they do off the edge, and with one more symbol after the last column. A control character would do
+-- something else than stand in a cell.
 abbrev pub IsSure : Command → Terminal → Type 0
 IsSure (go column row) it = (column < it.columns) × (row < it.rows)
-IsSure (write _) it = (it.column < it.columns) × (it.row < it.rows)
+IsSure (write symbol) it =
+    (it.column < it.columns) × (it.row < it.rows) × (is_control symbol ≡ false)
 IsSure _ _ = Unit {0}
 
 abbrev pub obey_all : List Command → Terminal → Terminal
@@ -111,6 +113,12 @@ Shows (some frame) it =
         → on_frame frame column row ≡ true
         → it.cell column row ≡ looks (cell_at frame column row))
 
+-- What has to hold before a frame is sent. A frame of another size comes whole, and so does the first: then nothing has to.
+abbrev pub Kept : (before : Option Grid) (next : Grid) → Terminal → Type 0
+Kept none _ _ = Unit {0}
+Kept (some was) next it =
+    was.columns ≡ next.columns → was.rows ≡ next.rows → Shows (some was) it
+
 -- The text is a list of commands, and takes every terminal of one kind to one of the other.
 abbrev pub Leads : (text : List ℕ) (from to : Terminal → Type 0) → Type 0
 Leads text from to =
@@ -121,7 +129,7 @@ Leads text from to =
 abbrev pub Brings : (before after : Option Grid) (frame : Grid) (text : List ℕ) → Type 0
 Brings before after frame text =
     (after ≡ some frame)
-    × Leads text (λ it. HasRoom frame it × Shows before it) (Shows (some frame))
+    × Leads text (λ it. HasRoom frame it × Kept before frame it) (Shows (some frame))
 
 -- ---- For the private parts of the crate
 
@@ -133,6 +141,11 @@ stamped look ink paper it = record it {
   ink = ink;
   paper = paper;
 }
+
+-- The frame before had this look in this place.
+abbrev pub IsShown : (before : Option Grid) (column row : ℕ) (look : frame-Cell) → Type 0
+IsShown before column row look =
+    (was : Grid) × (before ≡ some was) × (looks (cell_at was column row) ≡ look)
 
 -- A look that a frame's cell can have.
 abbrev pub IsLook : frame-Cell → Type 0

@@ -4,8 +4,8 @@ use crate::{Cell, Frame, Rgb};
 use std::marker::Model;
 
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
-ghost { from Rattle.raisedot.specs.Frames use Grid, cell_at };
-ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, Stamps, Turns, channels, go, inked, looks, papered, spelled };
+ghost { from Rattle.raisedot.specs.Frames use Grid, cell_at, on_frame };
+ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, IsShown, Stamps, Turns, channels, go, inked, looks, papered, spelled };
 
 /// Remembers what the terminal shows, so that the next frame costs only the bytes of its changes.
 #[derive(Drop)]
@@ -26,8 +26,8 @@ impl Screen {
         Screen { shown: None }
     }
 
-    /// The text that makes the terminal show `next` from its top left corner on. Between two calls nothing else may write to
-    /// the terminal, or change its size without a frame of the new size.
+    /// The text that makes the terminal show `next` from its top left corner on, and nothing if it does so already. Between two
+    /// calls of the same size nothing else may change what the terminal shows; if something may have, call `forget`.
     pub fn show(&mut self, next: Frame) -> String
         ensures { Brings self.old self.new next result }
     {
@@ -35,6 +35,11 @@ impl Screen {
             Some(shown) => shown.columns() == next.columns() && shown.rows() == next.rows(),
             None => false,
         };
+        if is_known && self.shows_all(&next) {
+            self.shown = Some(next);
+            return String::new();
+        }
+
         let mut pen = Pen::new();
         pen.out.push_str(BEGIN);
         if !is_known {
@@ -68,8 +73,21 @@ impl Screen {
         self.shown = None;
     }
 
+    fn shows_all(&self, next: &Frame) -> bool
+        ensures { result ≡ true → (column row : ℕ) → on_frame next.now column row ≡ true → IsShown self.now column row (looks (cell_at next.now column row)) }
+    {
+        for row in 0..next.rows() {
+            for column in 0..next.columns() {
+                if !self.shows(column, row, next.at(column, row).look()) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     fn shows(&self, column: u16, row: u16, look: Cell) -> bool
-        ensures { result ≡ true → (shown : Grid) × (self.now ≡ Some shown) × (looks (cell_at shown column row) ≡ look) }
+        ensures { result ≡ true → IsShown self.now column row look }
     {
         match &self.shown {
             Some(shown) => shown.at(column, row).look() == look,

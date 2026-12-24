@@ -103,6 +103,21 @@ ink_turned was now before after (inr more) = ([ inked now ],
     more ∙ ap (λ text. before ++ text) (sym (append-nil (spelled (inked now)))),
     λ it _. ((tt, tt), refl))
 
+plain_look : (look : frame-Cell) → IsLook look → is_control look.symbol ≡ false
+plain_look look is_look =
+    let symbol : cond (is_control look.symbol) 0xfffd look.symbol ≡ look.symbol =
+      ap (λ it. it.symbol) is_look in
+    by_cases (is_control look.symbol) refl symbol
+  where
+    by_cases : (is : Bool)
+        → is_control look.symbol ≡ is
+        → cond is 0xfffd look.symbol ≡ look.symbol
+        → is ≡ false
+    by_cases false _ _ = refl
+    by_cases true control mark =
+        let mark_is : is_control 0xfffd ≡ false = refl in
+        absurd (cc only (control, mark_is, ap is_control mark))
+
 -- A pen that takes a paper, then an ink if there is something to see of it, and writes.
 pub stamps_after :
     (look : frame-Cell) (before middle last after : List ℕ) (ink ink_after paper : Option Colour)
@@ -143,7 +158,7 @@ stamps_after look before middle last after ink ink_after paper is_look papers in
             (sure_both one (two ++ [ write look.symbol ]) it first.0 (
                 rw first.1 (
                   sure_both two [ write look.symbol ] papered_it second.0
-                    (rw second.1 ((across, down), tt)))),
+                    (rw second.1 ((across, down, plain_look look is_look), tt)))),
               obey_both one (two ++ [ write look.symbol ]) it
                 ∙ ap (obey_all (two ++ [ write look.symbol ])) first.1
                 ∙ obey_both two [ write look.symbol ] papered_it
