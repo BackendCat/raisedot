@@ -1,0 +1,32 @@
+@startuml parts
+!include _style.puml
+skinparam ranksep 35
+hide methods
+
+class "<b>Canvas</b>" as Canvas {
+  dots, 2 x 4 in a cell
+  $dim("line, circle, polygon, cubic ...")
+}
+class "<b>Picture</b>" as Picture {
+  a colour for each pixel
+  $dim("from_rgba, scaled, cropped ...")
+}
+class "<b>Frame</b>" as Frame {
+  a character and two colours for each cell
+  $dim("write, draw, tint, paste ...")
+}
+class "<b>Screen</b>" as Screen {
+  the frame that the terminal shows
+  $dim("show")
+}
+class "<b>solid</b>, a crate of its own" as Solid {
+  models, camera, light
+  $dim("render, View::lines")
+}
+
+Solid --> Picture : render(..).into_picture()
+Picture --> Canvas : dither
+Picture --> Frame : blocks, dots, ascii
+Canvas --> Frame : draw(&canvas, ink)
+Frame --> Screen : show(frame)
+@enduml

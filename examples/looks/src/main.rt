@@ -1,0 +1,37 @@
+//! One picture in three looks, side by side: block characters, dots, and letters.
+
+#![targets("x86_64-linux")]
+
+use raisedot::{ASCII_RAMP, Frame, Picture, Rgb};
+
+const SIZE: u16 = 40;
+
+/// A ball with the light at its upper left.
+fn ball() -> Picture {
+    let mut picture = Picture::new(SIZE, SIZE, Rgb::BLACK);
+    for y in 0..SIZE as i32 {
+        for x in 0..SIZE as i32 {
+            let from_centre = distance_squared((x, y), (20, 20));
+            if from_centre < 19 * 19 {
+                let shade = 255 - (distance_squared((x, y), (13, 12)) / 4).min(215) as u8;
+                picture.put(x, y, Rgb::new(shade, shade / 2, shade / 5));
+            }
+        }
+    }
+    picture
+}
+
+fn distance_squared(from: (i32, i32), to: (i32, i32)) -> u32 {
+    let (across, down) = (from.0.abs_diff(to.0) as u64, from.1.abs_diff(to.1) as u64);
+    (across * across).saturating_add(down * down).min(100_000) as u32
+}
+
+#[unconfined]
+fn main() {
+    let ball = ball();
+    let mut frame = Frame::new(64, 10);
+    frame.paste(0, 0, &Frame::blocks(&ball));
+    frame.paste(22, 0, &Frame::dots(&ball));
+    frame.paste(44, 0, &Frame::ascii(&ball, ASCII_RAMP));
+    print!("{}", frame.render());
+}

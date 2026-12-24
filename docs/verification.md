@@ -4,7 +4,7 @@ What is proved about raisedot, what the proofs rest on, and how to run every che
 
 ## Theorems
 
-Each item names what backs it. The statements are in `specs/Lib.antt` (the definitions), `lemmas/` (theorems about them) and
+Each item names what backs it. The statements are in `specs/` (the definitions), `lemmas/` (theorems about them) and
 in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved build checks the code against the clauses.
 
 - Every call returns, and none panics. The crate is marked `#![total]`, so the proved build shows for each function that
@@ -24,6 +24,18 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   canvas. `stray_light_is_not_seen` and `erasing_off_the_canvas_does_nothing` show it on a picture that is lit everywhere.
   A dot or a line off the canvas changes nothing (`drawn_off_canvas`, `line_off_canvas`), and cutting a line at the edge
   moves no dot: the clause adds the dots of `segment` that are on the canvas and no others.
+- Every other shape has exactly the dots of its definition in `specs/Shapes.antt`: `box` and `oval` by one inequality each,
+  `path` and `ring` by the segments of `line`, `area` by the ring and the odd number of sides to the left, and `outline` once
+  for all of them. The code works row by row and is much faster than the definitions; the proofs join the two.
+- A curve is a row of segments through points of the exact curve, each rounded to the nearest dot, a half upwards. How many
+  segments there are follows from how far the controls bend. The rule is chosen so that a segment strays from the true curve by
+  a quarter of a dot at most, before rounding; that bound is a known estimate for such curves, and has no proof here.
+- One pixel, one cell, and nothing else. `Picture::put`, `Frame::put`, `write`, `draw` and `paste` say which cells change, what
+  they become, and that the others stay. `cropped` says where each pixel comes from.
+- `topmost` finds the last canvas with a dot in the cell.
+- A difference is as good as a whole frame. `Screen::show` has the clause `Brings`: its text is a list of commands, and obeying
+  them takes every terminal that shows the frame before, and has room, to one that shows the next. The same clause covers the
+  first frame and a frame of another size, which start from a terminal of which nothing is known.
 - Merging is drawing. `merge` has the clause `Draws (specs.lit_at other.now)`, for canvases of any two sizes: each dot of
   the other canvas that falls on this one is added at its own `(x, y)`. For canvases of one size, `merge_draws`: merging a
   picture of a shape is drawing the shape, and `merge_joins`: merging two pictures gives the picture of both shapes.
@@ -32,7 +44,7 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
 - Drawing allocates nothing. `specs/Allows.antt` says what each function may do besides computing, and the proved build
   checks each function against it. Its first entry, `("", no_more)`, holds for every function that has no entry of its own,
   so a new function that allocates is refused until it gets one. (Rattle's table passes over `async` functions, those with an
-  IO contract and a few other kinds; there are none here.) Only `new`, `push_row` and `render` have an entry for allocating.
+  IO contract and a few other kinds; there are none here.) Of the canvas, only `new`, `push_row` and `render` have an entry for allocating.
   The end of a canvas has the narrowest limit that Rattle has for freeing; it also covers allocating without an abort, which
   the derived `Drop` does not do. Two of the planted bugs, a temporary `Vec` in `line` and one in a new function without an entry,
   are refused at exactly this check.
@@ -42,14 +54,27 @@ the same two calls, and `draw_then_toggle` and `toggle_then_draw` likewise. So t
 
 ## What the proofs rest on
 
-To know what is proved, read `specs/Lib.antt`, `specs/Allows.antt` and the clauses in `src/`. These are trusted, and so is the
-compiler. They rest on `encode_all`, the UTF-8 of Rattle's `core`; Rattle's integers; AnTT with its native numbers. The weight
+To know what is proved, read `specs/Lib.antt`, `specs/Shapes.antt`, `specs/Frames.antt`, `specs/Terminal.antt`,
+`specs/Allows.antt` and the clauses in `src/`. These are trusted, and so is the compiler. They rest on `encode_all`, the UTF-8 of Rattle's `core`; Rattle's integers; AnTT with its native numbers. The weight
 of each dot in a character is tied to Unicode by `tools/check-braille-names.py` and by ratatui's table (`tests/oracle`), and
 not by a proof.
 
 The compiler's front end (reading, typing, code generation) is not verified: the proofs are about Rattle's own reading of the
 code. `tools/plain-rust.sh` runs the code as plain Rust, so it says nothing about that front end. The proofs hold for x86-64
 Linux and for a proved build.
+
+`specs/Terminal.antt` is a model: it says what a terminal does with each of the eight commands that a `Screen` sends. No code
+stands behind it. Compare it with the documents of your terminal. In the model every character is one column wide, and a
+command that leaves the terminal, or that follows a character in the last column without going to a place, has no promised
+effect; the proof shows that `show` sends none.
+
+These calls have no clause, or one about the size only. They are proved to return and not to panic, and tested otherwise:
+
+- `Frame::blocks`, `dots` and `ascii`: how close the look is to the picture;
+- `Picture::scaled`, `fitted`, `from_rgba` and the colour that `tint` picks: averages of light;
+- `Frame::render`: the text for printing. It is made by the same functions as that of `show`.
+
+The crate `solid` is proved safe in memory and nothing more: it may panic, and its geometry is tested.
 
 These are outside the proofs:
 
@@ -147,12 +172,12 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 
 | Step | What it runs | Needs |
 |---|---|---|
-| `docs` | the README and this file show the two examples as they are | `python3` |
+| `docs` | the documents show the examples as they are, and the picture in the README is what `examples/clock` prints | `python3` |
 | `rules` | no build rule turns proofs off, except `tests/plain`, which is run and not proved | `grep` |
 | `antt` | AnTT accepts the definitions and lemmas, with no hole and no axiom (`tools/check-antt.sh`) | AnTT's checker (see below) |
-| `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
+| `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures and frames, the demo; the 256 Braille names; `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
-| `proved` | the proved build of the library, `tests/app` (a small proved program that uses every kind of call), `tests/demo` and both examples; `bazel test //tests/...`, which runs `tests/model` (proved) and `tests/plain` (run only) on the Rattle build | the compiler, Bazel |
+| `proved` | the proved build of the library, `solid`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` on the Rattle build | the compiler, Bazel |
 | `refused` | each of the 15 planted bugs in `tests/refused` is refused by the proved build where `expected.txt` says; one more builds and is caught by the tests that run the code | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in
@@ -207,5 +232,5 @@ states the rule for halves itself, and the comparison with ratatui.
 `src/` the code. `specs/` the definitions and the limits of each function. `lemmas/` the theorems about the definitions.
 `proofs/` the answers that the proved build needs. `tests/` a proved program that uses every kind of call, the demo, the model
 tests, the comparison with ratatui and the planted bugs. `examples/` programs that the README and this file quote.
-`tools/` the scripts.
+`tools/` the scripts. `docs/architecture/` how the parts fit together.
 

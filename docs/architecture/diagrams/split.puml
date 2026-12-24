@@ -1,0 +1,14 @@
+@startuml split
+!include _style.puml
+left to right direction
+skinparam ranksep 45
+
+rectangle "<b>A reader</b>\nmakes pictures\n\nPNG, JPEG,\nvideo frames, or\nthe crate <b>solid</b>\n$dim("(a model as seen")\n$dim("by a camera)")" as Reader
+
+rectangle "<b>raisedot</b>\n\n<b>Frame::blocks</b>, <b>dots</b>, <b>ascii</b>\n$dim("a Picture as cells")\n\n<b>Screen::show</b>\n$dim("only the cells that changed")" as Raisedot
+
+rectangle "<b>Your program</b>\n\nfiles, time, keys,\nthe terminal's modes,\nwriting the text" as Program
+
+Reader --> Raisedot : <b>Picture</b>
+Raisedot --> Program : <b>String</b>
+@enduml

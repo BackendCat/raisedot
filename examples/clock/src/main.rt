@@ -1,0 +1,19 @@
+#![targets("x86_64-linux")]
+
+use raisedot::{Canvas, Frame, Rgb};
+
+#[unconfined] // allows printing
+fn main() {
+    let mut face = Canvas::new(16, 8);
+    face.circle((15, 15), 15);
+    let mut hands = Canvas::new(16, 8);
+    hands.line((15, 15), (9, 11));
+    hands.line((15, 15), (24, 9));
+
+    let mut frame = Frame::new(16, 8);
+    frame.draw(&face, Some(Rgb::new(92, 200, 184)));
+    frame.draw(&hands, Some(Rgb::new(233, 169, 60)));
+    frame.write(7, 1, "12", None);
+    frame.write(5, 5, "10:10", None);
+    print!("{}", frame.render());
+}

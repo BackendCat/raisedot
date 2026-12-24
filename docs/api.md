@@ -1,7 +1,7 @@
 # raisedot: calls, clauses and names for proofs
 
-Every public call of `Canvas` with its types and its clauses, the names of the specification, and the lemmas for callers.
-The clauses are the ones in `src/`; the definitions they use are in `specs/Lib.antt`.
+Every public call with its types and its clauses, the names of the specification, and the lemmas for callers.
+The clauses are the ones in `src/`; the definitions they use are in `specs/`.
 
 ## Set up a project that proves its own functions
 
@@ -73,7 +73,7 @@ Its output:
 - `lit_at canvas x y` is true when the dot is lit and on the canvas. `on_canvas canvas x y` (with `x`, `y` natural numbers)
   says that the dot is on it. Both are `Bool`, so a clause compares with `≡ true` or `≡ false`.
 
-## The calls
+## Canvas: dots
 
 `Canvas` has a derived `Drop` and nothing else: no `Clone`, no `PartialEq`, no `Debug`, no `Display`. Use `render()` for text.
 
@@ -91,6 +91,18 @@ Its output:
 | `clear()` | `&mut self` | `self.new ≡ specs.blank self.old.columns self.old.rows` |
 | `merge(&other)` | `(&mut self, &Canvas)` | `specs.Draws (specs.lit_at other.now) self.old self.new` |
 | `line(start, end)` | `(&mut self, (i32, i32), (i32, i32))` | `specs.Draws (specs.segment start end) self.old self.new` |
+| `polyline(&points)` | `(&mut self, &[(i32, i32)])` | `specs.Draws (path points.now) self.old self.new`: the segments from each point to the next; one point is one dot |
+| `polygon(&points)` | the same | `Draws (ring points.now)`: also the segment from the last point to the first |
+| `fill_polygon(&points)` | the same | `Draws (area points.now)`: the ring, and each dot with an odd number of sides to its left |
+| `rectangle(corner, opposite)` | `(&mut self, (i32, i32), (i32, i32))` | `Draws (outline (box corner opposite))`; the corners in any order, both included |
+| `fill_rectangle(corner, opposite)` | the same | `Draws (box corner opposite)` |
+| `ellipse(centre, radii)` | the same | `Draws (outline (oval centre radii))` |
+| `fill_ellipse(centre, radii)` | the same | `Draws (oval centre radii)`: the dots nearer than the radii and half a dot; none if a radius is negative |
+| `circle(centre, radius)`, `fill_circle(..)` | `(&mut self, (i32, i32), i32)` | the ellipse with two equal radii |
+| `quadratic(start, control, end)` | `(&mut self, (i32, i32), ..)` | `DrawsCurve (raised ..) (raised ..)`: segments through points of the exact curve, each rounded to its dot |
+| `cubic(start, first, second, end)` | the same | `DrawsCurve (tripled ..) (tripled ..)`, likewise |
+| `dither(&picture)` | `(&mut self, &Picture)` | `Draws (shade picture.now)`: a dot where the light of the pixel passes the level of its place |
+| `symbol(column, row)` | `(&self, u16, u16) -> char` | `result ≡ symbol_at self.now column row`: U+2800, no dots, off the canvas |
 | `push_row(row, &mut text)` | `(&self, u16, &mut String)` | `requires row < self.now.rows`; `text.new ≡ text.old ++ specs.row_text self.now row` |
 | `render()` | `&self -> String` | `result ≡ specs.text self.now`; `length result ≡ self.now.rows * (3 * self.now.columns + 1)` |
 
@@ -98,6 +110,57 @@ Its output:
 cleared or flipped when the shape holds it, and is as it was otherwise. A shape is a function from two `ℤ` to `Bool`.
 Only `new`, `push_row` and `render` allocate; the proofs check it. Every call returns and none panics, as long as
 `push_row` gets a row that exists.
+
+`specs/Shapes.antt` has the shapes. `outline shape` is one definition for all: the dots of a shape that have a neighbour outside
+it, to the left, right, above or below. So an outline has no dot that its filled shape lacks.
+
+`topmost(layers: &[Canvas], column: u16, row: u16) -> Option<usize>` has the clause `IsTopmost layers.now column row result`:
+the layer found has a dot in that cell, and no later one has. `None` means that none has.
+
+## Picture: a colour for each pixel
+
+`Rgb { red, green, blue }` is three `u8`; `Rgb::new(red, green, blue)` and `Rgb::BLACK`. The definitions are in
+`specs/Frames.antt`.
+
+| Call | Types | Clauses |
+|---|---|---|
+| `Picture::new(width, height, colour)` | `(u16, u16, Rgb) -> Picture` | `result ≡ even width height colour` |
+| `Picture::from_rgba(width, height, &bytes, behind)` | `(u16, u16, &[u8], Rgb) -> Option<Picture>` | none, tested. Four bytes for a pixel, row by row; what is transparent shows `behind`. `None` if there are fewer than `4 * width * height` bytes |
+| `width()`, `height()` | `&self -> i32` | the size |
+| `at(x, y)` | `(&self, i32, i32) -> Rgb` | `result ≡ pixel_at self.now x y`: black outside |
+| `put(x, y, colour)` | `(&mut self, i32, i32, Rgb)` | `Paints x y colour self.old self.new` |
+| `cropped(left, top, width, height)` | `(&self, i32, i32, u16, u16) -> Picture` | `IsCropped self.now left top width height result` |
+| `scaled(width, height)` | `(&self, u16, u16) -> Picture` | the size only. A pixel is the average light of those that it covers |
+| `fitted(width, height)` | the same | none, tested. The largest size of the same shape within these |
+
+## Frame: what the terminal should show
+
+`Cell { symbol: char, ink: Option<Rgb>, paper: Option<Rgb> }`; `None` is the terminal's own colour, and `Cell::EMPTY` is a space.
+A symbol has to be one column wide.
+
+| Call | Types | Clauses |
+|---|---|---|
+| `Frame::new(columns, rows)` | `(u16, u16) -> Frame` | `result ≡ bare columns rows` |
+| `columns()`, `rows()` | `&self -> u16` | the size |
+| `at(column, row)` | `(&self, u16, u16) -> Cell` | `result ≡ cell_at self.now column row`: empty outside |
+| `put(column, row, cell)` | `(&mut self, u16, u16, Cell)` | `Puts column row cell self.old self.new` |
+| `write(column, row, text, ink)` | `(&mut self, u16, u16, &str, Option<Rgb>)` | `Writes column row symbols ink self.old self.new`, where `text.now ≡ encode_all symbols`: the paper stays |
+| `draw(&canvas, ink)` | `(&mut self, &Canvas, Option<Rgb>)` | `Lays canvas.now ink self.old self.new`: new dots join the ones that are there; cells without a new dot stay |
+| `tint(&picture)` | `(&mut self, &Picture)` | `Tints self.old self.new`: only inks change. Which colour they get is tested |
+| `paste(column, row, &other)` | `(&mut self, u16, u16, &Frame)` | `Pastes column row other.now self.old self.new` |
+| `Frame::blocks(&picture)`, `Frame::dots(&picture)`, `Frame::ascii(&picture, ramp)` | `-> Frame` | the size only: `(width + 1) / 2` by `(height + 3) / 4` cells. The look is tested |
+| `render()` | `&self -> String` | none, tested. Colours as escape sequences, plain colours and a line break after each row |
+
+## Screen: only what changed
+
+| Call | Types | Clauses |
+|---|---|---|
+| `Screen::new()` | `-> Screen` | `result ≡ None`: nothing is known of the terminal |
+| `show(next)` | `(&mut self, Frame) -> String` | `Brings self.old self.new next result` |
+
+`Brings` is in `specs/Terminal.antt`: `self.new` is the new frame, and the text takes every terminal that shows `self.old`, and
+has room for the frame, to one that shows `self.new`. `self.old` is `None` before the first call, and every terminal shows that.
+A frame of another size is sent whole. The text sets no mode: entering another screen and hiding the cursor are up to you.
 
 ## Lemmas for callers
 

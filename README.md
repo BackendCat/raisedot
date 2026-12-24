@@ -1,6 +1,6 @@
 # raisedot
 
-Draw lines and dots in a terminal from a [Rattle](https://github.com/anthropics/rattle) program. Every drawing call is proved to light the right dots, also when a line leaves the canvas.
+Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. Every shape is proved to light the right dots, and every update to show the right frame.
 
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#limits)
@@ -8,34 +8,46 @@ Draw lines and dots in a terminal from a [Rattle](https://github.com/anthropics/
 
 Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview that you build from source, which takes hours: see [Install](#install).
 
-![Two lines cross on a canvas of 16 by 16 dots, from corner to corner. One character is enlarged: it holds 2 by 4 dots.](docs/example.svg)
+![A round clock face of teal dots with two amber hands, and the digits 12 and 10:10 in between.](docs/example.svg)
 
 ## Example
 
 ```rust
 #![targets("x86_64-linux")]
 
-use raisedot::Canvas;
+use raisedot::{Canvas, Frame, Rgb};
 
 #[unconfined] // allows printing
 fn main() {
-    let mut canvas = Canvas::new(8, 4);
-    canvas.line((0, 15), (15, 0));
-    canvas.line((0, 0), (15, 15));
-    print!("{}", canvas.render());
+    let mut face = Canvas::new(16, 8);
+    face.circle((15, 15), 15);
+    let mut hands = Canvas::new(16, 8);
+    hands.line((15, 15), (9, 11));
+    hands.line((15, 15), (24, 9));
+
+    let mut frame = Frame::new(16, 8);
+    frame.draw(&face, Some(Rgb::new(92, 200, 184)));
+    frame.draw(&hands, Some(Rgb::new(233, 169, 60)));
+    frame.write(7, 1, "12", None);
+    frame.write(5, 5, "10:10", None);
+    print!("{}", frame.render());
 }
 ```
 
-It prints four lines of eight Braille characters, the picture above:
+It prints eight lines of characters, in the colours of the picture above:
 
 ```text
-⠑⢄⠀⠀⠀⠀⡠⠊
-⠀⠀⠑⢄⡠⠊⠀⠀
-⠀⠀⡠⠊⠑⢄⠀⠀
-⡠⠊⠀⠀⠀⠀⠑⢄
+   ⡠⠔⠒⠉⠉⠉⠑⠒⠤⡀   
+ ⡠⠊    12   ⠈⠢⡀ 
+⢰⠁  ⢀     ⢀⠤⠂ ⢱ 
+⡇    ⠉⠢⢄⠤⠊⠁    ⡇
+⢇             ⢀⠇
+⠘⡄   10:10    ⡜ 
+ ⠈⠢⡀        ⡠⠊  
+   ⠈⠑⠒⠤⠤⠤⠔⠒⠉    
 ```
 
-A canvas is sized in characters and drawn on in dots. A character is 2 dots wide and 4 high. The dot `(0, 0)` is at the top left, and `y` grows down.
+Everything is sized in character cells. A cell holds 2 by 4 dots. The dot `(0, 0)` is at the top left, and `y` grows down.
 
 ## Install
 
@@ -48,7 +60,7 @@ bazel_dep(name = "raisedot")
 git_override(
     module_name = "raisedot",
     remote = "https://github.com/BackendCat/raisedot.git",
-    tag = "v0.1.1",
+    tag = "v0.2.0",
 )
 
 bazel_dep(name = "rattle")
@@ -68,7 +80,7 @@ load(
 )
 
 rattle_binary(
-    name = "hello",
+    name = "clock",
     deps = [
         "@raisedot",
         "@rattle//library/std",
@@ -76,69 +88,71 @@ rattle_binary(
 )
 ```
 
-`bazel run //:hello` checks the proofs, compiles and prints the picture. The first run also checks Rattle's own library: some minutes, up to 14 GiB of memory.
+`bazel run //:clock` checks the proofs, compiles and prints the clock. The first run also checks Rattle's own library: some minutes, up to 14 GiB of memory.
 
 Without Rattle, `tools/plain-rust.sh` in a clone strips the contracts and runs the tests as plain Rust. That proves nothing.
 
 ## Drawing
 
-Coordinates are `i32` and may lie anywhere. What falls outside the canvas is not drawn.
+Draw dots on a `Canvas`, lay canvases and text into a `Frame`, and print it. Points are `(x, y)` in `i32` and may lie anywhere: what falls outside is left out. Cells and sizes are `u16`.
 
 | Call | Effect |
 |---|---|
-| `Canvas::new(columns: u16, rows: u16)` | An empty canvas |
-| `line(start: (i32, i32), end: (i32, i32))` | Lights a straight line, both ends included |
-| `set(x, y)`, `unset(x, y)`, `toggle(x, y)` | Change one dot |
-| `is_set(x, y) -> bool` | Tells whether a dot is lit; `false` off the canvas |
-| `merge(&other)` | Adds the dots of another canvas, top left on top left |
-| `clear()` | Turns every dot off |
-| `render() -> String` | The text, with a line break after each row |
-| `push_row(row: u16, text: &mut String)` | Appends one row, without a line break |
-| `columns()`, `rows() -> u16` | The size in characters |
-| `width()`, `height() -> i32` | The size in dots |
+| **`Canvas`**: `line`, `polyline`, `polygon`, `rectangle`, `circle`, `ellipse` | Lines and outlines, ends included |
+| `fill_polygon`, `fill_rectangle`, `fill_circle`, `fill_ellipse` | The same shapes, filled |
+| `quadratic(start, control, end)`, `cubic(start, first, second, end)` | Curves |
+| `set`, `unset`, `toggle`, `is_set(x, y)`, `merge(&other)`, `clear()` | One dot, or all |
+| `symbol(column, row)`, `render()` | One cell as a character, or all as text |
+| **`Frame`**: `draw(&canvas, ink)` | Lays the canvas over the frame, in one colour |
+| `write(column, row, text, ink)` | One character in each cell |
+| `at`, `put(column, row, cell)`, `paste(column, row, &other)` | One cell, or a whole frame |
+| **`Picture`**: `from_rgba`, `at`, `put(x, y, colour)`, `scaled`, `fitted`, `cropped` | A colour for each pixel |
 
-`push_row` is for text beside the picture, such as a frame. It is the only call with a condition: your program has to prove `row < canvas.rows()`. A loop over `0..canvas.rows()` does that, with the file in the next section, as in [`examples/framed`](examples/framed). A `usize` length for `new` needs `as u16`, which is a goal too: under 65,536.
+An ink of `None` is the terminal's own colour. Where two canvases meet in a cell, the later one gives its colour. For clicks, `topmost(&canvases, column, row)` tells which canvas shows in a cell: give each object its own.
 
-## Prove your own function
+A frame shows a `Picture` as block characters in two colours (`Frame::blocks(&picture)`, the most detail), as dots (`Frame::dots`), or as letters by brightness (`Frame::ascii(&picture, ASCII_RAMP)`, or a ramp of yours). [`examples/looks`](examples/looks) prints all three. raisedot reads no image files.
 
-Goals of your code, such as `push_row-requires` or an overflow in `canvas.height() - 1`, stay open unless the default tactic is on. Copy the four lines of [`proofs/Lib.antt`](examples/framed/proofs/Lib.antt) into your project. Then a function can promise something about the picture ([`examples/prove`](examples/prove)):
+The second crate here, `@raisedot//solid`, makes a `Picture` of a triangle model as seen by a camera.
+
+## Moving pictures
 
 ```rust
-ghost { from Rattle.raisedot.specs use lit_at, on_canvas };
-
-fn mark_corner(canvas: &mut Canvas)
-    requires { on_canvas canvas.old 0 0 ≡ true }
-    ensures { lit_at canvas.new (pos 0) (pos 0) ≡ true }
-{
-    canvas.set(0, 0);
+let mut screen = Screen::new();
+for frame in frames {
+    print!("{}", screen.show(frame));
+    // Flush, then wait for the next frame.
 }
 ```
 
-Write `Rattle.raisedot.specs`, not the `specs.lit_at` of the messages: `specs` in your crate is your own. Dots in a clause are `ℤ`: `pos 0`, not `0`.
+The first `show` returns the whole frame, each later one only the cells that changed. Nothing else may write to the terminal in between. In [`examples/moving`](examples/moving), 32 frames of a moon around a planet take 2.4 kB. Keys, time and the terminal's modes are up to your program.
 
 ## Guarantees
 
-In a build with proofs, the compiler has checked these for every canvas and every pair of `i32` coordinates, not for a sample:
+In a build with proofs, the compiler has checked these for every input, not for a sample:
 
 - Every call returns, and none panics.
-- `line` lights the dots of the line and changes no others. It has no gaps, each dot is within half a dot of the true line, and swapping the ends gives the same dots. Cutting it at the edge moves none.
-- The text shows every dot of the canvas.
+- Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
+- `draw`, `write`, `put` and `paste` change the cells that they name and no others.
+- After the text of `show`, a terminal with room for the frame shows it, whether it was sent whole or as a difference.
 
-A proof compares the code with a written description, here [`specs/Lib.antt`](specs/Lib.antt). It cannot tell whether that is what you want: one [test patch](tests/refused) puts the same rounding mistake into both, and only the tests, which compare with [ratatui](https://github.com/ratatui/ratatui), find it.
+A proof compares the code with a written description: here `Lib`, `Shapes`, `Frames`, and `Terminal` in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
 
 ## Limits
 
-- There is no color, no text and no shape other than the line.
-- In a build without proofs, nothing checks the row given to `push_row`, and a wrong one reads other memory.
+- How well a look resembles its picture is tested, not proved. `solid` is proved safe in memory, and nothing more.
+- Each character has to be one column wide. Most Chinese characters and emoji are two, and shift the rest of their row.
+- Colours are 24-bit, with no fallback for terminals of 256 colours.
+- `Canvas::push_row` has a condition, `row < canvas.rows()`. In a build without proofs, a wrong row reads other memory. Everything else is safe there too.
 - A program that runs out of memory or stack aborts.
 - The Rattle compiler is not itself verified. Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what you trust.
-- The terminal's font needs the Braille characters, and a screen reader reads them as Braille letters.
+- A screen reader reads the dots as Braille letters.
 
 ## Documentation
 
-- [`docs/api.md`](docs/api.md): every call with its clauses, the lemmas for callers
+- [`docs/architecture/overview.md`](docs/architecture/overview.md): how the parts fit together, in two pictures
+- [`docs/api.md`](docs/api.md): every call with its clauses, and proofs about your own drawing functions
 - [`docs/verification.md`](docs/verification.md): every theorem, what the proofs rest on, `tools/check-all.sh`
-- [`examples/`](examples): the programs above, with their output
+- [`examples/`](examples): programs with their output
 - [CHANGELOG](CHANGELOG.md), [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md)
 
 ## License

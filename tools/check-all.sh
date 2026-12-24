@@ -36,7 +36,7 @@ skipped=77
 
 step_docs() {
   command -v python3 >/dev/null || { echo "no python3"; return $skipped; }
-  python3 tools/check-readme.py
+  python3 tools/check-readme.py && python3 tools/draw-example.py --check
 }
 
 # `tests/plain` is unproved by design: it compares the library with another program's lines and proves nothing itself.
@@ -75,14 +75,14 @@ bazel_setup() {
 step_proved() {
   bazel_setup || return $?
   cd "$home" || return 1
-  $bazel build $label//:raisedot $label//tests/app $label//tests/demo $label//examples/... || return 1
-  $bazel test $label//tests/... || return 1
+  $bazel build $label//:raisedot $label//solid $label//tests/app $label//tests/demo $label//examples/... || return 1
+  $bazel test $label//tests/... $label//solid/... || return 1
   bin=$($bazel info bazel-bin)/$out
   "$bin/tests/app/app" || { echo "the test program exited with $?"; return 1; }
   "$bin/tests/demo/demo" | cmp - "$repo/tests/demo/expected.txt" || return 1
-  "$bin/examples/hello/hello" | cmp - "$repo/examples/hello/expected.txt" || return 1
-  "$bin/examples/framed/framed" | cmp - "$repo/examples/framed/expected.txt" || return 1
-  "$bin/examples/prove/prove" | cmp - "$repo/examples/prove/expected.txt"
+  for example in clock framed hello looks moving prove; do
+    "$bin/examples/$example/$example" | cmp - "$repo/examples/$example/expected.txt" || return 1
+  done
 }
 
 step_refused() {

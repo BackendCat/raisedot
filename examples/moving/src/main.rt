@@ -1,0 +1,41 @@
+//! A moon around a planet. `Screen` sends the first frame whole, and after that only the cells that change.
+
+#![targets("x86_64-linux")]
+
+use raisedot::{Canvas, Frame, Rgb, Screen};
+use std::io::{self, Write};
+use std::thread::sleep;
+use std::time::Duration;
+
+/// A quarter of the moon's way, in dots from the planet. The other three are its mirror images.
+const QUARTER: [(i32, i32); 8] =
+    [(28, 0), (27, 3), (26, 6), (23, 8), (20, 10), (16, 12), (11, 13), (5, 14)];
+
+fn sky(moon: (i32, i32)) -> Frame {
+    let mut planet = Canvas::new(32, 8);
+    planet.fill_circle((31, 15), 7);
+    let mut satellite = Canvas::new(32, 8);
+    satellite.fill_circle(moon, 1);
+
+    let mut frame = Frame::new(32, 8);
+    frame.draw(&planet, Some(Rgb::new(92, 200, 184)));
+    frame.draw(&satellite, Some(Rgb::new(233, 169, 60)));
+    frame
+}
+
+#[unconfined]
+fn main() {
+    let mut screen = Screen::new();
+    for quarter in 0..4 {
+        for step in 0..QUARTER.len() {
+            // Every other quarter runs backwards.
+            let (across, down) = QUARTER[if quarter % 2 == 0 { step } else { QUARTER.len() - 1 - step }];
+            let across = if quarter == 0 || quarter == 3 { across } else { -across };
+            let down = if quarter < 2 { down } else { -down };
+            print!("{}", screen.show(sky((31 + across, 15 + down))));
+            io::stdout().flush().unwrap();
+            sleep(Duration::from_millis(60));
+        }
+    }
+    println!();
+}
