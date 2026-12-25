@@ -1,0 +1,12 @@
+diff --git a/src/columns.rt b/src/columns.rt
+--- a/src/columns.rt
++++ b/src/columns.rt
+@@ -35,7 +35,7 @@
+ 
+ /// Whether a frame can count on it: a symbol of that table, or one of the lines, blocks and dots that drawings are made of, or the mark U+FFFD.
+ pub fn takes_one_column(symbol: char) -> bool {
+-    is_one_column(symbol) || matches!(symbol as u32, 0x2500..=0x259f | 0x2800..=0x28ff | 0xfffd)
++    is_one_column(symbol) || symbol as u32 >= 0x2500
+ }
+ 
+ /// `tools/check-columns.py` compares this table with Unicode's own.

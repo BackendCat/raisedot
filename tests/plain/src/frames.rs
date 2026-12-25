@@ -193,6 +193,23 @@ fn only_changed_cells_are_sent() {
 }
 
 #[test]
+fn what_follows_a_symbol_of_unknown_width_is_placed_anew() {
+    assert!(Screen::new().show(written("\u{6e56}b", None)).contains("\u{6e56}\x1b[1;2Hb"));
+    assert!(Screen::new().show(written("\u{2580}\u{28ff}\u{e9}", None)).contains("\u{2580}\u{28ff}\u{e9}"));
+}
+
+#[test]
+fn a_row_with_a_symbol_of_unknown_width_is_sent_whole() {
+    let mut screen = Screen::new();
+    screen.show(written("a\u{6e56}c", None));
+
+    let text = screen.show(written("abc", None));
+
+    assert!(text.contains("\x1b[1;1Habc"));
+    assert!(!text.contains("\x1b[2;"), "the other row has not changed");
+}
+
+#[test]
 fn an_unchanged_frame_sends_nothing() {
     let mut screen = Screen::new();
     screen.show(written("a c", Some(RED)));

@@ -6,7 +6,8 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌
 from Rattle.core.specs.Lemmas.Numbers.Decimal use last_digit
 from Rattle.core.specs.Numbers.Decimal use digit, of_natural
 from Rattle.raisedot.crate.needs use
-    screen-impl-Pen-cell-returns-goal, screen-impl-Pen-number-returns-goal, screen-impl-Screen-show-loop-column-preserved-2-goal,
+    screen-impl-Pen-cell-returns-goal, screen-impl-Pen-number-returns-goal,
+    screen-impl-Screen-show-loop-column-preserved-2-goal,
     screen-impl-Screen-show-loop-column-preserved-goal, screen-impl-Screen-show-loop-row-init-goal,
     screen-impl-Screen-show-returns-goal
 from Rattle.raisedot.crate.proofs.Commands use stamps_after
@@ -50,9 +51,8 @@ pub screen-impl-Pen-number-returns {𝓁} : screen-impl-Pen-number-returns-goal 
 screen-impl-Pen-number-returns known =
     let number = known.args.number in
     elim known.if-number-ge10.branch [
-      | inl way ↦
-          grind_qf (last_digit number, way.number.ensures.value, known.push.ensures.value,
-              append_assoc known.args.self.old.out (of_natural (number / 10)) [ digit (number % 10) ])
+      | inl way ↦ grind_qf (last_digit number, way.number.ensures.value, known.push.ensures.value,
+          append_assoc known.args.self.old.out (of_natural (number / 10)) [ digit (number % 10) ])
       | inr way ↦ grind_qf (last_digit number, known.push.ensures.value)
     ]
 
@@ -142,17 +142,17 @@ screen-impl-Screen-show-loop-column-preserved-2 known =
               pen.ink pen.paper pen.out way.borrow-go.new.out known.loop-column.invariant moved.0
               across down in
           let stamps = rw (way.pen-is, moved.1, moved.2) at known.cell.ensures.value in
-          rw (one_on, way.is_in_place-is)
-            (cell_sent before next known.match-shown.is_known column row known.at-cell.result
-              pen.ink known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper
-              way.borrow-go.new.out known.borrow-cell.new.out there stamps is_look across down)
-      | inr way ↦
-          rw (one_on, way.is_in_place-is, way.if-not-is_in_place.is)
-            (cell_sent before next known.match-shown.is_known column row known.at-cell.result
-              pen.ink known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper pen.out
-              known.borrow-cell.new.out
-              (rw way.if-not-is_in_place.is at known.loop-column.invariant)
-              (rw way.pen-is at known.cell.ensures.value) is_look across down)
+          rw one_on (
+            cell_sent before next known.match-shown.is_known
+              known.takes_one_column-is_in_place.result column row known.at-cell.result pen.ink
+              known.borrow-cell.new.ink pen.paper known.borrow-cell.new.paper way.borrow-go.new.out
+              known.borrow-cell.new.out there stamps is_look across down)
+      | inr way ↦ rw one_on (
+          cell_sent before next known.match-shown.is_known known.takes_one_column-is_in_place.result
+            column row known.at-cell.result pen.ink known.borrow-cell.new.ink pen.paper
+            known.borrow-cell.new.paper pen.out known.borrow-cell.new.out
+            (rw way.if-not-is_in_place.is at known.loop-column.invariant)
+            (rw way.pen-is at known.cell.ensures.value) is_look across down)
     ]
 
 pub screen-impl-Screen-show-returns {𝓁} : screen-impl-Screen-show-returns-goal {𝓁}

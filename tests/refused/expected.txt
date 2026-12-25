@@ -20,6 +20,8 @@ ellipse_takes_its_radii_without_the_half | refused | `shape-half_width` has goal
 topmost_stops_at_the_first | refused | `topmost` has goals
 write_drops_the_paper | refused | `way.raw-paper.result.paper` .left.
 show_forgets_that_the_cursor_stayed_behind | refused | `known.loop-column.is_in_place` .expected.
+an_unchanged_frame_is_sent_again | refused | `screen-impl-Screen-show` has goals
+every_large_number_counts_as_a_block | builds | what_follows_a_symbol_of_unknown_width_is_placed_anew
 ink_is_sent_as_paper | refused | `screen-impl-Pen-take_ink` has goals
 show_sends_no_change_at_all | refused | goal returns-then-is_known
 a_control_character_is_sent | refused | `frame-impl-Cell-look` has goals

@@ -131,6 +131,15 @@ Brings before after frame text =
     (after ≡ some frame)
     × Leads text (λ it. HasRoom frame it × Kept before frame it) (Shows (some frame))
 
+-- The frame before had this size, and in each cell what one can't tell from the next one's.
+abbrev pub IsSame : (before : Option Grid) (next : Grid) → Type 0
+IsSame none _ = ⊥
+IsSame (some was) next =
+    (was.columns ≡ next.columns) × (was.rows ≡ next.rows)
+    × ((column row : ℕ)
+        → on_frame next column row ≡ true
+        → looks (cell_at was column row) ≡ looks (cell_at next column row))
+
 -- ---- For the private parts of the crate
 
 -- What a cell does to a terminal: it stands at the place, and the terminal is left with these colours.

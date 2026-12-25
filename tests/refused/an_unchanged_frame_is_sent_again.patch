@@ -1,0 +1,12 @@
+diff --git a/src/screen.rt b/src/screen.rt
+--- a/src/screen.rt
++++ b/src/screen.rt
+@@ -46,7 +46,7 @@
+             Some(shown) => shown.columns() == next.columns() && shown.rows() == next.rows(),
+             None => false,
+         };
+-        if is_known && self.shows_all(&next) {
++        if is_known && next.rows() == 0 && self.shows_all(&next) {
+             self.shown = Some(next);
+             return String::new();
+         }

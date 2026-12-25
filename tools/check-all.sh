@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs every check of the repository, in order, and prints one line for each and a summary.
 # Usage: tools/check-all.sh [--allow-skips] [STEP..], the flag in any place
-#        steps: docs rules antt plain ratatui proved refused (default: all)
+#        steps: docs rules antt plain terminal ratatui proved refused (default: all)
 #
 # A step whose tool is missing is skipped, not failed. The exit status is 0 if every step ran and passed, 1 if any
 # failed, and 3 if none failed but some were skipped. With `--allow-skips` a skipped step leaves it at 0.
@@ -25,7 +25,7 @@ steps=()
 for argument in "$@"; do
   if [ "$argument" = --allow-skips ]; then allow_skips=yes; else steps+=("$argument"); fi
 done
-[ ${#steps[@]} -gt 0 ] || steps=(docs rules antt plain ratatui proved refused)
+[ ${#steps[@]} -gt 0 ] || steps=(docs rules antt plain terminal ratatui proved refused)
 
 summary=()
 failed=0
@@ -58,6 +58,11 @@ step_plain() {
   tools/plain-rust.sh && python3 tools/check-braille-names.py && python3 tools/check-columns.py \
     && (cd tests/oracle && cargo test --offline) || return 1
   (cd tests/oracle && cargo run --offline --quiet) | cmp - tests/plain/src/expected.txt
+}
+
+step_terminal() {
+  command -v tmux >/dev/null && command -v cargo >/dev/null && command -v python3 >/dev/null || { echo "no tmux, cargo or python3"; return $skipped; }
+  tools/plain-rust.sh --quiet && python3 tests/terminal.py .scratch/plain/target/debug/examples/terminal
 }
 
 step_ratatui() { tools/compare-with-ratatui.sh; }
@@ -95,7 +100,7 @@ step_refused() {
 
 run() { # run STEP
   local status
-  printf '%-8s' "$1"
+  printf '%-9s' "$1"
   ( "step_$1" ) >"$logs/$1.log" 2>&1
   status=$?
   case $status in

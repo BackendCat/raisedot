@@ -5,8 +5,8 @@ from Rattle.raisedot.crate.proofs.Commands use obey_both, spelled_both, sure_bot
 from Rattle.raisedot.crate.proofs.Raster use raster
 from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at, on_frame
 from Rattle.raisedot.specs.Terminal use
-    AreSure, Command, HasRoom, IsLook, IsShown, IsSure, Kept, Leads, Shows, Stamps, Terminal, all_spelled, clear,
-    go, hold, looks, obey, obey_all, plain, release, spelled, stamped, write
+    AreSure, Command, HasRoom, IsLook, IsShown, IsSure, Kept, Leads, Shows, Stamps, Terminal,
+    all_spelled, clear, go, hold, looks, obey, obey_all, plain, release, spelled, stamped, write
 from Rattle.raisedot.types use colour-Rgb, frame-Cell
 from native.Bool use eqb, leb, ltb
 from std.Bool use Bool, cond, false, true, ◌&&◌, ◌||◌
@@ -178,7 +178,8 @@ pub begun_known : (before : Option Grid) (next was : Grid) (text : List ℕ)
     → text ≡ spelled hold
     → Leads text (Start before next) (Part before next true 0 0 none none)
 begun_known before next was text is_was wide high is_text = ([ hold ], is_text,
-    λ it start. ((tt, tt), begin it start.0 (subst (λ shown. Kept shown next it) is_was start.1 wide high)))
+    λ it start.
+      ((tt, tt), begin it start.0 (subst (λ shown. Kept shown next it) is_was start.1 wide high)))
   where
     none_yet : (i j : ℕ) → raster 0 0 i j ≡ false
     none_yet i j = grind
@@ -228,9 +229,10 @@ gone before next is_known was_in_place column row ink paper text more sent is_mo
         let room = at.0.0 in
         (((omega only (across, room), omega only (down, room)), tt), (at.0, λ _. (refl, refl)))
 
+-- `is_sure` says whether the next cell counts on the cursor.
 pub cell_sent :
-    (before : Option Grid) (next : Grid) (is_known : Bool) (column row : ℕ) (look : frame-Cell)
-    (ink ink_after paper paper_after : Option Colour) (text more : List ℕ)
+    (before : Option Grid) (next : Grid) (is_known is_sure : Bool) (column row : ℕ)
+    (look : frame-Cell) (ink ink_after paper paper_after : Option Colour) (text more : List ℕ)
     → Leads text
         (Start before next)
         (λ it. Part before next is_known column row ink paper it × Place true column row it)
@@ -240,14 +242,14 @@ pub cell_sent :
     → row < next.rows
     → Leads more (Start before next) λ it.
       Part before next is_known (column + 1) row ink_after paper_after it
-      × Place true (column + 1) row it
-cell_sent before next is_known column row look ink ink_after paper paper_after text more sent
-      (added, is_more, does) is_look across down =
+      × Place is_sure (column + 1) row it
+cell_sent before next is_known is_sure column row look ink ink_after paper paper_after text more
+      sent (added, is_more, does) is_look across down =
     leads_more text more (Start before next)
       (λ it. Part before next is_known column row ink paper it × Place true column row it)
       (λ it.
         Part before next is_known (column + 1) row ink_after paper_after it
-        × Place true (column + 1) row it)
+        × Place is_sure (column + 1) row it)
       added sent is_more
       λ it at.
         let part = at.0 in
@@ -260,7 +262,7 @@ cell_sent before next is_known column row look ink ink_after paper paper_after t
           subst
             (λ it.
               Part before next is_known (column + 1) row ink_after paper_after it
-              × Place true (column + 1) row it)
+              × Place is_sure (column + 1) row it)
             (sym done.1)
             (part_stamped before next is_known column row look ink ink_after paper paper_after it
                 is_look place.0 place.1 part,

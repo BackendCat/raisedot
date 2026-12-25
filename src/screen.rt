@@ -1,11 +1,12 @@
 //! Frames as text and escape sequences, without what the terminal already shows.
 
+use crate::columns::takes_one_column;
 use crate::{Cell, Frame, Rgb};
 use std::marker::Model;
 
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 ghost { from Rattle.raisedot.specs.Frames use Grid, cell_at, on_frame };
-ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, IsShown, Stamps, Turns, channels, go, inked, looks, papered, spelled };
+ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, IsSame, IsShown, Stamps, Turns, channels, go, inked, looks, papered, spelled };
 
 /// Remembers what the terminal shows, so that the next frame costs only the bytes of its changes.
 #[derive(Drop)]
@@ -39,6 +40,7 @@ impl Screen {
     /// frames as you like, but send every text that this returned, or call `forget`.
     pub fn show(&mut self, next: Frame) -> String
         ensures { Brings self.old self.new next result }
+        ensures quiet { IsSame self.old next → result ≡ [] }
     {
         let is_known = match &self.shown {
             Some(shown) => shown.columns() == next.columns() && shown.rows() == next.rows(),
@@ -55,18 +57,20 @@ impl Screen {
             pen.out.push_str(CLEAR);
         }
         for row in 0..next.rows() {
+            let is_loose = self.is_loose(&next, row);
             let mut is_in_place = false;
             for column in 0..next.columns() {
                 let cell = next.at(column, row);
-                if is_known && self.shows(column, row, cell) {
+                if is_known && self.shows(column, row, cell) && !is_loose {
                     is_in_place = false;
                     continue;
                 }
                 if !is_in_place {
                     pen.go(column, row);
-                    is_in_place = true;
                 }
                 pen.cell(cell);
+                // After any other symbol nobody knows where the cursor is.
+                is_in_place = takes_one_column(cell.symbol);
             }
         }
         pen.out.push_str(END);
@@ -84,6 +88,7 @@ impl Screen {
 
     fn shows_all(&self, next: &Frame) -> bool
         ensures { result ≡ true → (column row : ℕ) → on_frame next.now column row ≡ true → IsShown self.now column row (looks (cell_at next.now column row)) }
+        ensures all { IsSame self.now next.now → result ≡ true }
     {
         for row in 0..next.rows() {
             for column in 0..next.columns() {
@@ -95,8 +100,28 @@ impl Screen {
         true
     }
 
+    /// Whether a row that changes had or gets a symbol that may not be one column wide. Such a symbol also changes what stands
+    /// beside it, so the row has to be sent whole.
+    fn is_loose(&self, next: &Frame, row: u16) -> bool {
+        let (mut has_changed, mut has_odd) = (false, false);
+        for column in 0..next.columns() {
+            let cell = next.at(column, row);
+            has_changed = has_changed || !self.shows(column, row, cell);
+            has_odd = has_odd || !takes_one_column(cell.symbol) || !self.had_one_column(column, row);
+        }
+        has_changed && has_odd
+    }
+
+    fn had_one_column(&self, column: u16, row: u16) -> bool {
+        match &self.shown {
+            Some(shown) => takes_one_column(shown.at(column, row).symbol),
+            None => true,
+        }
+    }
+
     fn shows(&self, column: u16, row: u16, look: Cell) -> bool
         ensures { result ≡ true → IsShown self.now column row look }
+        ensures back { IsShown self.now column row look → result ≡ true }
     {
         match &self.shown {
             Some(shown) => shown.at(column, row) == look,
