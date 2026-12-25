@@ -41,6 +41,18 @@ impl Model {
             .filter(|face| face.corners.iter().all(|corner| corner.place.length().is_finite()))
             .collect();
 
+        // The square of a very small length is 0, so the lengths below need places that are near 1.
+        let largest = faces
+            .iter()
+            .flat_map(|face| face.corners.iter())
+            .map(|corner| corner.place.largest())
+            .fold(0.0, f32::max);
+        if largest > 0.0 {
+            for corner in faces.iter_mut().flat_map(|face| face.corners.iter_mut()) {
+                corner.place = corner.place / largest;
+            }
+        }
+
         let (mut low, mut high) = (Point::ZERO, Point::ZERO);
         for (i, corner) in faces.iter().flat_map(|face| face.corners.iter()).enumerate() {
             let place = corner.place;

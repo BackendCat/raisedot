@@ -1,4 +1,4 @@
-use crate::{Behind, Camera, Corner, Face, Model, Paint, Point, creased, cube, knot, render};
+use crate::{Behind, Camera, Corner, Face, Model, Paint, Point, View, creased, cube, knot, render, render_while};
 use raisedot::Rgb;
 
 const FRONT: Camera = Camera { yaw: 0.0, pitch: 0.0, zoom: 1.0 };
@@ -90,4 +90,70 @@ fn a_sharp_bend_keeps_the_faces_own_normal() {
     assert_eq!(creased(up, Point::new(1.0, 1.0, 1.0)), up);
     assert_eq!(creased(up, Point::new(0.0, 2.0, 0.0)), up);
     assert!(creased(up, Point::new(0.2, 1.0, 0.0)).x > 0.1);
+}
+
+/// How often `render_while` asks for this model, and what it gives if the answer is no from the given time on.
+fn stopped_at(model: &Model, last: usize) -> (usize, Result<View, View>) {
+    let mut count = 0;
+    let view = render_while(model, FRONT, 100, 100, Behind::Nothing, || {
+        count += 1;
+        count < last
+    });
+    (count, view)
+}
+
+#[test]
+fn a_huge_face_can_be_stopped_in_its_middle() {
+    let model = Model::new(screen_at(0.0, 1.0, 0).to_vec(), vec![Paint { colour: RED, image: None }]);
+    let (all, whole) = stopped_at(&model, usize::MAX);
+    assert!(all > 200 && whole.is_ok());
+
+    // The first face alone is as high as the square.
+    let (asked, part) = stopped_at(&model, all / 4);
+
+    let Err(part) = part else { panic!("it was drawn to its end") };
+    assert_eq!(asked, all / 4);
+    let is_lit = |y: i32| (0..100).any(|x| part.picture.at(x, y).red > 0);
+    assert!(is_lit(40) && !is_lit(60), "the upper half is there, and no more");
+}
+
+#[test]
+fn a_million_faces_can_be_stopped_before_the_next() {
+    let face = screen_at(0.0, 0.0, 0)[0];
+    let model = Model::new(vec![face; 1_000_000], vec![Paint { colour: RED, image: None }]);
+
+    let (asked, view) = stopped_at(&model, 1);
+
+    assert!(asked == 1 && view.is_err());
+}
+
+#[test]
+fn a_drawing_in_lines_can_be_stopped() {
+    let model = knot();
+    let view = render(&model, FRONT, 100, 100, Behind::Nothing);
+    let whole = view.lines(&model, FRONT);
+
+    let mut count = 0;
+    let stopped = view.lines_while(&model, FRONT, || {
+        count += 1;
+        count < 1000
+    });
+
+    let Err(part) = stopped else { panic!("it was drawn to its end") };
+    assert_eq!(count, 1000);
+    assert!(part.len() < whole.len() && part[..] == whole[..part.len()]);
+}
+
+#[test]
+fn a_model_is_shown_whatever_its_units() {
+    let paint = || vec![Paint { colour: RED, image: None }];
+    let wanted = render(&Model::new(screen_at(0.0, 1.0, 0).to_vec(), paint()), FRONT, 40, 40, Behind::Nothing);
+    for size in [1e-44, 1e-38, 1e-24, 1e-15, 1e-3, 1e6, 1e18] {
+        let model = Model::new(screen_at(0.0, size, 0).to_vec(), paint());
+
+        let view = render(&model, FRONT, 40, 40, Behind::Nothing);
+
+        assert_eq!(view.picture.at(20, 20), wanted.picture.at(20, 20), "{size}");
+        assert_eq!(view.lines(&model, FRONT).len(), wanted.lines(&model, FRONT).len(), "{size}");
+    }
 }

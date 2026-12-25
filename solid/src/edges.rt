@@ -71,15 +71,30 @@ const HIDING: f32 = 1.01;
 impl View {
     /// The lines of a drawing of the model that this is a view of.
     pub fn lines(&self, model: &Model, camera: Camera) -> Vec<Line> {
+        let (Ok(lines) | Err(lines)) = self.lines_while(model, camera, || true);
+        lines
+    }
+
+    /// As `lines`, for a model that somebody else made. It asks `goes_on` once for each edge of the model, and stops when that says
+    /// no. Then `Err` has the lines until there. An edge gives at most 1000.
+    pub fn lines_while(
+        &self,
+        model: &Model,
+        camera: Camera,
+        mut goes_on: impl FnMut() -> bool,
+    ) -> Result<Vec<Line>, Vec<Line>> {
         let lens = camera.lens(self.width as f32, self.height as f32);
         let mut lines = Vec::new();
         for edge in model.edges() {
+            if !goes_on() {
+                return Err(lines);
+            }
             let start = lens.turned(edge.ends[0]);
             if edge.is_sharp || is_outline(edge, start, lens) {
                 self.add_pieces(lens.spot(start), lens.spot(lens.turned(edge.ends[1])), &mut lines);
             }
         }
-        lines
+        Ok(lines)
     }
 
     fn add_pieces(&self, start: Spot, end: Spot, lines: &mut Vec<Line>) {

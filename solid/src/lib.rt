@@ -18,5 +18,5 @@ pub use camera::Camera;
 pub use edges::Line;
 pub use model::{Corner, Face, Model, Paint, creased};
 pub use point::Point;
-pub use render::{Behind, View, render};
+pub use render::{Behind, View, render, render_while};
 pub use shapes::{cube, knot};

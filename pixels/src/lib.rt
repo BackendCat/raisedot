@@ -10,6 +10,8 @@ mod tests;
 use raisedot::{Picture, Rgb};
 
 /// Asks the terminal whether it knows the protocol. It answers with a graphics sequence that says `OK`, or not at all.
+///
+/// Don't ask if `TMUX` is set, or if `TERM` begins with `tmux` or `screen`: they take it for a title, and the pane keeps that name.
 pub const QUESTION: &str = "\x1b_Gi=9,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\";
 
 /// Ends an image that was cut off on its way, wherever that was. Without one it does nothing.
@@ -46,10 +48,11 @@ impl Projector {
         (OURS + 2 * self.slot as u32 + is_second as u32).to_string()
     }
 
-    /// The text that stretches a picture over this many cells from the cursor on, and leaves the cursor where it is. A picture
-    /// without pixels shows nothing.
+    /// The text that shows a picture within this many cells from the cursor on, and leaves the cursor where it is. Give it the shape of
+    /// those cells: another one is stretched or gets bars, as the terminal likes. Without pixels or cells it shows nothing.
     pub fn show(&mut self, picture: &Picture, columns: u16, rows: u16) -> String {
-        if picture.width() == 0 || picture.height() == 0 {
+        // To the terminal, 0 cells would mean the picture's own size.
+        if picture.width() == 0 || picture.height() == 0 || columns == 0 || rows == 0 {
             return self.remove();
         }
 

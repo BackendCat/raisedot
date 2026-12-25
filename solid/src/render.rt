@@ -33,7 +33,22 @@ pub enum Behind {
     Nothing,
 }
 
+/// Its time is the number of faces times the pixels that each covers, so a small file can take minutes: see `render_while`.
 pub fn render(model: &Model, camera: Camera, width: u16, height: u16, behind: Behind) -> View {
+    let (Ok(view) | Err(view)) = render_while(model, camera, width, height, behind, || true);
+    view
+}
+
+/// As `render`, for a model that somebody else made. It asks `goes_on` once for each face and after each of its rows, which can be
+/// a million times a second, and stops when that says no. Then `Err` has the faces that were drawn until there.
+pub fn render_while(
+    model: &Model,
+    camera: Camera,
+    width: u16,
+    height: u16,
+    behind: Behind,
+    mut goes_on: impl FnMut() -> bool,
+) -> Result<View, View> {
     let (samples_wide, samples_high) = (width as usize * SAMPLES, height as usize * SAMPLES);
     let mut canvas = Samples {
         width: samples_wide,
@@ -42,6 +57,7 @@ pub fn render(model: &Model, camera: Camera, width: u16, height: u16, behind: Be
         nearness: vec![0.0; samples_wide * samples_high],
     };
     let lens = camera.lens(samples_wide as f32, samples_high as f32);
+    let mut is_whole = true;
     for face in model.faces() {
         let Some(paint) = model.paint(face) else { continue };
         let turned = face.corners.map(|corner| Corner {
@@ -49,15 +65,20 @@ pub fn render(model: &Model, camera: Camera, width: u16, height: u16, behind: Be
             normal: lens.turned(corner.normal),
             image_place: corner.image_place,
         });
-        canvas.fill(&turned, turned.map(|corner| lens.spot(corner.place)), paint);
+        let spots = turned.map(|corner| lens.spot(corner.place));
+        is_whole = goes_on() && canvas.fill(&turned, spots, paint, &mut goes_on);
+        if !is_whole {
+            break;
+        }
     }
 
-    View {
+    let view = View {
         picture: canvas.averaged(width, height, behind),
         width: samples_wide,
         height: samples_high,
         nearness: canvas.nearness,
-    }
+    };
+    if is_whole { Ok(view) } else { Err(view) }
 }
 
 struct Samples {
@@ -68,11 +89,18 @@ struct Samples {
 }
 
 impl Samples {
-    fn fill(&mut self, corners: &[Corner; 3], spots: [Spot; 3], paint: &Paint) {
+    /// False if `goes_on` stopped it.
+    fn fill(
+        &mut self,
+        corners: &[Corner; 3],
+        spots: [Spot; 3],
+        paint: &Paint,
+        goes_on: &mut impl FnMut() -> bool,
+    ) -> bool {
         let [a, b, c] = spots;
         let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
         if area == 0.0 {
-            return;
+            return true;
         }
 
         let left = a.x.min(b.x).min(c.x).max(0.0) as usize;
@@ -100,7 +128,11 @@ impl Samples {
                 self.nearness[i] = nearness;
                 self.light[i] = shade(corners, shares.map(|share| share / nearness), colour, paint);
             }
+            if !goes_on() {
+                return false;
+            }
         }
+        true
     }
 
     fn averaged(&self, width: u16, height: u16, behind: Behind) -> Picture {
