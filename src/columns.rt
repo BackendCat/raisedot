@@ -33,12 +33,23 @@ fn spell(letters: EscapeUnicode, text: &mut String)
     }
 }
 
-/// Whether a frame can count on it: a symbol of that table, or one of the lines, blocks and dots that drawings are made of, or the mark U+FFFD.
+/// Whether a frame can count on it: a symbol of that table, or one that drawings are made of, or the mark U+FFFD. Those are arrows, lines,
+/// blocks, geometric shapes, dots, and the smaller blocks from U+1FB00 on.
 pub fn takes_one_column(symbol: char) -> bool {
-    is_one_column(symbol) || matches!(symbol as u32, 0x2500..=0x259f | 0x2800..=0x28ff | 0xfffd)
+    is_one_column(symbol)
+        || matches!(
+            symbol as u32,
+            0x2190..=0x21ff
+                | 0x2500..=0x25fc
+                | 0x2800..=0x28ff
+                | 0xfffd
+                | 0x1fb00..=0x1fb92
+                | 0x1fb94..=0x1fbca
+                | 0x1fbf0..=0x1fbf9
+        )
 }
 
-/// `tools/check-columns.py` compares this table with Unicode's own.
+/// `tools/check-columns.py` compares this table and the ranges above with Unicode's own.
 fn is_one_column(symbol: char) -> bool
     ensures { result ≡ is_one_column symbol }
 {

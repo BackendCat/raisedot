@@ -195,7 +195,9 @@ fn only_changed_cells_are_sent() {
 #[test]
 fn what_follows_a_symbol_of_unknown_width_is_placed_anew() {
     assert!(Screen::new().show(written("\u{6e56}b", None)).contains("\u{6e56}\x1b[1;2Hb"));
-    assert!(Screen::new().show(written("\u{2580}\u{28ff}\u{e9}", None)).contains("\u{2580}\u{28ff}\u{e9}"));
+    for known in ["\u{2580}\u{28ff}\u{e9}", "\u{2190}\u{25cf}\u{1fb00}"] {
+        assert!(Screen::new().show(written(known, None)).contains(known));
+    }
 }
 
 #[test]

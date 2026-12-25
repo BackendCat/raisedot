@@ -5,8 +5,10 @@
 
 use raisedot::{Cell, Frame, Rgb, Screen};
 
-const PLAIN: [char; 16] =
-    [' ', ' ', 'a', 'Z', '~', '0', '\u{e9}', '\u{3a9}', '\u{416}', '\u{2026}', '\u{2588}', '\u{2580}', '\u{2500}', '\u{28ff}', '\u{2801}', '\x07'];
+const PLAIN: [char; 20] = [
+    ' ', ' ', 'a', 'Z', '~', '0', '\u{e9}', '\u{3a9}', '\u{416}', '\u{2026}', '\u{2588}', '\u{2580}', '\u{2500}', '\u{28ff}', '\u{2801}', '\x07',
+    '\u{2192}', '\u{25cf}', '\u{25fc}', '\u{1fb00}',
+];
 /// Two columns, none, and marks that turn the direction or join others.
 const ODD: [char; 8] = ['\u{6e56}', '\u{1f680}', '\u{301}', '\u{200b}', '\u{202e}', '\u{feff}', '\u{fe0f}', '\u{ff21}'];
 
@@ -25,7 +27,7 @@ impl Numbers {
     }
 
     fn cell(&mut self) -> Cell {
-        Cell { symbol: PLAIN[self.below(16) as usize], ink: self.colour(), paper: self.colour() }
+        Cell { symbol: PLAIN[self.below(20) as usize], ink: self.colour(), paper: self.colour() }
     }
 }
 
