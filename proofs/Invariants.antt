@@ -11,10 +11,10 @@ from Rattle.raisedot.crate.given use
     picture-impl-Picture-cropped-given, picture-impl-Picture-from_fn-given,
     picture-impl-Picture-from_rgba-given, picture-impl-Picture-scaled-given,
     polygon-impl-Canvas-fill_polygon-given, polygon-impl-Canvas-trail-given, polygon-stretch-given,
-    raw-impl-RawPixels-a-fitted-given, screen-impl-Screen-show-given,
-    screen-impl-Frame-text-given, screen-impl-Screen-shows_all-given, shape-impl-Canvas-ellipse-given,
-    shape-impl-Canvas-fill_ellipse-given, shape-impl-Canvas-fill_rectangle-given,
-    shape-impl-Canvas-span_around-given, topmost-given
+    raw-impl-RawPixels-a-fitted-given, screen-impl-Frame-render-given, screen-impl-Frame-text-given,
+    screen-impl-Screen-show-given, screen-impl-Screen-shows_all-given,
+    shape-impl-Canvas-ellipse-given, shape-impl-Canvas-fill_ellipse-given,
+    shape-impl-Canvas-fill_rectangle-given, shape-impl-Canvas-span_around-given, topmost-given
 from Rattle.raisedot.crate.proofs.Cells use Joined, row_done, rows_done
 from Rattle.raisedot.crate.proofs.Lengths use IsShort
 from Rattle.raisedot.crate.proofs.Line use before
@@ -26,13 +26,14 @@ from Rattle.raisedot.specs use Draws, rows_text, segment, symbols
 from Rattle.raisedot.specs.Columns use in_columns
 from Rattle.raisedot.specs.Frames use Tints, shade
 from Rattle.raisedot.specs.Shapes use box, enclosed, outline, oval, pieces, run
-from Rattle.raisedot.specs.Terminal use Leads, lines, written
+from Rattle.raisedot.specs.Terminal use ArePrinted, IsLine, Leads, lines, written
 from Rattle.raisedot.types use screen-Pen
 from RattleIntegers.Integer use magnitude, pos, ◌+ℤ◌, ◌-ℤ◌, ◌≤ℤ◌
 from RattleOwnership.References use MutValue
 from native.List use length
 from std.Bool use false, true
 from std.List use List, ◌++◌
+from std.Option use none
 from std.Path use ◌≡◌
 
 abbrev pub impl-Canvas-push_row {𝓁} : impl-Canvas-push_row-given {𝓁, _}
@@ -268,14 +269,13 @@ abbrev pub screen-impl-Screen-show {𝓁} : screen-impl-Screen-show-given {𝓁,
 screen-impl-Screen-show = record {
   loop-row = λ now.
       Leads now.pen.out (Start now.args.self.old now.args.next)
-          (Part now.args.self.old now.args.next now.is_known 0 now.row now.pen.ink now.pen.paper)
+        (Part now.args.self.old now.args.next now.is_known 0 now.row now.pen.ink now.pen.paper)
       × IsShort now.pen.out (now.args.next.columns * now.row);
   loop-column = λ now.
-      Leads now.pen.out (Start now.args.self.old now.args.next)
-          (λ it.
-            Part now.args.self.old now.args.next now.is_known now.column now.row now.pen.ink
-              now.pen.paper it
-            × Place now.is_in_place now.column now.row it)
+      Leads now.pen.out (Start now.args.self.old now.args.next) (λ it.
+        Part now.args.self.old now.args.next now.is_known now.column now.row now.pen.ink
+          now.pen.paper it
+        × Place now.is_in_place now.column now.row it)
       × IsShort now.pen.out (now.args.next.columns * now.row + now.column);
 }
 
@@ -284,4 +284,16 @@ screen-impl-Frame-text = record {
   loop-row = λ now. now.text ≡ lines now.args.self.now now.row;
   loop-column = λ now.
       now.text ≡ lines now.args.self.now now.row ++ written now.args.self.now now.row now.column;
+}
+
+abbrev pub screen-impl-Frame-render {𝓁} : screen-impl-Frame-render-given {𝓁, _}
+screen-impl-Frame-render = record {
+  loop-row = λ now.
+      ArePrinted now.args.self.now now.row now.pen.out
+      × (now.pen.ink ≡ none)
+      × (now.pen.paper ≡ none);
+  loop-column = λ now.
+      (before line : List ℕ) × (now.pen.out ≡ before ++ line)
+      × ArePrinted now.args.self.now now.row before
+      × IsLine now.args.self.now now.row now.column now.pen.ink now.pen.paper line;
 }

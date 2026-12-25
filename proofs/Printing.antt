@@ -1,0 +1,104 @@
+-- The lines of a frame for printing.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Printing ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌
+from Rattle.raisedot.crate.needs use
+    screen-impl-Frame-render-loop-column-preserved-goal,
+    screen-impl-Frame-render-loop-row-preserved-goal
+from Rattle.raisedot.crate.proofs.Showing use leads_more
+from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at
+from Rattle.raisedot.specs.Terminal use
+    Adds, IsLine, Resets, Stamps, all_spelled, looks, plain, spelled
+from Rattle.raisedot.types use frame-Cell
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Option use Option, none
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub one_more :
+    (frame : Grid) (row column : ℕ) (look : frame-Cell)
+    (ink ink_after paper paper_after : Option Colour) (line text after : List ℕ)
+    → IsLine frame row column ink paper line
+    → Stamps look text after ink ink_after paper paper_after
+    → look ≡ looks (cell_at frame column row)
+    → column < frame.columns
+    → (more : List ℕ) × (after ≡ text ++ more)
+      × IsLine frame row (column + 1) ink_after paper_after (line ++ more)
+one_more frame row column look ink ink_after paper paper_after line text after is_line
+      (added, is_after, does) is_look inside =
+    (all_spelled added, is_after,
+      λ start ready.
+        leads_more line (line ++ all_spelled added) (λ it. it ≡ start)
+          (Adds frame row column ink paper start)
+          (Adds frame row (column + 1) ink_after paper_after start) added (is_line start ready) refl
+          λ it (wide, high, same_row, at_column, inks, papers, cells).
+            let done =
+              does it inks papers (grind only (wide, at_column, ready.3, inside))
+                (grind only (high, same_row, ready.4)) in
+            (done.0,
+              subst (Adds frame row (column + 1) ink_after paper_after start) (sym done.1) (wide,
+                high, same_row, ap (λ n. n + 1) at_column, refl, refl,
+                λ i j. grind (cells i j, is_look, same_row, at_column))))
+
+pub line_ends :
+    (frame : Grid) (row : ℕ) (ink ink_after paper paper_after : Option Colour)
+    (line text after : List ℕ)
+    → IsLine frame row frame.columns ink paper line
+    → Resets text after ink ink_after paper paper_after
+    → (more : List ℕ) × (after ≡ text ++ more)
+      × IsLine frame row frame.columns none none (line ++ more)
+line_ends frame row ink ink_after paper paper_after line text after is_line
+      (_, _, inl (no_ink, no_paper, same)) =
+    ([], same ∙ sym (append-nil text),
+      subst (IsLine frame row frame.columns none none) (sym (append-nil line)) (
+        subst (λ colour. IsLine frame row frame.columns colour none line) no_ink
+          (subst (λ colour. IsLine frame row frame.columns ink colour line) no_paper is_line)))
+line_ends frame row ink ink_after paper paper_after line text after is_line (_, _, inr more) =
+    (spelled plain, more,
+      λ start ready.
+        leads_more line (line ++ spelled plain) (λ it. it ≡ start)
+          (Adds frame row frame.columns ink paper start)
+          (Adds frame row frame.columns none none start) [ plain ] (is_line start ready) refl
+          λ it (wide, high, same_row, at_column, _, _, cells).
+            ((tt, tt), (wide, high, same_row, at_column, refl, refl, cells)))
+
+pub screen-impl-Frame-render-loop-column-preserved {𝓁} :
+    screen-impl-Frame-render-loop-column-preserved-goal {𝓁}
+screen-impl-Frame-render-loop-column-preserved known =
+    let frame = known.args.self.now in
+    let row = known.loop-row.row in
+    let column = known.loop-column.column in
+    let pen = known.loop-column.pen in
+    let next = known.borrow-cell.new in
+    let (before, line, is_out, earlier, is_line) = known.loop-column.invariant in
+    let inside : column < frame.columns =
+      rw known.columns.ensures.value at known.loop-column-test.is in
+    let one_on : (column + 1) % 2 ^ 16 ≡ column + 1 =
+      omega only (known.loop-column-test.is, known.columns.range) in
+    let (more, is_next, longer) =
+      one_more frame row column known.at.result pen.ink next.ink pen.paper next.paper line pen.out
+        next.out is_line known.cell.ensures.value known.at.ensures.value inside in
+    rw one_on (before, line ++ more,
+      is_next ∙ ap (λ text. text ++ more) is_out ∙ append_assoc before line more, earlier, longer)
+
+pub screen-impl-Frame-render-loop-row-preserved {𝓁} :
+    screen-impl-Frame-render-loop-row-preserved-goal {𝓁}
+screen-impl-Frame-render-loop-row-preserved known =
+    let frame = known.args.self.now in
+    let row = known.loop-row.row in
+    let column = known.loop-column.column in
+    let pen = known.loop-column.pen in
+    let next = known.borrow-reset.new in
+    let (before, line, is_out, earlier, is_line) = known.loop-column.invariant in
+    let all : column ≡ frame.columns =
+      omega only
+        (known.columns.ensures.value, known.loop-column-test.is, known.loop-column.is-between) in
+    let one_on : (row + 1) % 2 ^ 16 ≡ suc row =
+      omega only (known.loop-row-test.is, known.rows.range) in
+    let (more, is_next, ended) =
+      line_ends frame row pen.ink next.ink pen.paper next.paper line pen.out next.out
+        (rw all at is_line) known.reset.ensures.value in
+    rw one_on ((before, line ++ more,
+        grind only (known.push.ensures.value, is_next, is_out, append_assoc), earlier, ended),
+      known.reset.ensures.value.0, known.reset.ensures.value.1)

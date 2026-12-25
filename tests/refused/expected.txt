@@ -24,6 +24,7 @@ an_unchanged_frame_is_sent_again | refused | `screen-impl-Screen-show` has goals
 every_large_number_counts_as_a_block | builds | what_follows_a_symbol_of_unknown_width_is_placed_anew
 each_row_begins_a_frame | refused | `screen-impl-Screen-show` has goals
 a_printed_text_leaves_out_its_last_row | refused | `screen-impl-Frame-text` has goals
+a_printed_row_keeps_its_colours | refused | known.reset|known.borrow-reset|`screen-impl-Frame-render` has goals
 ink_is_sent_as_paper | refused | `screen-impl-Pen-take_ink` has goals
 show_sends_no_change_at_all | refused | goal returns-then-is_known
 a_control_character_is_sent | refused | `frame-impl-Cell-look` has goals

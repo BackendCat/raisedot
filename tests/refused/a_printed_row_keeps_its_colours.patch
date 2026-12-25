@@ -1,0 +1,11 @@
+diff --git a/src/screen.rt b/src/screen.rt
+--- a/src/screen.rt
++++ b/src/screen.rt
+@@ -160,7 +160,6 @@
+             for column in 0..self.columns() {
+                 pen.cell(self.at(column, row));
+             }
+-            pen.reset();
+             pen.out.push('\n');
+         }
+         pen.out

@@ -7,7 +7,7 @@ from Rattle.core.specs.Text.Char use is_control
 from Rattle.core.specs.Text.Utf8 use encode
 from Rattle.raisedot.specs.Frames use Colour, Grid, cell_at, on_frame
 from Rattle.raisedot.types use colour-Rgb, frame-Cell
-from native.Bool use eqb
+from native.Bool use eqb, ltb
 from std.Bool use Bool, cond, false, true, ◌&&◌
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Logic use ◌⊎◌
@@ -116,8 +116,7 @@ Shows (some frame) it =
 -- What has to hold before a frame is sent. A frame of another size comes whole, and so does the first: then nothing has to.
 abbrev pub Kept : (before : Option Grid) (next : Grid) → Terminal → Type 0
 Kept none _ _ = Unit {0}
-Kept (some was) next it =
-    was.columns ≡ next.columns → was.rows ≡ next.rows → Shows (some was) it
+Kept (some was) next it = was.columns ≡ next.columns → was.rows ≡ next.rows → Shows (some was) it
 
 -- The text is a list of commands, and takes every terminal of one kind to one of the other.
 abbrev pub Leads : (text : List ℕ) (from to : Terminal → Type 0) → Type 0
@@ -135,7 +134,8 @@ Brings before after frame text =
 abbrev pub IsSame : (before : Option Grid) (next : Grid) → Type 0
 IsSame none _ = ⊥
 IsSame (some was) next =
-    (was.columns ≡ next.columns) × (was.rows ≡ next.rows)
+    (was.columns ≡ next.columns)
+    × (was.rows ≡ next.rows)
     × ((column row : ℕ)
         → on_frame next column row ≡ true
         → looks (cell_at was column row) ≡ looks (cell_at next column row))
@@ -151,6 +151,43 @@ written it row (suc count) = written it row count ++ encode (looks (cell_at it c
 abbrev pub lines : Grid → (count : ℕ) → List ℕ
 lines it zero = []
 lines it (suc row) = lines it row ++ (written it row it.columns ++ [ 10 ])
+
+-- With colours, a line is a list of commands for a terminal that stands at the start of a row with none set.
+abbrev pub IsReady : Grid → Terminal → Type 0
+IsReady frame it =
+    (it.ink ≡ none)
+    × (it.paper ≡ none)
+    × (it.column ≡ 0)
+    × (frame.columns ≤ it.columns)
+    × (it.row < it.rows)
+
+-- The first `count` cells of the frame's row stand in the terminal's, and nothing else has changed.
+abbrev pub Adds :
+    Grid → (row count : ℕ) (ink paper : Option Colour) (before after : Terminal) → Type 0
+Adds frame row count ink paper before after =
+    (after.columns ≡ before.columns)
+    × (after.rows ≡ before.rows)
+    × (after.row ≡ before.row)
+    × (after.column ≡ count)
+    × (after.ink ≡ ink)
+    × (after.paper ≡ paper)
+    × ((i j : ℕ)
+        → after.cell i j
+          ≡ cond (ltb i count && eqb j before.row) (looks (cell_at frame i row)) (before.cell i j))
+
+abbrev pub IsLine : Grid → (row count : ℕ) (ink paper : Option Colour) (line : List ℕ) → Type 0
+IsLine frame row count ink paper line =
+    (start : Terminal)
+    → IsReady frame start
+    → Leads line (λ it. it ≡ start) (Adds frame row count ink paper start)
+
+-- Every row is such a line, leaves no colours behind, and has the end of its line.
+abbrev pub ArePrinted : Grid → (count : ℕ) (text : List ℕ) → Type 0
+ArePrinted frame zero text = text ≡ []
+ArePrinted frame (suc row) text =
+    (before line : List ℕ) × (text ≡ before ++ (line ++ [ 10 ]))
+    × ArePrinted frame row before
+    × IsLine frame row frame.columns none none line
 
 -- ---- For the private parts of the crate
 
@@ -188,3 +225,11 @@ Stamps look before after ink ink_after paper paper_after =
         → it.column < it.columns
         → it.row < it.rows
         → AreSure commands it × (obey_all commands it ≡ stamped look ink_after paper_after it))
+
+-- Colours are left out of the text only if there were none.
+abbrev pub Resets :
+    (before after : List ℕ) (ink ink_after paper paper_after : Option Colour) → Type 0
+Resets before after ink ink_after paper paper_after =
+    (ink_after ≡ none)
+    × (paper_after ≡ none)
+    × (((ink ≡ none) × (paper ≡ none) × (after ≡ before)) ⊎ (after ≡ before ++ spelled plain))

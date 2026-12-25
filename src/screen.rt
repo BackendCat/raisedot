@@ -6,7 +6,7 @@ use std::marker::Model;
 
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 ghost { from Rattle.raisedot.specs.Frames use Grid, cell_at, on_frame };
-ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, IsSame, IsShown, Stamps, Turns, channels, go, inked, lines, looks, papered, spelled };
+ghost { from Rattle.raisedot.specs.Terminal use ArePrinted, Brings, IsLook, IsSame, IsShown, Resets, Stamps, Turns, channels, go, inked, lines, looks, papered, spelled };
 
 /// Remembers what the terminal shows, so that the next frame costs only the bytes of its changes.
 #[derive(Drop)]
@@ -152,7 +152,9 @@ impl Frame {
     }
 
     /// The cells as text with colours and a line break after each row, for printing.
-    pub fn render(&self) -> String {
+    pub fn render(&self) -> String
+        ensures { ArePrinted self.now self.now.rows result }
+    {
         let mut pen = Pen::new();
         for row in 0..self.rows() {
             for column in 0..self.columns() {
@@ -181,7 +183,9 @@ impl Pen {
         Pen { out: String::new(), ink: None, paper: None }
     }
 
-    fn reset(&mut self) {
+    fn reset(&mut self)
+        ensures { Resets self.old.out self.new.out self.old.ink self.new.ink self.old.paper self.new.paper }
+    {
         if self.ink.is_some() || self.paper.is_some() {
             self.out.push_str("\x1b[0m");
             self.ink = None;

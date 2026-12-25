@@ -16,6 +16,7 @@ pub mod Oval
 pub mod Picture
 pub mod Pieces
 pub mod Polygon
+pub mod Printing
 pub mod Raster
 pub mod Rows
 pub mod Screen

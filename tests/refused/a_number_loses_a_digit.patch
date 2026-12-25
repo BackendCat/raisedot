@@ -1,9 +1,8 @@
 diff --git a/src/screen.rt b/src/screen.rt
-index a132eff..f840075 100644
 --- a/src/screen.rt
 +++ b/src/screen.rt
-@@ -226,7 +226,7 @@ impl Pen {
-         ensures { (self.new.out ≡ self.old.out ++ of_natural number) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+@@ -266,7 +266,7 @@
+         ensures shorter { number < 2 ^ 8 → length self.new.out ≤ length self.old.out + 3 }
      {
          if number >= 10 {
 -            self.number(number / 10);
