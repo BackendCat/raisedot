@@ -41,15 +41,16 @@ impl Model {
             .filter(|face| face.corners.iter().all(|corner| corner.place.length().is_finite()))
             .collect();
 
-        // The square of a very small length is 0, so the lengths below need places that are near 1.
+        // The square of a very small length is 0, so the lengths below need places that are near 1. A power of two rounds none.
         let largest = faces
             .iter()
             .flat_map(|face| face.corners.iter())
             .map(|corner| corner.place.largest())
             .fold(0.0, f32::max);
-        if largest > 0.0 {
+        let unit = power_of_two_within(largest);
+        if unit > 0.0 {
             for corner in faces.iter_mut().flat_map(|face| face.corners.iter_mut()) {
-                corner.place = corner.place / largest;
+                corner.place = corner.place / unit;
             }
         }
 
@@ -90,6 +91,12 @@ impl Model {
     pub fn paint(&self, face: &Face) -> Option<&Paint> {
         self.paints.get(face.paint)
     }
+}
+
+/// The largest one that is not above a length. A length too small to have an exponent stays as it is.
+fn power_of_two_within(length: f32) -> f32 {
+    const EXPONENT: u32 = 0x7f80_0000;
+    if length.is_normal() { f32::from_bits(length.to_bits() & EXPONENT) } else { length }
 }
 
 /// The cosine of the sharpest bend that still looks round: 40 degrees.

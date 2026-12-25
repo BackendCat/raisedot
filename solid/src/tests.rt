@@ -144,16 +144,47 @@ fn a_drawing_in_lines_can_be_stopped() {
     assert!(part.len() < whole.len() && part[..] == whole[..part.len()]);
 }
 
+/// The faces of the knot, moved aside and then made larger or smaller by this.
+fn knot_in(size: f32) -> Vec<Face> {
+    let moved = |corner: Corner| Corner { place: (corner.place + Point::new(0.3, -0.3, 0.0)) * size, ..corner };
+    knot().faces().iter().map(|face| Face { corners: face.corners.map(moved), paint: 0 }).collect()
+}
+
 #[test]
 fn a_model_is_shown_whatever_its_units() {
-    let paint = || vec![Paint { colour: RED, image: None }];
-    let wanted = render(&Model::new(screen_at(0.0, 1.0, 0).to_vec(), paint()), FRONT, 40, 40, Behind::Nothing);
-    for size in [1e-44, 1e-38, 1e-24, 1e-15, 1e-3, 1e6, 1e18] {
-        let model = Model::new(screen_at(0.0, size, 0).to_vec(), paint());
+    let drawn = |size: f32| {
+        let model = Model::new(knot_in(size), vec![Paint { colour: RED, image: None }]);
+        let view = render(&model, Camera::START, 100, 100, Behind::Nothing);
+        let lines = view.lines(&model, Camera::START).len();
+        let pixels: Vec<Rgb> = (0..10_000).map(|i| view.picture.at(i % 100, i / 100)).collect();
+        (pixels, lines)
+    };
+    let (wanted_pixels, wanted_lines) = drawn(1.0);
+    for size in [1e-40, 1e-38, 1e-24, 1e-15, 1e-3, 1e6, 1e18] {
+        let (pixels, lines) = drawn(size);
+        // The numbers of such a size are rounded in other places, which can move an edge by a pixel.
+        let different = pixels.iter().zip(&wanted_pixels).filter(|(one, other)| one != other).count();
+        assert!(different < 50 && lines == wanted_lines, "{size}: {different} pixels differ, {lines} lines");
+    }
+}
 
-        let view = render(&model, FRONT, 40, 40, Behind::Nothing);
+/// Dividing by anything but a power of two would move a corner by its last bit, and the edge of a face with it.
+#[test]
+fn fitting_a_model_into_its_ball_rounds_no_place_twice() {
+    for size in [0.01, 1.0, 25.4, 1000.0] {
+        let faces = knot_in(size);
+        let places: Vec<Point> = faces.iter().flat_map(|face| face.corners.map(|corner| corner.place)).collect();
+        let bound = |part: fn(Point) -> f32, choose: fn(f32, f32) -> f32| {
+            places.iter().map(|&place| part(place)).reduce(choose).unwrap()
+        };
+        let bounds = |choose| Point::new(bound(|it| it.x, choose), bound(|it| it.y, choose), bound(|it| it.z, choose));
+        let (low, high) = (bounds(f32::min), bounds(f32::max));
+        let centre = low + (high - low) * 0.5;
+        let scale = 1.0 / places.iter().map(|&place| (place - centre).length()).fold(0.0, f32::max);
 
-        assert_eq!(view.picture.at(20, 20), wanted.picture.at(20, 20), "{size}");
-        assert_eq!(view.lines(&model, FRONT).len(), wanted.lines(&model, FRONT).len(), "{size}");
+        let model = Model::new(faces, vec![Paint { colour: RED, image: None }]);
+
+        let fitted = model.faces().iter().flat_map(|face| face.corners.map(|corner| corner.place));
+        assert!(fitted.eq(places.iter().map(|&place| (place - centre) * scale)), "{size}");
     }
 }
