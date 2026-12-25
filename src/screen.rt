@@ -6,7 +6,7 @@ use std::marker::Model;
 
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 ghost { from Rattle.raisedot.specs.Frames use Grid, cell_at, on_frame };
-ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, IsSame, IsShown, Stamps, Turns, channels, go, inked, looks, papered, spelled };
+ghost { from Rattle.raisedot.specs.Terminal use Brings, IsLook, IsSame, IsShown, Stamps, Turns, channels, go, inked, lines, looks, papered, spelled };
 
 /// Remembers what the terminal shows, so that the next frame costs only the bytes of its changes.
 #[derive(Drop)]
@@ -137,7 +137,9 @@ const CLEAR: &str = "\x1b[0m\x1b[2J";
 
 impl Frame {
     /// The characters without their colours and a line break after each row, for logs and files.
-    pub fn text(&self) -> String {
+    pub fn text(&self) -> String
+        ensures { result ≡ lines self.now self.now.rows }
+    {
         let mut text = String::new();
         for row in 0..self.rows() {
             for column in 0..self.columns() {

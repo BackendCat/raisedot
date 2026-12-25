@@ -140,6 +140,18 @@ IsSame (some was) next =
         → on_frame next column row ≡ true
         → looks (cell_at was column row) ≡ looks (cell_at next column row))
 
+-- ---- A frame for printing
+
+-- The first `count` symbols of a row, without their colours.
+abbrev pub written : Grid → (row count : ℕ) → List ℕ
+written it row zero = []
+written it row (suc count) = written it row count ++ encode (looks (cell_at it count row)).symbol
+
+-- The first `count` rows, each with the end of its line.
+abbrev pub lines : Grid → (count : ℕ) → List ℕ
+lines it zero = []
+lines it (suc row) = lines it row ++ (written it row it.columns ++ [ 10 ])
+
 -- ---- For the private parts of the crate
 
 -- What a cell does to a terminal: it stands at the place, and the terminal is left with these colours.
