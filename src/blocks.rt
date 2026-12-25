@@ -24,7 +24,8 @@ const SPLITS: [Split; 9] = [
 ];
 
 impl Frame {
-    /// Shows two by four pixels in each cell, by the block character and the two colours that come near them.
+    /// Shows two by four pixels in each cell, by the block character and the two colours that come near them. Each colour is the mean of
+    /// stored numbers and not of light, so fine detail comes out a little darker than in `Picture::scaled`.
     pub fn blocks(picture: &Picture) -> Frame
         ensures { (result.columns ≡ (picture.now.width + 1) / 2) × (result.rows ≡ (picture.now.height + 3) / 4) }
     {

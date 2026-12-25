@@ -3,7 +3,7 @@
 PROGRAM is `tests/terminal/frames.rs`, which `tools/plain-rust.sh` builds. tmux runs with a server of its own, without anybody's settings.
 
 - Random frames of changing sizes, in a window of just their size: after each text, every cell has the symbol and the colours of the frame.
-- The same with symbols that are not one column wide: every cell is right but those and the ones beside them.
+- The same after some frames with symbols that are not one column wide: every cell is right but those and the ones beside them.
 - A frame that was cut after any of its bytes, and then `LEAVE`: what was there before is back, with the cursor and without colours.
 """
 import os
@@ -24,7 +24,7 @@ environment = {name: value for name, value in os.environ.items() if not name.sta
 
 
 def tmux(*words):
-    done = subprocess.run(['tmux', '-S', socket, *words], env=environment, capture_output=True, check=True, timeout=10)
+    done = subprocess.run(['tmux', '-u', '-S', socket, *words], env=environment, capture_output=True, check=True, timeout=10)
     return done.stdout.decode()
 
 
@@ -115,29 +115,30 @@ ODD = '\u6e56\U0001f680\u0301\u200b\u202e\ufeff\ufe0f\uff21'
 
 
 def check_odd(terminal, seed, count):
-    # Terminals don't agree on all of them.
-    width = {}
-    for symbol in ODD:
-        terminal.send(b'\ra' + symbol.encode())
-        width[symbol] = int(terminal.asked('#{cursor_x}')) - 1
-    size = None
+    """Looks at the last of these frames. What tmux tells of a row does not say in which column a symbol stands once an odd one came
+    before it. So all of a row up to the cell after an odd one is erased, and the rest is compared as far as the next."""
     terminal.send(b'\x1b[0m\x1b[2J')
-    for number, (columns, rows, text, wanted) in enumerate(frames(seed, count, 'odd')):
+    size = None
+    for columns, rows, text, wanted in frames(seed, count, 'odd'):
         if (columns, rows) != size:
             size = (columns, rows)
             terminal.resize(*size)
         terminal.send(text)
+
+    ends = [[column for column in range(columns) if row[column][0] in ODD] + [columns + 1] for row in wanted]
+    starts = [0] * rows
+    while any(ends):
         shown = terminal.cells(*size)
         for row in range(rows):
-            line = []
-            for symbol, ink, paper in shown[row]:
-                line += [bare((symbol, ink, paper))] * width.get(symbol, 1)
-            line += [(' ', *PLAIN)] * (columns - len(line))
-            for column in range(columns):
-                near = wanted[row][max(column - 1, 0):column + 2]
-                if not any(symbol in ODD for symbol, _, _ in near):
-                    assert line[column] == wanted[row][column], \
-                        f'seed {seed}, frame {number}, row {row}, column {column}:\n{line}\n{wanted[row]}'
+            if not ends[row]:
+                continue
+            end = ends[row].pop(0)
+            line = [bare(cell) for cell in shown[row]] + [(' ', *PLAIN)] * columns
+            part = slice(starts[row], max(end - 1, starts[row]))
+            assert line[part] == wanted[row][part], f'seed {seed}, row {row}, {part}:\n{line}\n{wanted[row]}'
+            starts[row] = end + 2
+            if ends[row]:
+                terminal.send(b'\x1b[%d;%dH\x1b[1K' % (row + 1, end + 2))
 
 
 def check_cuts(terminal):
@@ -160,9 +161,9 @@ terminal = Terminal(20, 5)
 try:
     for seed in range(1, 5):
         check(terminal, seed, 100)
-    for seed in range(1, 5):
-        check_odd(terminal, seed, 100)
+    for seed in range(1, 201):
+        check_odd(terminal, seed, 1 + seed % 12)
     cuts = check_cuts(terminal)
 finally:
     tmux('kill-server')
-print(f'tmux shows 400 frames as they are, 400 with odd symbols but for those and their neighbours, and is as before after {cuts} cuts')
+print(f'tmux shows 400 frames as they are, 200 after others with odd symbols but for those and the cells beside them, and is as before after {cuts} cuts')

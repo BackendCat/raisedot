@@ -43,8 +43,11 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   them takes every terminal that has room to one that shows the next frame. If the frame before had the same size, the terminal
   has to show it still, with plain colours set. The first frame, a frame of another size and the frame after `forget` need nothing known before.
   Every character of a cell goes to a place with room for it, and none of them is a control character; the only escape sequences in
-  the text are the commands of `Screen` itself. How much is sent is no part of the promise: that an unchanged cell costs nothing is
-  tested. Nor is what the terminal shows outside the frame, or that it shows all changes at once.
+  the text are the commands of `Screen` itself. If no cell looks different, the text is empty (`quiet`), and it never has more than 40 bytes
+  and 60 for each cell (`short`). That a single unchanged cell costs nothing is tested. What the terminal shows outside the frame is no part of the
+  promise, nor that it shows all changes at once.
+- A printed frame shows its cells. `Frame::render` has the clause `ArePrinted`: each row is a list of the same commands, which obeyed from the start of a
+  row, with no colours set, put the row's cells there, change no other cell and leave no colours set. `Frame::text` has the symbols alone (`lines`).
 - Merging is drawing. `merge` has the clause `Draws (specs.lit_at other.now)`, for canvases of any two sizes: each dot of
   the other canvas that falls on this one is added at its own `(x, y)`. For canvases of one size, `merge_draws`: merging a
   picture of a shape is drawing the shape, and `merge_joins`: merging two pictures gives the picture of both shapes.
@@ -73,10 +76,10 @@ code. `tools/plain-rust.sh` runs the code as plain Rust, so it says nothing abou
 Linux and for a proved build.
 
 `specs/Terminal.antt` is a model: it says what a terminal does with each of the eight commands that a `Screen` sends. No code
-stands behind it. Compare it with the documents of your terminal. This is what it assumes:
+stands behind it. `tests/terminal.py` compares it with one terminal, tmux. Compare it with the documents of yours. This is what it assumes:
 
 - The whole text arrives, and in order.
-- Every character is one column wide. `write` does not check that; `one_column` is for texts that you do not know. A terminal set to East Asian
+- Every character is one column wide. `show` places the cursor anew after one that may not be, which keeps the harm small and which only `tests/terminal.py` checks. `write` does not check it; `one_column` is for texts that you do not know. A terminal set to East Asian
   widths breaks this for the block characters, and for Greek and Cyrillic letters.
 - A new character takes the place of the old one, places are counted from the top left corner of the whole window, and
   colours of 24 bits are understood. This is how every terminal starts. A program that changed it, by insert mode or a
@@ -95,8 +98,7 @@ These calls have no clause, or one about the size only. They are proved to retur
 - the colours of `Picture::scaled`, `Picture::fitted`, `RawPixels::fitted` and `tint`: averages of light, all computed by one function, `average` in
   `src/light.rt`. The tests compare it with the definition, pixel by pixel, and `RawPixels::fitted` with the way through a whole picture. One planted
   bug reads rows without their gaps: that stays inside the bytes, so the proofs accept it, and the tests do not;
-- `Picture::from_rgba`;
-- `Frame::render` and `Frame::text`: the text for printing. That of `render` is made by the same functions as that of `show`.
+- `Picture::from_rgba`.
 
 The crate `solid` is proved safe in memory and nothing more: it may panic, and its geometry is tested. The crate `pixels` is
 proved to return and not to panic, and its text is tested.
@@ -201,9 +203,10 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 | `rules` | no build rule turns proofs off, except `tests/plain`, which is run and not proved | `grep` |
 | `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, `Columns`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures, frames and streams, the demo; the 256 Braille names; the table of `one_column` against Unicode's data (`tools/check-columns.py`); `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
+| `terminal` | `tests/terminal.py`: 400 random frames in tmux, read back with their colours; 200 after others with symbols of other widths; a frame cut after each of its bytes, and then `LEAVE`. tmux runs with a server of its own | `tmux`, `cargo`, `python3` |
 | `ratatui` | the library's lines and symbols against ratatui's own functions (`tools/compare-with-ratatui.sh`) | `cargo`, `python3`, `curl`, network |
 | `proved` | the proved build of the library, `solid`, `pixels`, `tests/app` (a small proved program), `tests/demo` and the examples; `bazel test //tests/... //solid/... //pixels/...`, which runs `tests/model` (proved), `tests/plain` (run only) and the tests of `solid` and `pixels` on the Rattle build; `tests/stream`, which cuts, stops and stalls `examples/stream` | the compiler, Bazel, `python3` |
-| `refused` | 28 planted bugs in `tests/refused` are refused by the proved build where `expected.txt` says; two more build, and the test that `expected.txt` names fails | the compiler, Bazel |
+| `refused` | 32 planted bugs in `tests/refused` are refused by the proved build where `expected.txt` says; three more build, and the test that `expected.txt` names fails | the compiler, Bazel |
 
 Environment variables, all optional: `ANTT_CHECK` (the command that checks an AnTT folder; the default is `antt check` built in
 `.cache/upstream/antt/target/release/`), `BAZEL` (the Bazel command) and `RATTLE_WORKSPACE` (another Bazel workspace that depends on
@@ -256,6 +259,6 @@ states the rule for halves itself, and the comparison with ratatui.
 
 `src/` the code. `specs/` the definitions and the limits of each function. `lemmas/` the theorems about the definitions.
 `proofs/` the answers that the proved build needs. `tests/` a proved program that uses every kind of call, the demo, the model
-tests, the comparison with ratatui and the planted bugs. `examples/` programs that the README and this file quote.
+tests, the frames in a real terminal, the comparison with ratatui and the planted bugs. `examples/` programs that the README and this file quote.
 `tools/` the scripts. `docs/architecture/` how the parts fit together.
 

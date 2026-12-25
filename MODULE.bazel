@@ -1,6 +1,9 @@
 """A canvas of Braille dots for terminal programs, in Rattle."""
 
-module(name = "raisedot")
+module(
+    name = "raisedot",
+    version = "0.3.1",
+)
 
 bazel_dep(name = "rattle")
 local_path_override(

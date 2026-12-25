@@ -1,7 +1,7 @@
 # raisedot: calls, clauses and names for proofs
 
 Every public call of the crate `raisedot` with its types and its clauses, the names of the specification, and the lemmas for
-callers. The crates beside it, `solid` and `pixels`, are described in their own `src/lib.rt`.
+callers. The crates beside it are described in their code: `solid` in `solid/src/{render,edges,model,camera}.rt`, and `pixels` in `pixels/src/lib.rt`.
 The clauses are the ones in `src/`; the definitions they use are in `specs/`.
 
 ## Set up a project that proves its own functions
@@ -171,7 +171,7 @@ What the bytes mean:
 ## Frame: what the terminal should show
 
 `Cell { symbol: char, ink: Option<Rgb>, paper: Option<Rgb> }`; `None` is the terminal's own colour, and `Cell::EMPTY` is a space.
-A symbol has to be one column wide.
+A symbol has to be one column wide. `write` takes any, so send text that you did not write yourself through `one_column` first.
 
 `one_column(text: &str) -> String` makes a text from outside, such as a title, safe for `write`. Latin, Greek and Cyrillic letters and the signs that
 names have stay. Every other character is spelled by its number, `\u{6e56}`: control characters, those that are two columns wide or none, and those that
@@ -193,19 +193,24 @@ For a file's name, which may not be UTF-8: `one_column(&String::from_utf8_lossy(
 | `tint(&picture)` | `(&mut self, &Picture)` | `Tints self.old self.new`: only inks change. Which colour they get is tested |
 | `paste(column, row, &other)` | `(&mut self, u16, u16, &Frame)` | `Pastes column row other.now self.old self.new` |
 | `Frame::blocks(&picture)`, `Frame::dots(&picture)`, `Frame::ascii(&picture, ramp)` | `-> Frame` | the size only: `(width + 1) / 2` by `(height + 3) / 4` cells. The look is tested. `ASCII_RAMP` is a ramp to begin with |
-| `render()` | `&self -> String` | none, tested. Colours as escape sequences, plain colours and a line break after each row |
-| `text()` | `&self -> String` | none, tested. The same without colours |
+| `render()` | `&self -> String` | `ArePrinted self.now self.now.rows result`: each row is a line of commands that puts its cells into a terminal's row, changes nothing else there, and leaves no colours set; then a line break |
+| `text()` | `&self -> String` | `result ≡ lines self.now self.now.rows`: the same symbols without colours |
 
 ## Screen: only what changed
 
 | Call | Types | Clauses |
 |---|---|---|
 | `Screen::new()` | `-> Screen` | `result ≡ None`: nothing is known of the terminal |
-| `show(next)` | `(&mut self, Frame) -> String` | `Brings self.old self.new next result` |
+| `show(next)` | `(&mut self, Frame) -> String` | `Brings self.old self.new next result`; `quiet`: `IsSame self.old next → result ≡ []`; `short`: `length result ≤ 40 + 60 * (next.columns * next.rows)` |
 | `forget()` | `&mut self` | `self.new ≡ None`: nothing is known any more, and the next frame is sent whole |
 
 `Brings` is in `specs/Terminal.antt`: `self.new` is the new frame, and the text takes every terminal that has room for the frame
-to one that shows it. If `self.old` is a frame of the same size, the terminal has to show that one before.
+to one that shows it. If `self.old` is a frame of the same size, the terminal has to show that one before. `IsSame` says that it had the same size
+and looks.
+
+After a symbol that may not be one column wide, `show` tells the cursor its place again, and a row that changes is sent whole while it has such a symbol or had one.
+So only the cells beside the symbol look wrong, and only while it is there. In the last column a symbol of two columns still goes on to the
+next line, and scrolls the screen if there is none.
 
 `Screen::ENTER` and `Screen::LEAVE` are texts to send before the first frame and after the last one. `ENTER` gives the program a screen of
 its own (mode 1049) and hides the cursor. `LEAVE` undoes both, after it has ended a frame that was cut off. What the terminal does with these two is

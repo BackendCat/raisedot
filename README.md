@@ -59,14 +59,14 @@ Everything is sized in character cells. A cell holds 2 by 4 dots. The dot `(0, 0
 
 You need Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, a processor with AVX2, and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has that Rattle already built, unofficially. [Building it yourself](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) takes hours.
 
-Then make a folder with five files. `.bazelversion` and `.bazelrc` are copies of the ones in this repository, and `src/main.rt` is the example above. `MODULE.bazel` names both dependencies:
+Then make a folder with copies of this repository's `.bazelversion` and `.bazelrc`, and the example above as `src/main.rt`. `MODULE.bazel` names both dependencies:
 
 ```starlark
 bazel_dep(name = "raisedot")
 git_override(
     module_name = "raisedot",
     remote = "https://github.com/BackendCat/raisedot.git",
-    tag = "v0.3.0",
+    tag = "v0.3.1",
 )
 
 bazel_dep(name = "rattle")
@@ -171,24 +171,27 @@ if let Some(film) = RawPixels::new(&bytes, 1920, 1080, PixelFormat::Rgb) {
 
 ## Guarantees
 
-In a build with proofs, the compiler has checked these for every input, not for a sample:
+In a build with proofs, the compiler has checked these for every input:
 
-- Every call returns, and none panics.
-- Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. An outline always fits its filled shape. The edge of the canvas moves no dot.
+- Every call of `raisedot` and `pixels` returns, and none panics.
+- Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
 - `RawPixels` reads nothing outside its bytes.
-- After the text of `show`, a terminal with room for the frame shows it. No control character in your text gets through.
+- After the text of `show`, a terminal with room for the frame shows it. If nothing changed, it is empty.
+- `render` prints the same cells. No control character in your text gets through.
 
-A proof compares the code with a written description: here `Lib`, `Shapes`, `Frames`, and `Terminal` in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
+A proof compares the code with a written description, here in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
+
+**[All promises](docs/guarantees.md)**, what holds each, and what we do not promise.
 
 ## Limits
 
-- How well a look resembles its picture is tested, not proved. `solid` and `pixels` are proved safe in memory, and `pixels` also to return.
-- No sixel images, and no octants, the finer blocks of Unicode 16, which few fonts have yet.
-- Each character has to be one column wide. Most Chinese characters and emoji are two, and shift their row. `one_column(title)` spells them by number: `\u{6e56}`. Terminals set to East Asian widths draw blocks, Greek and Cyrillic in two.
-- Colours are 24-bit, with no fallback for terminals of 256 colours.
+- How well a look resembles its picture is tested, not proved. `solid` is proved safe in memory only.
+- No sixel images, and no octants of Unicode 16.
+- Each character has to be one column wide. Most Chinese characters and emoji are two: cells beside them look wrong, and one in the last column can scroll the screen. `one_column(title)` spells them by number: `\u{6e56}`. Terminals set to East Asian widths draw blocks, Greek and Cyrillic in two.
+- Colours are 24-bit, with no fallback for 256 colours. For `NO_COLOR`, draw with `None`.
+- A small file can hold a model that takes minutes. `solid::render_while` can be stopped.
 - The promise of `show` is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
-- `Canvas::push_row` has a condition, `row < canvas.rows()`. A build with proofs refuses a caller that could break it.
 - A program that runs out of memory or stack aborts.
 - The Rattle compiler is not itself verified. Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what you trust.
 - A screen reader reads the dots as Braille letters.

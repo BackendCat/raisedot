@@ -12,7 +12,7 @@ const NO_DOTS: u32 = 0x2800;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Cell {
-    /// It has to be one column wide: most Chinese characters and emoji are two.
+    /// It has to be one column wide: most Chinese characters and emoji are two. Where one is not, the cells beside it look wrong.
     pub symbol: char,
     /// The symbol's colour. `None` is the terminal's own, here and in `paper`.
     pub ink: Option<Rgb>,
@@ -94,7 +94,8 @@ impl Frame {
         }
     }
 
-    /// Writes one character into each cell from `column` on, and stops at the frame's edge. The paper stays.
+    /// Writes one character into each cell from `column` on, and stops at the frame's edge. The paper stays. It takes any character, but
+    /// each has to be one column wide on the screen: send text that you did not write yourself through `one_column` first.
     pub fn write(&mut self, column: u16, row: u16, text: &str, ink: Option<Rgb>)
         ensures { (symbols : _) × (text.now ≡ encode_all symbols) × Writes column row symbols ink self.old self.new }
     {

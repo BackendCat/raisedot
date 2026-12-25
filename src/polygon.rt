@@ -24,7 +24,7 @@ impl Canvas {
     }
 
     /// The polygon's lines and what they enclose. Where a polygon crosses itself, a dot is inside if the number of sides
-    /// to its left is odd.
+    /// to its left is odd. The time grows faster than the number of points: 10,000 lines across the whole canvas take a second.
     pub fn fill_polygon(&mut self, points: &[(i32, i32)])
         ensures { specs.Draws (area points.now) self.old self.new }
     {

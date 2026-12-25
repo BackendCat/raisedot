@@ -28,9 +28,12 @@ jobs:
       - name: Free disk
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
 
+      - name: tmux
+        run: sudo apt-get update -qq && sudo apt-get install -qq tmux > /dev/null
+
       # Without the step `antt`: the archive has no separate AnTT checker. A step that is skipped fails the run.
-      - name: Documents, rules, plain Rust, ratatui, proved build and tests
-        run: tools/check-all.sh docs rules plain ratatui proved
+      - name: Documents, rules, plain Rust, tmux, ratatui, proved build and tests
+        run: tools/check-all.sh docs rules plain terminal ratatui proved
 
       - name: A false claim is refused
         run: tests/refused/run.sh place_forgets_the_right_edge
