@@ -1,0 +1,11 @@
+diff --git a/src/screen.rt b/src/screen.rt
+--- a/src/screen.rt
++++ b/src/screen.rt
+@@ -59,6 +59,7 @@
+         }
+         for row in 0..next.rows() {
+             let is_loose = self.is_loose(&next, row);
++            pen.out.push_str(BEGIN);
+             let mut is_in_place = false;
+             for column in 0..next.columns() {
+                 let cell = next.at(column, row);

@@ -1,0 +1,45 @@
+-- How long the text of a frame gets.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Numbers.Decimal use few_digits
+from Rattle.core.specs.Numbers.Decimal use digit, digits_within, of_natural
+from native.Bool use ltb
+from native.List use length, lengths
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+within : (fuel n : ℕ) → length (digits_within fuel n) ≤ suc fuel
+within zero n = grind
+within (suc fuel) n = one_more (ltb n 10) (digits_within fuel (n / 10)) (within fuel (n / 10))
+  where
+    one_more : (is_small : Bool) (front : List ℕ)
+        → length front ≤ suc fuel
+        → length (cond is_small [] front ++ [ digit (n % 10) ]) ≤ suc (suc fuel)
+    one_more true front _ = grind
+    one_more false front short = grind (lengths, short)
+
+-- A place on the screen takes this much, and the strength of a colour less.
+pub place_short : (n : ℕ) (before after : List ℕ)
+    → after ≡ before ++ of_natural n
+    → n ≤ 2 ^ 16
+    → length after ≤ length before + 5
+place_short n before after is_after small =
+    rw (is_after, few_digits 4 n (omega only small)) (grind (lengths, within 4 n))
+
+pub channel_short : (n : ℕ) (before after : List ℕ)
+    → after ≡ before ++ of_natural n
+    → n < 2 ^ 8
+    → length after ≤ length before + 3
+channel_short n before after is_after small =
+    rw (is_after, few_digits 2 n (omega only small)) (grind (lengths, within 2 n))
+
+-- The text before the first cell takes 16 bytes. A cell takes a place, two colours and a symbol.
+abbrev pub IsShort : (text : List ℕ) (cells : ℕ) → Type 0
+IsShort text cells = length text ≤ 16 + 56 * cells
+
+pub short_row : (text : List ℕ) (columns row column : ℕ)
+    → column ≡ columns
+    → IsShort text (columns * row + column)
+    → IsShort text (columns * (row + 1))
+short_row text columns row column all short = grind only (all, short)

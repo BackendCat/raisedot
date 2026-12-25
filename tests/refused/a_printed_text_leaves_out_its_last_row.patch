@@ -1,0 +1,12 @@
+diff --git a/src/screen.rt b/src/screen.rt
+--- a/src/screen.rt
++++ b/src/screen.rt
+@@ -142,7 +142,7 @@
+         ensures { result ≡ lines self.now self.now.rows }
+     {
+         let mut text = String::new();
+-        for row in 0..self.rows() {
++        for row in 0..self.rows().saturating_sub(1) {
+             for column in 0..self.columns() {
+                 text.push(self.at(column, row).symbol);
+             }

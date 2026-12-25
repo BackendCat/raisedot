@@ -10,6 +10,7 @@ pub mod Columns
 pub mod Commands
 pub mod Curve
 pub mod Joining
+pub mod Lengths
 pub mod Line
 pub mod Oval
 pub mod Picture

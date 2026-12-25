@@ -41,6 +41,7 @@ impl Screen {
     pub fn show(&mut self, next: Frame) -> String
         ensures { Brings self.old self.new next result }
         ensures quiet { IsSame self.old next → result ≡ [] }
+        ensures short { length result ≤ 40 + 60 * (next.columns * next.rows) }
     {
         let is_known = match &self.shown {
             Some(shown) => shown.columns() == next.columns() && shown.rows() == next.rows(),
@@ -191,6 +192,7 @@ impl Pen {
     fn cell(&mut self, look: Cell)
         requires { IsLook look }
         ensures { Stamps look self.old.out self.new.out self.old.ink self.new.ink self.old.paper self.new.paper }
+        ensures short { length self.new.out ≤ length self.old.out + 42 }
     {
         self.take_paper(look.paper);
         if look.symbol != ' ' {
@@ -202,6 +204,7 @@ impl Pen {
     fn take_ink(&mut self, ink: Option<Rgb>)
         ensures { Turns (inked ink) self.old.ink ink self.old.out self.new.out }
         ensures left { (self.new.ink ≡ ink) × (self.new.paper ≡ self.old.paper) }
+        ensures short { length self.new.out ≤ length self.old.out + 19 }
     {
         if self.ink == ink {
             return;
@@ -216,6 +219,7 @@ impl Pen {
     fn take_paper(&mut self, paper: Option<Rgb>)
         ensures { Turns (papered paper) self.old.paper paper self.old.out self.new.out }
         ensures left { (self.new.paper ≡ paper) × (self.new.ink ≡ self.old.ink) }
+        ensures short { length self.new.out ≤ length self.old.out + 19 }
     {
         if self.paper == paper {
             return;
@@ -230,6 +234,7 @@ impl Pen {
     /// Terminals count from 1.
     fn go(&mut self, column: u16, row: u16)
         ensures { (self.new.out ≡ self.old.out ++ spelled (go column row)) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+        ensures short { length self.new.out ≤ length self.old.out + 14 }
     {
         self.out.push_str("\x1b[");
         self.number(row as u32 + 1);
@@ -240,6 +245,7 @@ impl Pen {
 
     fn colour(&mut self, selector: &str, colour: Rgb)
         ensures { (self.new.out ≡ self.old.out ++ (selector.now ++ channels colour)) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+        ensures short { length self.new.out ≤ length self.old.out + length selector.now + 12 }
     {
         self.out.push_str(selector);
         self.number(colour.red as u32);
@@ -252,6 +258,8 @@ impl Pen {
 
     fn number(&mut self, number: u32)
         ensures { (self.new.out ≡ self.old.out ++ of_natural number) × (self.new.ink ≡ self.old.ink) × (self.new.paper ≡ self.old.paper) }
+        ensures short { number ≤ 2 ^ 16 → length self.new.out ≤ length self.old.out + 5 }
+        ensures shorter { number < 2 ^ 8 → length self.new.out ≤ length self.old.out + 3 }
     {
         if number >= 10 {
             self.number(number / 10);

@@ -6,18 +6,22 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌
 from Rattle.core.specs.Lemmas.Numbers.Decimal use last_digit
 from Rattle.core.specs.Numbers.Decimal use digit, of_natural
 from Rattle.raisedot.crate.needs use
-    screen-impl-Pen-cell-returns-goal, screen-impl-Pen-number-returns-goal,
+    screen-impl-Pen-cell-returns-goal, screen-impl-Pen-number-returns-clause-short-goal,
+    screen-impl-Pen-number-returns-clause-shorter-goal, screen-impl-Pen-number-returns-goal,
     screen-impl-Screen-show-loop-column-preserved-2-goal,
     screen-impl-Screen-show-loop-column-preserved-goal, screen-impl-Screen-show-loop-row-init-goal,
-    screen-impl-Screen-show-returns-goal
+    screen-impl-Screen-show-loop-row-preserved-goal,
+    screen-impl-Screen-show-returns-clause-short-goal, screen-impl-Screen-show-returns-goal
 from Rattle.raisedot.crate.proofs.Commands use stamps_after
+from Rattle.raisedot.crate.proofs.Lengths use channel_short, place_short, short_row
 from Rattle.raisedot.crate.proofs.Showing use
     Part, Place, Start, begun_clear, begun_known, cell_sent, gone, leads_as, leads_more, part_all,
-    part_kept
+    part_kept, part_row
 from Rattle.raisedot.specs.Frames use cell_at, on_frame
 from Rattle.raisedot.specs.Terminal use
     Leads, Shows, clear, hold, looks, obey_all, plain, release, spelled
 from native.Bool use eqb
+from native.List use length, lengths
 from std.Bool use false, true, ◌&&◌
 from std.List use [], append-nil, append_assoc, ◌++◌, ◌∷◌
 from std.Logic use inl, inr
@@ -56,13 +60,25 @@ screen-impl-Pen-number-returns known =
       | inr way ↦ grind_qf (last_digit number, known.push.ensures.value)
     ]
 
+pub screen-impl-Pen-number-returns-clause-short {𝓁} :
+    screen-impl-Pen-number-returns-clause-short-goal {𝓁}
+screen-impl-Pen-number-returns-clause-short known =
+    place_short known.args.number known.args.self.old.out known.args.self.new.out
+      (screen-impl-Pen-number-returns known).0
+
+pub screen-impl-Pen-number-returns-clause-shorter {𝓁} :
+    screen-impl-Pen-number-returns-clause-shorter-goal {𝓁}
+screen-impl-Pen-number-returns-clause-shorter known =
+    channel_short known.args.number known.args.self.old.out known.args.self.new.out
+      (screen-impl-Pen-number-returns known).0
+
 pub screen-impl-Screen-show-loop-row-init {𝓁} : screen-impl-Screen-show-loop-row-init-goal {𝓁}
 screen-impl-Screen-show-loop-row-init known =
     let next = known.args.next in
     let before = known.args.self.old in
     let opened : known.borrow-push_str.new ≡ spelled hold =
       rw known.new-pen.ensures.value.0 at known.push_str.ensures.value in
-    elim known.if-not-is_known.branch [
+    (elim known.if-not-is_known.branch [
       | inl way ↦
           rw (way.if-not-is_known.is, known.new-pen.ensures.value.1, known.new-pen.ensures.value.2)
             (begun_clear before next known.if-not-is_known.pen-out
@@ -86,7 +102,13 @@ screen-impl-Screen-show-loop-row-init known =
               ]
               | inr none_shown ↦ absurd (cc only (none_shown.is_known-is, way.if-not-is_known.is))
             ])
-    ]
+    ],
+      elim known.if-not-is_known.branch [
+        | inl way ↦
+            grind
+              (lengths, way.pen-out-is, rw opened at way.push_str-then-not-is_known.ensures.value)
+        | inr way ↦ grind (lengths, way.pen-out-is, opened)
+      ])
 
 pub screen-impl-Screen-show-loop-column-preserved {𝓁} :
     screen-impl-Screen-show-loop-column-preserved-goal {𝓁}
@@ -104,20 +126,21 @@ screen-impl-Screen-show-loop-column-preserved known =
     let is_look : known.at-cell.result ≡ looks (cell_at next column row) =
       known.at-cell.ensures.value in
     let shown = known.shows.ensures.value known.if-shows.is in
-    let sent = rw known.if-is_known-2.is at known.loop-column.invariant in
-    rw (one_on, known.if-is_known-2.is)
-      (leads_as pen.out (Start before next)
-        (λ it.
-          Part before next true column row pen.ink pen.paper it
-          × Place known.loop-column.is_in_place column row it)
-        (λ it.
-          Part before next true (column + 1) row pen.ink pen.paper it
-          × Place false (column + 1) row it)
-        sent
-        λ it at.
-          (part_kept before next shown.0 column row pen.ink pen.paper it shown.1
-              (grind only (across, down)) (shown.2 ∙ is_look) at.0,
-            λ clash. absurd (grind only clash)))
+    let sent = rw known.if-is_known-2.is at known.loop-column.invariant.0 in
+    (rw (one_on, known.if-is_known-2.is)
+        (leads_as pen.out (Start before next)
+          (λ it.
+            Part before next true column row pen.ink pen.paper it
+            × Place known.loop-column.is_in_place column row it)
+          (λ it.
+            Part before next true (column + 1) row pen.ink pen.paper it
+            × Place false (column + 1) row it)
+          sent
+          λ it at.
+            (part_kept before next shown.0 column row pen.ink pen.paper it shown.1
+                (grind only (across, down)) (shown.2 ∙ is_look) at.0,
+              λ clash. absurd (grind only clash))),
+      rw one_on (grind only known.loop-column.invariant.1))
 
 pub screen-impl-Screen-show-loop-column-preserved-2 {𝓁} :
     screen-impl-Screen-show-loop-column-preserved-2-goal {𝓁}
@@ -134,12 +157,12 @@ screen-impl-Screen-show-loop-column-preserved-2 known =
       omega only (known.loop-column-test.is, known.columns-2.range) in
     let is_look : known.at-cell.result ≡ looks (cell_at next column row) =
       known.at-cell.ensures.value in
-    elim known.if-not-is_in_place.branch [
+    (elim known.if-not-is_in_place.branch [
       | inl way ↦
           let moved = way.go.ensures.value in
           let there =
             gone before next known.match-shown.is_known known.loop-column.is_in_place column row
-              pen.ink pen.paper pen.out way.borrow-go.new.out known.loop-column.invariant moved.0
+              pen.ink pen.paper pen.out way.borrow-go.new.out known.loop-column.invariant.0 moved.0
               across down in
           let stamps = rw (way.pen-is, moved.1, moved.2) at known.cell.ensures.value in
           rw one_on (
@@ -151,9 +174,51 @@ screen-impl-Screen-show-loop-column-preserved-2 known =
           cell_sent before next known.match-shown.is_known known.takes_one_column-is_in_place.result
             column row known.at-cell.result pen.ink known.borrow-cell.new.ink pen.paper
             known.borrow-cell.new.paper pen.out known.borrow-cell.new.out
-            (rw way.if-not-is_in_place.is at known.loop-column.invariant)
+            (rw way.if-not-is_in_place.is at known.loop-column.invariant.0)
             (rw way.pen-is at known.cell.ensures.value) is_look across down)
-    ]
+    ],
+      rw one_on (elim known.if-not-is_in_place.branch [
+        | inl way ↦ grind only (known.loop-column.invariant.1, way.go.ensures.short,
+            known.cell.ensures.short, way.pen-is)
+        | inr way ↦ grind only (known.loop-column.invariant.1, known.cell.ensures.short, way.pen-is)
+      ]))
+
+pub screen-impl-Screen-show-loop-row-preserved {𝓁} :
+    screen-impl-Screen-show-loop-row-preserved-goal {𝓁}
+screen-impl-Screen-show-loop-row-preserved known =
+    let next = known.args.next in
+    let before = known.args.self.old in
+    let column = known.loop-column.column in
+    let row = known.loop-row.row in
+    let pen = known.loop-column.pen in
+    let is_known = known.match-shown.is_known in
+    let all : next.columns ≤ column =
+      rw known.columns-2.ensures.value at known.loop-column-test.is in
+    let still : column ≤ next.columns =
+      rw known.columns-2.ensures.value at known.loop-column.is-between in
+    let one_on : (row + 1) % 2 ^ 16 ≡ row + 1 =
+      omega only (known.loop-row-test.is, known.rows-2.range) in
+    rw one_on
+      (leads_as pen.out (Start before next)
+          (λ it.
+            Part before next is_known column row pen.ink pen.paper it
+            × Place known.loop-column.is_in_place column row it)
+          (Part before next is_known 0 (row + 1) pen.ink pen.paper) known.loop-column.invariant.0
+          λ it at. part_row before next is_known column row pen.ink pen.paper it all at.0,
+        short_row pen.out next.columns row column (omega only (all, still))
+          known.loop-column.invariant.1)
+
+pub screen-impl-Screen-show-returns-clause-short {𝓁} :
+    screen-impl-Screen-show-returns-clause-short-goal {𝓁}
+screen-impl-Screen-show-returns-clause-short known =
+    let next = known.args.next in
+    let row = known.loop-row.row in
+    let pen = known.loop-row.pen in
+    let all : next.rows ≡ row =
+      omega only (known.rows-2.ensures.value, known.loop-row-test.is, known.loop-row.is-between) in
+    let ends : length known.borrow-push_str-2.new ≡ length pen.out + 12 =
+      grind (lengths, known.push_str-2.ensures.value) in
+    rw all (omega only (ends, known.loop-row.invariant.1))
 
 pub screen-impl-Screen-show-returns {𝓁} : screen-impl-Screen-show-returns-goal {𝓁}
 screen-impl-Screen-show-returns known =
@@ -165,6 +230,6 @@ screen-impl-Screen-show-returns known =
     (known.end-self,
       leads_more pen.out known.borrow-push_str-2.new (Start before next)
         (Part before next known.match-shown.is_known 0 row pen.ink pen.paper) (Shows (some next))
-        [ plain, release ] known.loop-row.invariant known.push_str-2.ensures.value
+        [ plain, release ] known.loop-row.invariant.0 known.push_str-2.ensures.value
         λ it part. ((tt, (tt, tt)),
           part_all before next known.match-shown.is_known row pen.ink pen.paper it all part))
