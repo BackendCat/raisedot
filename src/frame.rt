@@ -12,7 +12,8 @@ const NO_DOTS: u32 = 0x2800;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Cell {
-    /// It has to be one column wide: most Chinese characters and emoji are two. Where one is not, the cells beside it look wrong.
+    /// It has to be one column wide. Most Chinese characters and emoji are two, and are usually not seen at all, since the next cell is written
+    /// over their right half: send such text through `one_column`.
     pub symbol: char,
     /// The symbol's colour. `None` is the terminal's own, here and in `paper`.
     pub ink: Option<Rgb>,

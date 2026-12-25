@@ -32,7 +32,7 @@ compares that with one real terminal, tmux.
 | A drawing over text hides only the characters where it has a dot | proof | `draw` (`Lays`) |
 | A control character never gets out, neither by `show` nor by `render` and `text`: U+FFFD stands for it | proof, tests | `Brings`, `ArePrinted`, `lines`; `frames: a_name_cannot_send_commands`, `text_has_no_colours_and_no_commands` |
 | A text from `one_column` takes one column for each character, and holds no character that is wide, has no width, or turns the direction | proof that all are in the table, tests of the table against Unicode | `all_one_column`; `tools/check-columns.py`, `frames: characters_of_no_known_width_are_spelled` |
-| `render` prints the frame's cells, and leaves the terminal without colours after each row. `text` has the same symbols | proof, tests | `render` (`ArePrinted`), `text` (`lines`); `frames: a_frame_is_pasted_where_it_fits` |
+| `render` prints each row's cells, and leaves the terminal without colours after it. `text` has the same symbols | proof, if every character is one column wide and the terminal at least as wide as the frame; tests | `render` (`ArePrinted`), `text` (`lines`); `frames: a_frame_is_pasted_where_it_fits` |
 
 **Show a picture**
 
@@ -51,13 +51,13 @@ compares that with one real terminal, tmux.
 | Promise | Held by | Where |
 |---|---|---|
 | After the text of `show`, a terminal with room for the frame shows it, also where the frame before was another one | proof, if every character is one column wide; tests in tmux | `show` (`Brings`); `terminal.py: check` |
-| A character that is not one column wide spoils at most itself and the cells beside it, and nothing once it is gone. In the last column it can do more: see below | tests in tmux | `terminal.py: check_odd`; `frames: what_follows_a_symbol_of_unknown_width_is_placed_anew`, `a_row_with_a_symbol_of_unknown_width_is_sent_whole` |
+| A character that is not one column wide spoils at most itself and the cells beside it, and nothing once it is gone. One of two columns is usually not seen at all. In the last column it can do more: see below | tests in tmux | `terminal.py: check_odd`; `frames: what_follows_a_symbol_of_unknown_width_is_placed_anew`, `a_row_with_a_symbol_of_unknown_width_is_sent_whole` |
 | `show` writes neither past the last column nor a line end, so the screen does not scroll | proof, with the same premise | `AreSure` |
 | A frame that does not look different gives an empty text | proof, tests | `show` (`quiet`); `frames: an_unchanged_frame_sends_nothing` |
 | A cell that did not change costs nothing, unless its row has or had a character of unknown width | tests | `frames: only_changed_cells_are_sent` |
 | A frame takes at most 60 bytes for each cell and 40 more. Noise in every cell takes 41 | proof | `show` (`short`) |
 | After another size, nothing of the old frame stays | proof for the cells of the new one, tests | `show` (`Brings`); `terminal.py: check`, `frames: a_new_size_is_sent_whole` |
-| A terminal that knows mode 2026 shows each frame at once | nothing; the text is tested | `frames: only_changed_cells_are_sent` |
+| A terminal that knows mode 2026 shows each frame at once | nothing: the proof does not notice if the end of the mode is missing. The text is tested | `frames: only_changed_cells_are_sent` |
 | `LEAVE` gives the screen, the cursor and the colours back, also after a frame that was cut anywhere | tests in tmux, and that `examples/stream` sends it on every way out | `terminal.py: check_cuts`; `tests/stream/check.py` |
 
 **Use true pixels (`pixels`)**
@@ -74,7 +74,7 @@ compares that with one real terminal, tmux.
 |---|---|---|
 | The nearer face hides the other, in either order | tests | `solid: the_nearer_face_hides_the_other_in_either_order` |
 | At zoom 1 the whole model is seen from each side | tests with one model from the front | `solid: a_model_fills_the_picture_but_does_not_leave_it` |
-| It looks the same whatever its units, from 10^-44 to 10^18 | tests | `solid: a_model_is_shown_whatever_its_units` |
+| It looks the same whatever its units, from 10^-40 to 10^18, but for a few pixels at its edges | tests | `solid: a_model_is_shown_whatever_its_units` |
 | `render_while` and `lines_while` stop at the first no, also in the middle of a face, and give what was drawn until then | tests | `solid: a_huge_face_can_be_stopped_in_its_middle`, `a_million_faces_can_be_stopped_before_the_next`, `a_drawing_in_lines_can_be_stopped` |
 | Faces with places that are no finite numbers, or with a paint that is not there, are left out, and the rest is shown | tests | `solid: broken_faces_are_left_out` |
 
@@ -118,8 +118,8 @@ Measured as optimized plain Rust on one laptop, with a canvas of 200 by 60 cells
 ## What we do not promise
 
 - **A terminal in order after your program died.** Only the program can catch a signal: see `examples/stream`. After `kill -9`, the command `reset` helps.
-- **That `write` knows widths.** Send each text that you did not write yourself through `one_column`. A character of two columns in the last one goes on to the next line, and scrolls the whole screen if that was the
-  last. Marks that turn the direction can make a terminal show the row in another order. `render` and `text` print such characters as they are.
+- **That `write` knows widths.** Send each text that you did not write yourself through `one_column`. A character of two columns is usually not seen at all. In the last
+  column it goes on to the next line, and scrolls the whole screen if that was the last, and that stays until `forget`. Marks that turn the direction can make a terminal show the row in another order. `render` and `text` print such characters as they are.
 - **Colours on terminals without 24 bits, or `NO_COLOR`.** Ask for them in your program, and draw with an ink of `None`.
 - **A frame larger than the window.** Ask for the size, and cut the frame.
 - **That a window that changed shows a frame of the same size again.** Call `forget`.

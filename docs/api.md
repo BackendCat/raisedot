@@ -209,8 +209,11 @@ to one that shows it. If `self.old` is a frame of the same size, the terminal ha
 and looks.
 
 After a symbol that may not be one column wide, `show` tells the cursor its place again, and a row that changes is sent whole while it has such a symbol or had one.
-So only the cells beside the symbol look wrong, and only while it is there. In the last column a symbol of two columns still goes on to the
-next line, and scrolls the screen if there is none.
+So the harm stays with the symbol and the cells beside it, and goes with it. A symbol of two columns is usually not seen at all, since the next cell is written over
+its right half: send such text through `one_column`. In the last column it goes on to the next line, and scrolls the screen if there is none, and that stays until `forget`.
+
+`show` does this for every symbol outside the table of `one_column` and these ranges, so also for a check mark such as U+2713. A row of them costs more bytes, and is sent
+whole for each change: arrows (U+2190 to 21FF), lines, blocks and geometric shapes (U+2500 to 25FC), Braille (U+2800 to 28FF), and what Unicode has of U+1FB00 to 1FBFF.
 
 `Screen::ENTER` and `Screen::LEAVE` are texts to send before the first frame and after the last one. `ENTER` gives the program a screen of
 its own (mode 1049) and hides the cursor. `LEAVE` undoes both, after it has ended a frame that was cut off. What the terminal does with these two is

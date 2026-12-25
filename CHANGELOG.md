@@ -2,13 +2,15 @@
 
 ## 0.3.1
 
-Programs written for 0.3.0 build and print the same, but for the bytes that follow a character of unknown width.
+Programs written for 0.3.0 build and print the same, but for characters of unknown width.
 
-- One character that is not one column wide, such as `\u{6e56}`, no longer ruins the screen. `Screen::show` tells the cursor its place again after it, and sends a changed row whole while it has such a character. Before, the rest of the row was shifted, and in a frame as wide as the window the whole screen scrolled. In the last column that can still happen.
+- One character that is not one column wide, such as `\u{6e56}`, no longer ruins the screen. `Screen::show` tells the cursor its place again after it, and sends a changed row whole while it has such a character. Before, the rest of the row was shifted, and in a frame as wide as the window the whole screen scrolled. In the last column that can still happen, and that stays until `forget`.
+- **Such text is usually not seen any more:** the next cell is written over the right half of a character of two columns, and terminals then erase all of it. 0.3.0 showed it on its first frame, and wrongly from the second on. Send it through `one_column`, which spells it by numbers.
+- This is done for every symbol outside the table of `one_column`, arrows (U+2190 to 21FF), lines, blocks and geometric shapes (U+2500 to 25FC), Braille (U+2800 to 28FF), and what Unicode has of U+1FB00 to 1FBFF. So a row of others, such as check marks, costs more bytes now, and is sent whole for each change.
 - `solid::render_while` and `View::lines_while` ask a function of yours whether to go on, once for each face and after each of its rows. If it says no, `Err` has what was drawn until then. A small file can hold a model that takes minutes to draw.
 - Proved: what `Frame::render` and `Frame::text` give, that a frame without a visible change sends nothing, and that no frame sends more than 40 bytes and 60 for each cell.
 - `pixels`: a picture in 0 columns or rows shows nothing. Terminals took 0 for "in its own size".
-- `solid` shows models of any size, down to 10^-44. Below 10^-23 nothing was seen.
+- `solid` shows models of any size, down to 10^-40. Below 10^-23 nothing was seen.
 - New `docs/guarantees.md`: all promises, what holds each, and what is not promised.
 - New `tests/terminal.py`: frames in tmux, compared cell by cell.
 - The documents say that `pixels::QUESTION` renames a pane of tmux, and that terminals may put bars beside a picture of another shape.

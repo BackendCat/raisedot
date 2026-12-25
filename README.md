@@ -177,7 +177,7 @@ In a build with proofs, the compiler has checked these for every input:
 - Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
 - `RawPixels` reads nothing outside its bytes.
-- After the text of `show`, a terminal with room for the frame shows it. If nothing changed, it is empty.
+- After the text of `show`, a terminal with room for the frame shows it, if each character is one column wide. An unchanged frame gives no text.
 - `render` prints the same cells. No control character in your text gets through.
 
 A proof compares the code with a written description, here in [`specs`](specs). If a description is wrong, its proof does not notice. One [test patch](tests/refused) puts the same rounding mistake into both, and only the tests find it.
@@ -188,7 +188,7 @@ A proof compares the code with a written description, here in [`specs`](specs). 
 
 - How well a look resembles its picture is tested, not proved. `solid` is proved safe in memory only.
 - No sixel images, and no octants of Unicode 16.
-- Each character has to be one column wide. Most Chinese characters and emoji are two: cells beside them look wrong, and one in the last column can scroll the screen. `one_column(title)` spells them by number: `\u{6e56}`. Terminals set to East Asian widths draw blocks, Greek and Cyrillic in two.
+- Each character has to be one column wide. Most Chinese characters and emoji are two and usually not seen: the next cell covers their right half. One in the last column can scroll the screen, and that stays until `forget`. `one_column(title)` spells them: `\u{6e56}`. Terminals set to East Asian widths draw blocks, Greek and Cyrillic in two.
 - Colours are 24-bit, with no fallback for 256 colours. For `NO_COLOR`, draw with `None`.
 - A small file can hold a model that takes minutes. `solid::render_while` can be stopped.
 - The promise of `show` is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
