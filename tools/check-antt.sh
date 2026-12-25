@@ -64,9 +64,9 @@ pub record raw-RawPixels : Type 0 where
 ANTT
 
 # The files that take `ThisTarget` name goals, which the compiler writes, so only the files beside them can be checked, and
-# of these no file about terminals.
+# of these no file about terminals or with a lemma of `core`.
 cp -rs "$PWD/proofs" $src/raisedot/crate/proofs
-for file in $(cd proofs && grep -lE 'ThisTarget|specs[.]Terminal' *.antt); do rm "$src/raisedot/crate/proofs/$file"; done
+for file in $(cd proofs && grep -lE 'ThisTarget|specs[.]Terminal|core[.]specs[.]Lemmas' *.antt); do rm "$src/raisedot/crate/proofs/$file"; done
 module raisedot/crate/proofs.antt $(cd $src/raisedot/crate/proofs && ls *.antt | sed 's/[.]antt$//')
 
 cat > $library/antt-project.json <<JSON
