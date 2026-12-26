@@ -157,7 +157,7 @@ if let Some(film) = RawPixels::new(&bytes, 1920, 1080, PixelFormat::Rgb) {
 
 `HasPixels` says that every byte of every pixel is one of `bytes`, and that a row has at most `row_bytes`. `IsView` says that the result is `None` just if
 that does not hold. The last row may end with its last pixel, bytes after it do not matter, and a view without pixels needs neither bytes nor any
-particular `row_bytes`. The colours of `fitted` are the ones that `Picture::from_rgba(..)` and then `fitted` give, to the bit: tested.
+particular `row_bytes`. Tests compare `fitted` with packed RGBA using the same background and opacity 255 for RGB and BGR.
 
 What the bytes mean:
 
