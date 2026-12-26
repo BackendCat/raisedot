@@ -17,9 +17,9 @@ compares that with one real terminal, tmux.
 | Each Braille character shows the eight dots of its cell, where Unicode puts them | proof that it is the character of these dots, tests against Unicode's names and ratatui | `symbol_is_dots`; `tools/check-braille-names.py`, `model: each_of_the_256_patterns_spells_its_character` |
 | A line has both its ends and no gaps, and each dot is at most half a dot from the true line | proof | `has_ends`, `no_gap_line`, `near_line` |
 | It has the same dots drawn from either end, and the edge of the canvas moves none of them | proof, tests | `either_way`, `line` (`segment`); `cropping: cropping_moves_no_dot` |
-| A circle or an ellipse has the dots nearer than `radius + 1/2`, so it is `2 * radius + 1` wide. A negative radius draws nothing | proof, tests | `fill_ellipse` (`oval`); `shapes: an_ellipse_is_its_definition` |
-| An outline is the border of its filled shape, and the filled shape covers it | proof | `rectangle`, `ellipse` (`outline`), `fill_polygon` (`area`) |
-| A polygon that crosses itself is filled where the number of sides to the left is odd. Two with a side in common leave no gap | proof | `fill_polygon` (`area`) |
+| Filled circles and ellipses use the `radius + 1/2` threshold. A negative radius draws nothing | proof, tests | `fill_ellipse` (`oval`); `shapes: an_ellipse_is_its_definition` |
+| Rectangle and ellipse outlines draw the border. Filled polygons include every side | proof | `rectangle`, `ellipse` (`outline`), `fill_polygon` (`area`) |
+| A polygon draws all sides. `fill_polygon` adds the interior by the odd crossing rule | proof | `fill_polygon` (`area`) |
 | A curve starts and ends at its end points, has no gaps, and is within 1.25 dots of the exact curve | proof for ends and gaps, tests for the distance | `quadratic`, `cubic` (`DrawsCurve`); `shapes: a_curve_stays_near_the_exact_one_and_leaves_no_part_out` |
 | Canvases of any two sizes can be merged: their top left dots meet, and no dot gets another place | proof, tests | `merge`; `model: merge_keeps_each_dot_in_its_place_for_any_two_sizes` |
 | `topmost` names the canvas whose dot shows in a cell | proof | `topmost` (`IsTopmost`) |
