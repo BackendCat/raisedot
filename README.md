@@ -3,6 +3,11 @@
 Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. <br>
 Every shape is proved to light the right dots, and every update to show the right frame.
 
+Use the Rattle library with `bazel_dep(name = "raisedot")` and the
+[overrides and caller](docs/first-use.md). Calling `Canvas::set(2, 0)` twice gives the same rendering as once.
+In that project, `bazel build //:check && "$PWD/bazel-bin/check"` prints `duplicate update ignored`.
+Check [what can change](docs/guarantees.md#using-another-release) before updating.
+
 [![proved build](https://github.com/BackendCat/raisedot/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/raisedot/actions/workflows/proved.yml)
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#limits)
@@ -219,3 +224,5 @@ A proof compares the code with a written description, here in [`specs`](specs). 
 ## License
 
 [MIT](LICENSE). `tests/oracle` contains code from ratatui, also under [MIT](tests/oracle/LICENSE-ratatui).
+
+AI agents (Claude and Codex) wrote the code, the proofs and the texts. [docs/guarantees.md](docs/guarantees.md) says what is proved, what is tested and what is trusted.

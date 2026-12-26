@@ -130,3 +130,10 @@ Measured as optimized plain Rust on one laptop, with a canvas of 200 by 60 cells
 - **The shape of a picture in `pixels`.** If it isn't that of the cells, some terminals stretch it, and newer ones put bars beside it.
 - **`QUESTION` in tmux and screen.** They take it for a title, and the pane keeps that name. Don't ask there.
 - **Pictures over a text, or text over one, with `pixels`.** Clear the cells yourself.
+
+## Using another release
+
+The [caller](first-use.md) pins v0.3.1. Within 0.x, public types, error cases
+and proof imports may change between minor releases. Rebuild the caller
+and its proofs before upgrading. Check any file compatibility promises
+separately.
