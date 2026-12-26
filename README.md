@@ -129,6 +129,11 @@ Draw dots on a `Canvas`, lay canvases and text into a `Frame`, and print it. Poi
 
 An ink of `None` is the terminal's own colour. Where two canvases meet in a cell, the later one gives its colour. For clicks, `topmost(&canvases, column, row)` tells which canvas shows in a cell: give each object its own.
 
+For an outside label, write `frame.write(0, 0, &raisedot::one_column(title), None)`.
+A tab becomes `\u{9}`, a rocket becomes `\u{1f680}`. Leave room for the spelling.
+With only two columns left, the rocket would show as `\u`. The text is for display.
+Keep the original name for opening the file. See [Limits](#limits) for East Asian widths.
+
 ## Looks
 
 A look is one function from a `Picture` to what shows it. [`examples/looks`](examples/looks) prints the first three side by side.
