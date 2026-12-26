@@ -13,10 +13,10 @@
 # Each step's output is kept in .scratch/check-all/STEP.log.
 set -uo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 repo=$PWD
 logs=$repo/.scratch/check-all
-mkdir -p $logs
+mkdir -p "$logs" || exit 1
 bazel=${BAZEL:-bazel}
 antt=${ANTT_CHECK:-$repo/.cache/upstream/antt/target/release/antt check}
 

@@ -27,6 +27,9 @@ class Rules(unittest.TestCase):
             return subprocess.run([script, "rules"], cwd=root, timeout=10, capture_output=True,
                                   env=dict(os.environ, PATH=str(tools))).returncode
 
+    def test_path_with_spaces(self):
+        self.assertEqual(self.check("two words", "grep"), 0)
+
     def test_missing_grep(self):
         self.assertEqual(self.check("work"), 3)
 
