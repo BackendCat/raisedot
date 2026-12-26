@@ -83,7 +83,7 @@ compares that with one real terminal, tmux.
 | Promise | Held by | Where |
 |---|---|---|
 | No call of `raisedot` or `pixels` panics or runs for ever. Too little memory aborts | proof | `#![total]` |
-| The time of a line, a rectangle or an ellipse depends on the canvas and not on the numbers. A curve takes at most 10 ms more | nothing, [measured](#how-long-it-takes) | |
+| The canvas bounds line, rectangle and ellipse scans. The longest curve measured here took 10 ms | nothing, [measured](#how-long-it-takes) | |
 | The library prints, reads and opens nothing | proof for `raisedot` | `specs/Allows.antt` |
 | Drawing on a canvas takes no memory | proof | `specs/Allows.antt` |
 
