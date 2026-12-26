@@ -1,7 +1,7 @@
 # raisedot
 
 Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. <br>
-Every shape is proved to light the right dots, and every update to show the right frame.
+Every shape is proved to light the right dots. The proof that each update shows the right frame assumes the frame fits, each character takes one column and all the text reaches the [terminal](#limits).
 
 To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [what can change](docs/guarantees.md#using-another-release).
 
@@ -61,13 +61,14 @@ Everything is sized in character cells. A cell holds 2 by 4 dots. The dot `(0, 0
 
 You need Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, a processor with AVX2, and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has that Rattle already built, unofficially. [Building it yourself](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) takes hours.
 
-These lines fetch the prebuilt one and print the clock from above:
+In an empty folder on x86-64 Linux, use Bash, curl, GNU tar, zstd, sha256sum and GCC. These lines fetch the prebuilt compiler and print the clock from above:
 
 ```sh
 curl -fL https://github.com/BackendCat/raisedot/archive/refs/tags/v0.3.1.tar.gz | tar -xz &&
   cd raisedot-0.3.1 && mkdir -p .cache/upstream &&
-  curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
-  tar --zstd -xC .cache/upstream &&
+  curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst -o .cache/compiler.tar.zst &&
+  echo 'b731d6d0c3fdf9127c165cf757b36b632e22212b0be28afb4628922cb0bb698f  .cache/compiler.tar.zst' | sha256sum -c - &&
+  tar --zstd -xf .cache/compiler.tar.zst -C .cache/upstream &&
   bazel run //examples/clock
 ```
 
@@ -108,7 +109,9 @@ rattle_binary(
 )
 ```
 
-`bazel run //:clock` checks the proofs, compiles and prints the clock.
+Replace `/path/to/rattle/rattle` with the absolute path to `.cache/upstream/rattle` from the clock download. `bazel run //:clock` checks the proofs, compiles and prints the clock.
+
+If your own code needs proofs, start with [the four lines for `proofs/Lib.antt`](docs/api.md#set-up-a-project-that-proves-its-own-functions). Even adding one to an integer can require a proof that it fits.
 
 Without Rattle, `tools/plain-rust.sh` in a clone strips the contracts and runs the tests as plain Rust. That proves nothing.
 
@@ -133,7 +136,7 @@ An ink of `None` is the terminal's own colour. Where two canvases meet in a cell
 
 ## Looks
 
-A look is one function from a `Picture` to what shows it. [`examples/looks`](examples/looks) prints the first three side by side.
+A look turns a picture or model into characters or pixels for the terminal. [`examples/looks`](examples/looks) prints the first three side by side.
 
 | Look | Call | What it keeps |
 |---|---|---|
@@ -163,7 +166,7 @@ The first `show` returns the whole frame, each later one of the same size only t
 
 **A whole frame clears the whole display first.** So `ENTER` gives your program a screen of its own, if the terminal has an alternate one, and hides the cursor. `LEAVE` brings both back. Ctrl+C ends a program before `LEAVE`, unless it waits for the signal, as [`examples/stream`](examples/stream) does. For a progress bar among other lines, print `frame.render()` instead.
 
-Skip pictures as you like, but send every text that `show` returned. After `screen.forget()` the next frame is whole again. Call it when a text was not sent, when another program wrote to the terminal, at Ctrl+L, and at a new window size.
+Skip pictures as you like, but send all the text returned by each call to `show`. After `screen.forget()` the next frame is whole again. Call it after a failed or partial write, when another program wrote to the terminal, at Ctrl+L, and at a new window size.
 
 ## Films
 
@@ -202,10 +205,11 @@ A proof compares the code with a written description, here in [`specs`](specs). 
 
 - How well a look resembles its picture is tested, not proved. `solid` is proved safe in memory only.
 - No sixel images, and no octants of Unicode 16.
-- Each character has to be one column wide. Most Chinese characters and emoji are two and usually not seen: the next cell covers their right half. One in the last column can scroll the screen, and that stays until `forget`. `one_column(title)` spells them: `\u{6e56}`. Terminals set to East Asian widths draw blocks, Greek and Cyrillic in two.
+- Each character has to be one column wide. Most Chinese characters and emoji are two and usually not seen: the next cell covers their right half. One in the last column can scroll the screen, and that stays until `forget`. `one_column(title)` spells them: `\u{6e56}`. With East Asian widths, even blocks, Greek and Cyrillic can take two columns.
+- `write` stops at the right edge, even after only part of an escape. Different names can look alike. Keep the original names for selecting files.
 - Colours are 24-bit, with no fallback for 256 colours. For `NO_COLOR`, draw with `None`.
-- A small file can hold a model that takes minutes. `solid::render_while` can be stopped.
-- The promise of `show` is about a terminal as it starts: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
+- A small file can hold a model that takes minutes. You can stop `solid::render_while` during drawing. There is no such check while `Model::new` prepares the model.
+- The proof for `show` assumes the terminal's initial settings: the whole text arrives, a character replaces the one before it, and places count from the top left corner of the window. [More on that](docs/verification.md#what-the-proofs-rest-on).
 - A program that runs out of memory or stack aborts.
 - The Rattle compiler is not itself verified. Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what you trust.
 - A screen reader reads the dots as Braille letters.

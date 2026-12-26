@@ -239,7 +239,7 @@ of the display, such as a widget in a TUI, takes the cells from the `Frame` with
 
 ## A widget for a TUI
 
-A TUI library sends the changes itself, so `Screen` has no place there. A widget is a loop that copies the cells of a `Frame`. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
+This example needs `#![dialect(Rust)]` at the start of the caller. The widget is outside the proof. A TUI library sends the changes itself, so `Screen` has no place there. A widget is a loop that copies the cells of a `Frame`. This one is for the port of ratatui in [rattle-libs](https://github.com/johnpyp/rattle-libs/tree/main/lib/tui):
 
 ```rust
 struct Drawing<'a>(&'a Frame);
