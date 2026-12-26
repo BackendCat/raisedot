@@ -173,9 +173,9 @@ What the bytes mean:
 `Cell { symbol: char, ink: Option<Rgb>, paper: Option<Rgb> }`; `None` is the terminal's own colour, and `Cell::EMPTY` is a space.
 A symbol has to be one column wide. `write` takes any, so send text that you did not write yourself through `one_column` first.
 
-`one_column(text: &str) -> String` makes a text from outside, such as a title, safe for `write`. Latin, Greek and Cyrillic letters and the signs that
-names have stay. Every other character is spelled by its number, `\u{6e56}`: control characters, those that are two columns wide or none, and those that
-are not in its table, such as arrows. Its clause is `result ≡ encode_all (in_columns symbols)`, where `text.now ≡ encode_all symbols`; `in_columns` is in
+`one_column(text: &str) -> String` keeps selected Latin, Greek and Cyrillic letters and punctuation.
+It spells other characters, including U+1EC7, by number (`\u{1ec7}`).
+Its clause is `result ≡ encode_all (in_columns symbols)`, where `text.now ≡ encode_all symbols`. `in_columns` is in
 `specs/Columns.antt`. One column is what
 most terminals give them. Unicode calls 203 of the 959 kept characters ambiguous, among them Greek and Cyrillic letters and the ellipsis: a terminal that is set to
 East Asian widths draws those in two columns, and the block characters of `Frame::blocks` too, so frames do not hold together there.
