@@ -31,7 +31,7 @@ compares that with one real terminal, tmux.
 | `draw`, `write`, `put` and `paste` change the cells that they name and no others, and stop at the edge | proof | `Lays`, `Writes`, `Puts`, `Pastes` |
 | A drawing over text hides only the characters where it has a dot | proof | `draw` (`Lays`) |
 | A control character never gets out, neither by `show` nor by `render` and `text`: U+FFFD stands for it | proof, tests | `Brings`, `ArePrinted`, `lines`; `frames: a_name_cannot_send_commands`, `text_has_no_colours_and_no_commands` |
-| A text from `one_column` takes one column for each character, and holds no character that is wide, has no width, or turns the direction | proof that all are in the table, tests of the table against Unicode | `all_one_column`; `tools/check-columns.py`, `frames: characters_of_no_known_width_are_spelled` |
+| `one_column` uses a table of characters expected to take one column each | proof that all are in the table, tests of the table against Unicode | `all_one_column`; `tools/check-columns.py`, `frames: characters_of_no_known_width_are_spelled` |
 | `render` prints each row's cells, and leaves the terminal without colours after it. `text` has the same symbols | proof, if every character is one column wide and the terminal at least as wide as the frame; tests | `render` (`ArePrinted`), `text` (`lines`); `frames: a_frame_is_pasted_where_it_fits` |
 
 **Show a picture**
@@ -93,7 +93,7 @@ compares that with one real terminal, tmux.
 |---|---|---|
 | Frames may be skipped before `show`, and texts of `show` not. After `forget` the next text repairs everything | proof for what `forget` starts from, tests | `Kept`; `frames: a_forgotten_frame_is_sent_whole` |
 | A cell where only the colour changed is sent, and no colour runs into the next cell or stays after the frame | proof | `Shows` |
-| Text from `one_column` beside a drawing keeps the drawing in its columns in every later frame | proof, with the table | `all_one_column`, `Brings` |
+| `one_column` keeps alignment if each character, including ambiguous ones, takes one cell | proof, with the table | `all_one_column`, `Brings` |
 | `RawPixels::fitted` gives what a whole copy and `Picture::fitted` give | tests | `streams: a_stream_gives_the_picture_that_a_whole_copy_gives` |
 | Two crates in one frame: `lines` of a `View` hides what the picture of the same `View` hides | tests with a cube | `solid: a_cube_from_the_front_is_drawn_as_one_square` |
 
