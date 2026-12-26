@@ -61,10 +61,11 @@ Everything is sized in character cells. A cell holds 2 by 4 dots. The dot `(0, 0
 
 You need Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, a processor with AVX2, and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has that Rattle already built, unofficially. [Building it yourself](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) takes hours.
 
-In an empty folder on x86-64 Linux, use Bash, curl, GNU tar, zstd, sha256sum and GCC. These lines fetch the prebuilt compiler and print the clock from above:
+In an empty folder on x86-64 Linux, use Bash, curl, GNU tar, zstd, sha256sum and GCC:
 
 ```sh
-curl -fL https://github.com/BackendCat/raisedot/archive/refs/tags/v0.3.1.tar.gz | tar -xz &&
+command -v bazel >/dev/null &&
+  curl -fL https://github.com/BackendCat/raisedot/archive/refs/tags/v0.3.1.tar.gz | tar -xz &&
   cd raisedot-0.3.1 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst -o .cache/compiler.tar.zst &&
   echo 'b731d6d0c3fdf9127c165cf757b36b632e22212b0be28afb4628922cb0bb698f  .cache/compiler.tar.zst' | sha256sum -c - &&
