@@ -40,7 +40,7 @@ compares that with one real terminal, tmux.
 |---|---|---|
 | Pixels are only read inside your bytes. Too few bytes give `None` | proof for `RawPixels`; for `from_rgba` proof that nothing outside is read, tests for `None` | `HasPixels`, `IsView`; `frames: clear_pixels_show_what_is_behind` |
 | Each format gives the colours in its order, with gaps between rows too | tests | `streams: a_stream_gives_the_picture_that_a_whole_copy_gives` |
-| `fitted` keeps the shape, rounded down to whole pixels and at least 1, and is within the size asked for | proof | `fitted_size`, `fitted_fits` |
+| `fitted` gives 0 by 0 for any zero dimension. Otherwise it rounds down to at least one pixel per side | proof | `fitted_size`, `fitted_fits` |
 | A scaled pixel is the average light of what it covers. Enlarging by a whole number repeats pixels | tests | `streams: a_scaled_pixel_is_the_average_light_of_what_it_covers`, `frames: enlarging_repeats_pixels` |
 | `cropped` has the size asked for, and is black outside the picture | proof | `IsCropped` |
 | `blocks` shows a cell that has two colours split like one of its characters exactly | tests | `frames: a_shape_that_a_block_character_has_is_shown_exactly` |
