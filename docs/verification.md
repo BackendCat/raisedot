@@ -257,7 +257,7 @@ states the rule for halves itself, and the comparison with ratatui.
 ## Layout
 
 `src/` the code. `specs/` the definitions and the limits of each function. `lemmas/` the theorems about the definitions.
-`proofs/` the answers that the proved build needs. `tests/` a proved program that uses every kind of call, the demo, the model
-tests, the frames in a real terminal, the comparison with ratatui and the planted bugs. `examples/` programs that the README and this file quote.
+`proofs/` supplies the proved build. `tests/app` uses Canvas. Other tests cover pictures, frames, streams,
+terminal output, ratatui and planted bugs. `examples/` contains the programs quoted here and in the README.
 `tools/` the scripts. `docs/architecture/` how the parts fit together.
 
