@@ -58,7 +58,7 @@ compares that with one real terminal, tmux.
 | A frame takes at most 60 bytes for each cell and 40 more. Noise in every cell takes 41 | proof | `show` (`short`) |
 | After another size, nothing of the old frame stays | proof for the cells of the new one, tests | `show` (`Brings`); `terminal.py: check`, `frames: a_new_size_is_sent_whole` |
 | A terminal that knows mode 2026 shows each frame at once | nothing: the proof does not notice if the end of the mode is missing. The text is tested | `frames: only_changed_cells_are_sent` |
-| `LEAVE` gives the screen, the cursor and the colours back, also after a frame that was cut anywhere | tests in tmux, and that `examples/stream` sends it on every way out | `terminal.py: check_cuts`; `tests/stream/check.py` |
+| `LEAVE` resets attributes, shows the cursor and exits the alternate screen after a cut | tests in tmux, and that `examples/stream` sends it on every way out | `terminal.py: check_cuts`; `tests/stream/check.py` |
 
 **Use true pixels (`pixels`)**
 

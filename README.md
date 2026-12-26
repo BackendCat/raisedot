@@ -166,7 +166,7 @@ print!("{}", Screen::LEAVE);
 `show` sends whole frames at first, after resize and after `forget`. Later changes send individual cells,
 or a whole changed row if it has or had a symbol of unknown width. [32 frames](examples/moving) take **2.4 kB**.
 
-**A whole frame clears the whole display first.** So `ENTER` gives your program a screen of its own, if the terminal has an alternate one, and hides the cursor. `LEAVE` brings both back. Ctrl+C ends a program before `LEAVE`, unless it waits for the signal, as [`examples/stream`](examples/stream) does. For a progress bar among other lines, print `frame.render()` instead.
+**A whole frame clears the display.** `ENTER` requests an alternate screen and hides the cursor. `LEAVE` shows it even if hidden before, resets attributes and leaves that screen. Handle Ctrl+C as in [stream](examples/stream) to send it. For progress among other lines use `frame.render()`.
 
 Skip pictures as you like, but send all the text returned by each call to `show`. After `screen.forget()` the next frame is whole again. Call it after a failed or partial write, when another program wrote to the terminal, at Ctrl+L, and at a new window size.
 

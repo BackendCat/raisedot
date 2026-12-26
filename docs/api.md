@@ -216,7 +216,7 @@ its right half: send such text through `one_column`. In the last column it goes 
 U+2190-21FF, U+2500-25FC, U+2800-28FF, U+FFFD, U+1FB00-1FB92, U+1FB94-1FBCA and U+1FBF0-1FBF9.
 
 `Screen::ENTER` and `Screen::LEAVE` are texts to send before the first frame and after the last one. `ENTER` gives the program a screen of
-its own (mode 1049) and hides the cursor. `LEAVE` undoes both, after it has ended a frame that was cut off. What the terminal does with these two is
+its own (mode 1049) and hides the cursor. `LEAVE` ends synchronized output, resets attributes, shows the cursor and exits that screen. Terminal behaviour is
 no part of the model, and `Brings` does not need it: the first frame, or the first after `forget`, asks nothing of the terminal but room. So send
 `ENTER` before such a frame, not between two others.
 
