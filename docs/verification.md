@@ -79,7 +79,7 @@ Linux and for a proved build.
 stands behind it. `tests/terminal.py` compares it with one terminal, tmux. Compare it with the documents of yours. This is what it assumes:
 
 - The whole text arrives, and in order.
-- Every character is one column wide. `show` places the cursor anew after one that may not be, which keeps the harm small and which only `tests/terminal.py` checks. `write` does not check it; `one_column` is for texts that you do not know. A terminal set to East Asian
+- The model assumes one cell per character. After an uncertain width, `show` repositions the cursor. Plain tests check the command and `tests/terminal.py` its effect in tmux. A terminal set to East Asian
   widths breaks this for the block characters, and for Greek and Cyrillic letters.
 - The model assumes replacement mode, whole-window coordinates and 24-bit colour.
   Reset insert mode and scrolling regions first. The Linux console reduces RGB to a smaller palette.
