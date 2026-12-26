@@ -38,8 +38,8 @@ Why there are four and not one:
 - A cell can show one ink. Colour therefore belongs to the **Frame**, and a drawing in several colours is several canvases,
   laid over each other. They are also the layers that `topmost` looks through for a click.
 - A **Picture** has a colour for each pixel, which no cell can show. The three looks each give up something else: `blocks` keeps
-  two colours of eight pixels, `dots` the brightness of each pixel, `ascii` one brightness and one colour. The number of dots and the step of the ramp follow the light, not the stored
-  number, so that dark and bright parts of a shape stay apart.
+  two colours of eight pixels. `dots` tests brightness thresholds and `ascii` uses ramp steps and one colour.
+  Nearby brightness levels can give the same result.
 - A **Screen** is the only part with a memory: the last frame. What it sends is a list of commands (go there, this ink, this
   character). [`specs/Terminal.antt`](../../specs/Terminal.antt) says what a terminal does with each, and `show` is proved
   against that.

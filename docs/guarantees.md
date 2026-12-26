@@ -44,7 +44,7 @@ compares that with one real terminal, tmux.
 | A scaled pixel is the average light of what it covers. Enlarging by a whole number repeats pixels | tests | `streams: a_scaled_pixel_is_the_average_light_of_what_it_covers`, `frames: enlarging_repeats_pixels` |
 | `cropped` has the size asked for, and is black outside the picture | proof | `IsCropped` |
 | `blocks` shows a cell that has two colours split like one of its characters exactly | tests | `frames: a_shape_that_a_block_character_has_is_shown_exactly` |
-| A brighter area gets more dots in `dots`, and a later letter in `ascii` | proof for which pixel is a dot, tests | `dither` (`shade`); `frames: light_becomes_as_many_dots`, `brighter_pixels_take_later_letters` |
+| `dots` tests pixel thresholds. `ascii` uses brightness steps. Nearby levels can look alike | proof for which pixel is a dot, tests | `dither` (`shade`); `frames: light_becomes_as_many_dots`, `brighter_pixels_take_later_letters` |
 
 **Move**
 
