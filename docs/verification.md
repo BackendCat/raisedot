@@ -163,7 +163,7 @@ With `0..canvas.rows().max(1)` as the loop's range, the build stops at the goal 
 
 ## Tools
 
-A Rattle compiler is needed. It has to be built from source; this repository does not ship one.
+Use the [README download](../README.md#install) and skip the link, or build from source.
 
 - Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, with its compiler built at `rattle/build/rattle`. Follow
   Rattle's own README to build it. The build took 3 h 15 min on a machine with 8 vCPUs and gave a compiler with sha256
@@ -173,8 +173,8 @@ A Rattle compiler is needed. It has to be built from source; this repository doe
   below took 4 min on a machine with 16 hardware threads and 30 GiB of memory. Each Bazel workspace that proves the library
   keeps its own 7 GB; `bazel clean` frees them.
 
-`MODULE.bazel` takes Rattle from `.cache/upstream/rattle`, a path that is not in the repository. Provide it with a link to
-your checkout of Rattle (the folder that has `rattle/` and `antt/`), or edit its `local_path_override` to your path:
+For a source build, replace the example path with your checkout containing `rattle/` and `antt/`.
+Create the link only if `.cache/upstream` is absent. You can also change `local_path_override`.
 
 ```sh
 mkdir -p .cache && ln -s /path/to/your/rattle-checkout .cache/upstream
