@@ -2,7 +2,7 @@
 
 This caller uses the public raisedot tag `v0.3.1`. The proof assumes that each update sets the same dot and leaves all other dots alone. Under those assumptions, `draws_again` shows that the second update leaves the image unchanged. The program also compares rendered strings on one canvas. Neither check says what a particular terminal displayed.
 
-Start in an empty directory on x86-64 Linux with AVX2. Use Bash, Git, GCC, Python 3, curl,
+Start in an empty directory on x86-64-v3 Linux. Use Bash, Git, GCC, Python 3, curl,
 GNU tar, zstd, sha256sum and Bazelisk installed as `bazel`. The compiler
 archive is the unofficial Rattle build used in CI. The root module supplies
 all overrides, including those needed by dependencies.

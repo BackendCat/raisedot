@@ -59,7 +59,7 @@ Everything is sized in character cells. A cell holds 2 by 4 dots. The dot `(0, 0
 
 ## Install
 
-You need Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, a processor with AVX2, and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has that Rattle already built, unofficially. [Building it yourself](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) takes hours.
+You need Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, an x86-64-v3 processor, and [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has that Rattle already built, unofficially. [Building it yourself](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) takes hours.
 
 In an empty folder on x86-64 Linux, use Bash, curl, GNU tar, zstd, sha256sum and GCC:
 
