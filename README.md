@@ -219,7 +219,7 @@ A proof compares the code with a written description, here in [`specs`](specs). 
 ## Documentation
 
 - [`docs/architecture/overview.md`](docs/architecture/overview.md): how the parts fit together, in two pictures
-- [`docs/api.md`](docs/api.md): every call with its clauses, and proofs about your own drawing functions
+- [`docs/api.md`](docs/api.md): call types, clauses and proofs for your drawing functions
 - [`docs/verification.md`](docs/verification.md): every theorem, what the proofs rest on, `tools/check-all.sh`
 - [`examples/`](examples): programs with their output
 - [CHANGELOG](CHANGELOG.md), [CONTRIBUTING](CONTRIBUTING.md), [SECURITY](SECURITY.md)

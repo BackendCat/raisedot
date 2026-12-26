@@ -1,6 +1,6 @@
 # raisedot: calls, clauses and names for proofs
 
-Every public call of the crate `raisedot` with its types and its clauses, the names of the specification, and the lemmas for
+Types, clauses and lemmas for `raisedot`
 callers. The crates beside it are described in their code: `solid` in `solid/src/{render,edges,model,camera}.rt`, and `pixels` in `pixels/src/lib.rt`.
 The clauses are the ones in `src/`; the definitions they use are in `specs/`.
 
@@ -120,13 +120,13 @@ the layer found has a dot in that cell, and no later one has. `None` means that 
 
 ## Picture: a colour for each pixel
 
-`Rgb { red, green, blue }` is three `u8`; `Rgb::new(red, green, blue)`, `Rgb::BLACK` and `Rgb::WHITE`. The definitions are in
+`Rgb::new(red, green, blue)` returns the three supplied `u8` components. See `Rgb::BLACK`, `Rgb::WHITE` and
 `specs/Frames.antt`.
 
 | Call | Types | Clauses |
 |---|---|---|
 | `Picture::new(width, height, colour)` | `(u16, u16, Rgb) -> Picture` | `result ≡ even width height colour` |
-| `Picture::from_fn(width, height, colour)` | `(u16, u16, Fn(u16, u16) -> Rgb) -> Picture` | `requires` that `colour` can be called for each pixel; `IsRuled F-Fn.post colour width height result`: each pixel is what `colour` gives for it |
+| `Picture::from_fn(width, height, colour)` | `(u16, u16, F) -> Picture`, `F: Fn(u16, u16) -> Rgb + Drop` | `requires` that `colour` can be called for each pixel; `IsRuled F-Fn.post colour width height result`: each pixel is what `colour` gives for it |
 | `Picture::from_rgba(width, height, &bytes, behind)` | `(u16, u16, &[u8], Rgb) -> Option<Picture>` | none, tested. Four bytes for a pixel, row by row; what is transparent shows `behind`. `None` if there are fewer than `4 * width * height` bytes |
 | `width()`, `height()` | `&self -> i32` | the size |
 | `at(x, y)` | `(&self, i32, i32) -> Rgb` | `result ≡ pixel_at self.now x y`: black outside |
@@ -186,7 +186,7 @@ For a file's name, which may not be UTF-8: `one_column(&String::from_utf8_lossy(
 |---|---|---|
 | `Frame::new(columns, rows)` | `(u16, u16) -> Frame` | `result ≡ bare columns rows` |
 | `columns()`, `rows()` | `&self -> u16` | the size |
-| `at(column, row)` | `(&self, u16, u16) -> Cell` | `result ≡ looks (cell_at self.now column row)`: as a terminal shows it. A control character is U+FFFD, and a space has no ink. Empty outside |
+| `at(column, row)` | `(&self, u16, u16) -> Cell` | `result ≡ looks (cell_at self.now column row)` and `IsLook result`. A control character is U+FFFD, and a space has no ink. Empty outside |
 | `put(column, row, cell)` | `(&mut self, u16, u16, Cell)` | `Puts column row cell self.old self.new` |
 | `write(column, row, text, ink)` | `(&mut self, u16, u16, &str, Option<Rgb>)` | `Writes column row symbols ink self.old self.new`, where `text.now ≡ encode_all symbols`: the paper stays |
 | `draw(&canvas, ink)` | `(&mut self, &Canvas, Option<Rgb>)` | `Lays canvas.now ink self.old self.new`: new dots join the ones that are there; cells without a new dot stay |
