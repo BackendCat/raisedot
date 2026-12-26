@@ -3,10 +3,7 @@
 Drawing for terminal programs in [Rattle](https://github.com/anthropics/rattle): shapes, colour, text, pictures, and frames that move. <br>
 Every shape is proved to light the right dots, and every update to show the right frame.
 
-Use the Rattle library with `bazel_dep(name = "raisedot")` and the
-[overrides and caller](docs/first-use.md). Calling `Canvas::set(2, 0)` twice gives the same rendering as once.
-In that project, `bazel build //:check && "$PWD/bazel-bin/check"` prints `duplicate update ignored`.
-Check [what can change](docs/guarantees.md#using-another-release) before updating.
+To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [what can change](docs/guarantees.md#using-another-release).
 
 [![proved build](https://github.com/BackendCat/raisedot/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/raisedot/actions/workflows/proved.yml)
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
