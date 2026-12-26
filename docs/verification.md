@@ -81,9 +81,8 @@ stands behind it. `tests/terminal.py` compares it with one terminal, tmux. Compa
 - The whole text arrives, and in order.
 - Every character is one column wide. `show` places the cursor anew after one that may not be, which keeps the harm small and which only `tests/terminal.py` checks. `write` does not check it; `one_column` is for texts that you do not know. A terminal set to East Asian
   widths breaks this for the block characters, and for Greek and Cyrillic letters.
-- A new character takes the place of the old one, places are counted from the top left corner of the whole window, and
-  colours of 24 bits are understood. This is how every terminal starts. A program that changed it, by insert mode or a
-  scrolling region, has to change it back first.
+- The model assumes replacement mode, whole-window coordinates and 24-bit colour.
+  Reset insert mode and scrolling regions first. The Linux console reduces RGB to a smaller palette.
 - Between two frames of one size, nothing else changes what the terminal shows. Otherwise call `forget`.
 
 `Screen::ENTER` and `Screen::LEAVE` are not among the eight commands. They need no place in the model: `ENTER` comes before a first frame,
