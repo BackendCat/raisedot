@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+The README shows what fits at the right edge of a frame after `one_column` spells a label. No library change.
+
 ## 0.3.1
 
 Programs written for 0.3.0 build and print the same, but for characters of unknown width.
