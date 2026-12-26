@@ -66,7 +66,7 @@ In an empty folder on x86-64 Linux, use Bash, curl, GNU tar, zstd, sha256sum and
 ```sh
 command -v bazel >/dev/null &&
   curl -fL https://github.com/BackendCat/raisedot/archive/refs/tags/v0.3.1.tar.gz | tar -xz &&
-  cd raisedot-0.3.1 && mkdir -p .cache/upstream &&
+  cd ./raisedot-0.3.1 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst -o .cache/compiler.tar.zst &&
   echo 'b731d6d0c3fdf9127c165cf757b36b632e22212b0be28afb4628922cb0bb698f  .cache/compiler.tar.zst' | sha256sum -c - &&
   tar --zstd -xf .cache/compiler.tar.zst -C .cache/upstream &&
