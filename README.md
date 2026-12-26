@@ -190,9 +190,9 @@ if let Some(film) = RawPixels::new(&bytes, 1920, 1080, PixelFormat::Rgb) {
 
 ## Guarantees
 
-In a build with proofs, the compiler has checked these for every input:
+In a proved build, for calls meeting their preconditions:
 
-- Every call of `raisedot` and `pixels` returns, and none panics.
+- `raisedot` and `pixels` return without panic. Memory or stack exhaustion can abort the program.
 - Each shape lights its own dots and no others. A line has no gaps, and each dot is within half a dot of the true line. A filled circle has the dots nearer than `radius + 1/2`. The edge of the canvas moves no dot.
 - `draw`, `write`, `put` and `paste` change the cells that they name and no others.
 - `RawPixels` reads nothing outside its bytes.

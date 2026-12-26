@@ -1,6 +1,6 @@
 # What raisedot promises
 
-The rows are about version 0.3.1. *Proof*: AnTT checked the clause or lemma that is named, for every input, in a build with proofs. *Tests* run the code
+In 0.3.1, *proof* means AnTT checked the named clause or lemma under its preconditions in a proved build. *Tests* run the code
 as plain Rust (`tests/plain`, `tests/model`) or in Rattle's own build (`pixels`, `solid`, `tests/stream`). They are named `file: function`.
 **Nothing**: we mean it, and no check of ours holds it. A proof about the screen speaks of the terminal that `specs/Terminal.antt` describes. `tests/terminal.py`
 compares that with one real terminal, tmux.
@@ -82,7 +82,7 @@ compares that with one real terminal, tmux.
 
 | Promise | Held by | Where |
 |---|---|---|
-| No call of `raisedot` or `pixels` panics or runs for ever. Too little memory aborts | proof | `#![total]` |
+| Calls meeting `requires` terminate without panic. Exhausted memory or stack can abort. | proof | `#![total]` |
 | The canvas bounds line, rectangle and ellipse scans. The longest curve measured here took 10 ms | nothing, [measured](#how-long-it-takes) | |
 | The library prints, reads and opens nothing | proof for `raisedot` | `specs/Allows.antt` |
 | Drawing on a canvas takes no memory | proof | `specs/Allows.antt` |
