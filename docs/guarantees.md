@@ -92,7 +92,7 @@ compares that with one real terminal, tmux.
 | Promise | Held by | Where |
 |---|---|---|
 | Frames may be skipped before `show`, and texts of `show` not. After `forget` the next text repairs everything | proof for what `forget` starts from, tests | `Kept`; `frames: a_forgotten_frame_is_sent_whole` |
-| A cell where only the colour changed is sent, and no colour runs into the next cell or stays after the frame | proof | `Shows` |
+| A visible colour change sends the cell. Spaces ignore foreground colour. Colours do not leak | proof | `Shows` |
 | `one_column` keeps alignment if each character, including ambiguous ones, takes one cell | proof, with the table | `all_one_column`, `Brings` |
 | `RawPixels::fitted` gives what a whole copy and `Picture::fitted` give | tests | `streams: a_stream_gives_the_picture_that_a_whole_copy_gives` |
 | Two crates in one frame: `lines` of a `View` hides what the picture of the same `View` hides | tests with a cube | `solid: a_cube_from_the_front_is_drawn_as_one_square` |
