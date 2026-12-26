@@ -163,7 +163,8 @@ for frame in frames {
 print!("{}", Screen::LEAVE);
 ```
 
-The first `show` returns the whole frame, each later one of the same size only the cells that changed. In [`examples/moving`](examples/moving), 32 frames take **2.4 kB**.
+`show` sends whole frames at first, after resize and after `forget`. Later changes send individual cells,
+or a whole changed row if it has or had a symbol of unknown width. [32 frames](examples/moving) take **2.4 kB**.
 
 **A whole frame clears the whole display first.** So `ENTER` gives your program a screen of its own, if the terminal has an alternate one, and hides the cursor. `LEAVE` brings both back. Ctrl+C ends a program before `LEAVE`, unless it waits for the signal, as [`examples/stream`](examples/stream) does. For a progress bar among other lines, print `frame.render()` instead.
 

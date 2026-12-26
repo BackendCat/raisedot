@@ -5,7 +5,7 @@ the program, or to a TUI library, which takes the cells of a frame and sends the
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/img/dark/split.svg">
-  <img src="diagrams/img/light/split.svg" alt="Three boxes in a row. A reader makes pictures: from PNG, JPEG, video frames, or the crate solid, which shows a model as seen by a camera. It gives a Picture to raisedot, where Frame::blocks, dots and ascii turn it into cells, and Screen::show keeps only the cells that changed. raisedot gives a String to your program, which has the files, time, keys and the terminal's modes, and writes the text.">
+  <img src="diagrams/img/light/split.svg" alt="Three boxes in a row. A reader makes pictures: from PNG, JPEG, video frames, or the crate solid, which shows a model as seen by a camera. It gives a Picture to raisedot, where Frame::blocks, dots and ascii turn it into cells, and Screen::show sends frames, rows or cells. raisedot gives a String to your program, which has the files, time, keys and the terminal's modes, and writes the text.">
 </picture>
 
 For pixels, `Picture` is the only door. A photo is one `Picture`, and a video is a loop over them, so there is no call for video:

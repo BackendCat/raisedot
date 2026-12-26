@@ -44,7 +44,7 @@ in the clauses (`requires`, `ensures`) of the functions in `src/`. The proved bu
   has to show it still, with plain colours set. The first frame, a frame of another size and the frame after `forget` need nothing known before.
   Every character of a cell goes to a place with room for it, and none of them is a control character; the only escape sequences in
   the text are the commands of `Screen` itself. If no cell looks different, the text is empty (`quiet`), and it never has more than 40 bytes
-  and 60 for each cell (`short`). That a single unchanged cell costs nothing is tested. What the terminal shows outside the frame is no part of the
+  and 60 for each cell (`short`). Changed rows with unknown widths can be sent whole. What the terminal shows outside the frame is no part of the
   promise, nor that it shows all changes at once.
 - A printed frame shows its cells. `Frame::render` has the clause `ArePrinted`: each row is a list of the same commands, which obeyed from the start of a
   row, with no colours set, put the row's cells there, change no other cell and leave no colours set. `Frame::text` has the symbols alone (`lines`).
