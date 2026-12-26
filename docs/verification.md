@@ -200,7 +200,7 @@ skipped steps says so in its last line and exits with 3, unless `--allow-skips` 
 | Step | What it runs | Needs |
 |---|---|---|
 | `docs` | the documents show the examples as they are, and the picture in the README is what `examples/evening` prints | `python3` |
-| `rules` | no build rule turns proofs off, except `tests/plain`, which is run and not proved | `grep` |
+| `rules` | scan BUILD.bazel for unproved, axioms or literal `proved = False` outside `tests/plain` | `grep` |
 | `antt` | AnTT accepts the definitions and lemmas about the canvas, with no hole and no axiom (`tools/check-antt.sh`). `Allows`, `Terminal`, `Columns`, and the proofs that need types from the code are left out here, and checked by `proved` | AnTT's checker (see below) |
 | `plain` | the code with its clauses stripped, run as plain Rust: `tests/model`, ratatui's lines, 20,000 cropped lines, the shapes, pictures, frames and streams, the demo; the 256 Braille names; the table of `one_column` against Unicode's data (`tools/check-columns.py`); `tests/oracle`, whose output is `tests/plain/src/expected.txt` | `cargo`, `python3` |
 | `terminal` | `tests/terminal.py`: 400 random frames in tmux, read back with their colours; 200 after others with symbols of other widths; a frame cut after each of its bytes, and then `LEAVE`. tmux runs with a server of its own | `tmux`, `cargo`, `python3` |

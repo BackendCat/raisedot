@@ -41,11 +41,17 @@ step_docs() {
 
 # `tests/plain` is unproved by design: it compares the library with another program's lines and proves nothing itself.
 step_rules() {
-  if grep -rnE 'unproved|axioms|proved *= *False' --include=BUILD.bazel . --exclude-dir=.cache --exclude-dir=.scratch \
-      | grep -v '^./tests/plain/'; then
-    echo "a build rule turns proofs off"; return 1
+  command -v grep >/dev/null || { echo "no grep"; return "$skipped"; }
+  local statuses
+  grep -rnE 'unproved|axioms|proved *= *False' --include=BUILD.bazel . --exclude-dir=.cache --exclude-dir=.scratch \
+    | grep -v '^./tests/plain/'
+  statuses=("${PIPESTATUS[@]}")
+  if (( statuses[0] > 1 || statuses[1] > 1 )); then
+    echo "could not scan build files"; return 1
+  elif (( statuses[1] == 0 )); then
+    echo "a build rule may turn proofs off"; return 1
   fi
-  echo "no build rule but tests/plain turns proofs off"
+  echo "no matching lines outside tests/plain"
 }
 
 step_antt() {
