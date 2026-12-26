@@ -55,4 +55,4 @@ Why there are four and not one:
 | `lemmas/`, `proofs/` | theorems about the descriptions, and the answers that the compiler asks for |
 | `tests/`, `examples/` | programs that run, and planted bugs that have to be refused |
 
-The diagrams are in [`diagrams/`](diagrams), and `tools/draw-diagrams.sh` renders them.
+With Java, set `PLANTUML_JAR` to the jar and `FONTS` to the folder with DejaVuSans.ttf for `tools/draw-diagrams.sh`.
