@@ -237,3 +237,18 @@ fn a_narrow_model_keeps_its_centre_between_representable_places() {
         assert_eq!(a.place.x, a.place.y);
     }
 }
+
+#[test]
+fn a_nearby_sheet_hides_lines_behind_its_interior() {
+    for tilt in [0.0, 0.5] {
+        let mut faces = [screen_at(-0.01, 1.0, 0), screen_at(0.01, 0.25, 1)].concat();
+        for corner in faces.iter_mut().flat_map(|face| face.corners.iter_mut()) {
+            corner.place.z += tilt * corner.place.x;
+        }
+        let paints = [RED, BLUE].map(|colour| Paint { colour, image: None });
+        let model = Model::new(faces, paints.into_iter().collect());
+        let lines = render(&model, FRONT, 100, 100, Behind::Nothing).lines(&model, FRONT);
+        assert!(!lines.is_empty());
+        assert!(lines.iter().all(|&((x, y), _)| (x - 50).abs().max((y - 50).abs()) > 15));
+    }
+}

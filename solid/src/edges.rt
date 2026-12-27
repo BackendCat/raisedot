@@ -65,7 +65,7 @@ pub type Line = ((i32, i32), (i32, i32));
 /// Edges are cut into pieces of about this many dots, and each piece is shown or hidden as a whole.
 const PIECE: f32 = 3.0;
 
-/// How much nearer a surface has to be to hide an edge. Below it, the edge lies on that surface.
+/// Depth allowance at silhouettes and folds.
 const HIDING: f32 = 1.01;
 
 impl View {
@@ -125,10 +125,27 @@ impl View {
             return false;
         }
         let (column, row) = (spot.x as usize, spot.y as usize);
-        (row - 1..=row + 1).any(|row| {
-            let nearby = &self.nearness[row * self.width + column - 1..=row * self.width + column + 1];
-            nearby.iter().any(|&nearness| nearness <= spot.nearness * HIDING)
-        })
+        // Reciprocal depth varies linearly across a projected plane. When
+        // all nine samples agree on a plane, compare at the spot itself.
+        // Otherwise keep the allowance along silhouettes and folds.
+        let at = |x: usize, y: usize| self.nearness[y * self.width + x];
+        let middle: f32 = at(column, row);
+        let dx = (at(column + 1, row) - at(column - 1, row)) * 0.5;
+        let dy = (at(column, row + 1) - at(column, row - 1)) * 0.5;
+        let depth = |x: f32, y: f32| middle + dx * (x - column as f32) + dy * (y - row as f32);
+        let mut plane = true;
+        let mut visible = false;
+        for y in row - 1..=row + 1 {
+            for x in column - 1..=column + 1 {
+                let sample = at(x, y);
+                if sample == 0.0 {
+                    return true;
+                }
+                visible |= sample <= spot.nearness * HIDING;
+                plane &= (sample - depth(x as f32, y as f32)).abs() < 1e-5;
+            }
+        }
+        if plane { depth(spot.x - 0.5, spot.y - 0.5) <= spot.nearness + 1e-5 } else { visible }
     }
 }
 
