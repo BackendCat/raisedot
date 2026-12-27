@@ -39,15 +39,13 @@ proved_build() {
   fi
 }
 
-passes() { # passes COMMAND.. -- in the patched copy, without its output
-  (cd "$copy" && "$@" >/dev/null 2>&1)
+verdict() {
+  (cd "$copy" && "$@" >/dev/null 2>&1) && echo passes || echo FAILS
 }
-
-verdict() { "$@" && echo passes || echo FAILS; }
 
 show_now() { # show_now NAME OUTCOME
   printf '%-42s %-8s AnTT %-6s plain-Rust tests %s\n' "$1" "$2" \
-    "$(verdict passes tools/check-antt.sh --no-cache)" "$(verdict passes tools/plain-rust.sh)"
+    "$(verdict tools/check-antt.sh --no-cache)" "$(verdict tools/plain-rust.sh)"
 }
 
 check_proved() { # check_proved NAME OUTCOME PLACE
