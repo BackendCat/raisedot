@@ -60,3 +60,19 @@ fn a_picture_in_no_cells_leaves_no_image() {
     assert_eq!(projector.show(&picture, 0, 2), projector.remove());
     assert_eq!(projector.show(&picture, 4, 0), projector.remove());
 }
+
+#[test]
+#[partial]
+fn the_last_pixel_follows_a_full_piece() {
+    let mut picture = Picture::new(41, 25, Rgb::WHITE);
+    picture.put(40, 24, Rgb::new(b'f', b'o', b'o'));
+
+    let text = Projector::new(0).show(&picture, 4, 2);
+
+    let mut pieces = String::from("m=1;");
+    for _ in 0..4096 {
+        pieces.push('/');
+    }
+    pieces.push_str("\x1b\\\x1b_Gm=0;Zm9v\x1b\\");
+    assert!(text.contains(pieces.as_str()));
+}
