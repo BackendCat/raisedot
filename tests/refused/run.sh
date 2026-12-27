@@ -55,7 +55,7 @@ check_proved() { # check_proved NAME OUTCOME PLACE
   (proved_build) >"$log" 2>&1 || built=$?
   if [ "$2" = refused ]; then
     [ $built -ne 0 ] || { echo "FAIL $1: the build passed"; return 1; }
-    grep -qE "$3" "$log" || { echo "FAIL $1: refused, but not at $3"; return 1; }
+    grep -qE -- "$3" "$log" || { echo "FAIL $1: refused, but not at $3"; return 1; }
     echo "ok   $1: refused at $3"
   else
     [ $built -eq 0 ] || { echo "FAIL $1: the build was expected to pass"; return 1; }
@@ -75,6 +75,13 @@ while IFS='|' read -r name outcome place; do
     echo "FAIL invalid expectation in expected.txt for $name"; exit 1
   fi
   name=${name%%[[:space:]]*}
+  place=${place#"${place%%[![:space:]]*}"}
+  place=${place%"${place##*[![:space:]]}"}
+  if [[ "$outcome" == *builds* ]]; then
+    [[ "$place" =~ ^[a-zA-Z0-9_]+$ ]] || { echo "FAIL invalid expectation for $name"; exit 1; }
+  elif grep -qE -- "$place" <<< "" || [ "$?" -ne 1 ]; then
+    echo "FAIL invalid expectation for $name"; exit 1
+  fi
   if grep -Fxq -- "$name" <<<"$names" || [ ! -f "$repo/tests/refused/$name.patch" ]; then
     echo "FAIL duplicate or missing $name.patch"; exit 1
   fi

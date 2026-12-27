@@ -161,7 +161,8 @@ class Refused(unittest.TestCase):
             root = Path(directory)
             runner = self.runner(root)
             manifest = runner.parent / "expected.txt"
-            for row in ["test | refused |   ", "test | skipped | some place", "test | builds |  "]:
+            for row in ["test | refused |   ", "test | skipped | some place", "test | builds |  ",
+                        "test | refused | .* ", "test | refused | [", "test | builds | .*"]:
                 manifest.write_text(row + "\n")
                 done = subprocess.run([runner], cwd=root, timeout=10, capture_output=True,
                                       env=dict(os.environ, BAZEL="/bin/false", GIT_CEILING_DIRECTORIES=directory))
