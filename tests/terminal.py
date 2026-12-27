@@ -14,6 +14,9 @@ import sys
 import tempfile
 import time
 
+if not __debug__:
+    raise SystemExit("This check needs Python assertions. Remove -O and unset PYTHONOPTIMIZE.")
+
 ENTER = b'\x1b[?1049h\x1b[?25l'
 LEAVE = b'\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l'
 PLAIN = ('-', '-')

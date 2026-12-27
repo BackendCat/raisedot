@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -35,6 +36,18 @@ class Rules(unittest.TestCase):
 
     def test_failed_grep(self):
         self.assertEqual(self.check("work", "error"), 1)
+
+
+class Assertions(unittest.TestCase):
+    def test_optimized_python_cannot_report_success(self):
+        repo = Path(__file__).resolve().parents[1]
+        for script in ("tools/check-columns.py", "tools/check-braille-names.py",
+                       "tests/terminal.py", "tests/stream/check.py"):
+            with self.subTest(script=script):
+                done = subprocess.run([sys.executable, "-O", repo / script], cwd=repo,
+                                      timeout=10, capture_output=True)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(b"PYTHONOPTIMIZE", done.stderr)
 
 
 class Workspace(unittest.TestCase):

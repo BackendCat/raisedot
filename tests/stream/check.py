@@ -14,6 +14,9 @@ import tempfile
 import termios
 import time
 
+if not __debug__:
+    raise SystemExit("This check needs Python assertions. Remove -O and unset PYTHONOPTIMIZE.")
+
 LEAVE = b'\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l'
 FRAME_END = b'\x1b[?2026l'
 PIXEL = b'\xe9\xa9\x3c'

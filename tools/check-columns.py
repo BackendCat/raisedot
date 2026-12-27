@@ -9,6 +9,9 @@ import pathlib
 import re
 import unicodedata
 
+if not __debug__:
+    raise SystemExit("This check needs Python assertions. Remove -O and unset PYTHONOPTIMIZE.")
+
 PATTERN = r'(0x[0-9a-f]+)(?:\.\.=(0x[0-9a-f]+))?'
 code = re.sub(r'//.*', '', pathlib.Path('src/columns.rt').read_text())
 

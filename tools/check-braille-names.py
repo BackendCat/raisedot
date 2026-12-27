@@ -5,6 +5,9 @@ Needs only Python's own Unicode names, so no data file is kept in the repository
 """
 import unicodedata
 
+if not __debug__:
+    raise SystemExit("This check needs Python assertions. Remove -O and unset PYTHONOPTIMIZE.")
+
 for pattern in range(256):
     name = unicodedata.name(chr(0x2800 + pattern))
     prefix = 'BRAILLE PATTERN DOTS-'
