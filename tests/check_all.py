@@ -37,5 +37,19 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.check("work", "error"), 1)
 
 
+class Refused(unittest.TestCase):
+    def test_a_pattern_is_not_a_patch_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(__file__).resolve().parent / "refused"
+            folder = Path(directory) / "tests" / "refused"
+            folder.mkdir(parents=True)
+            for name in ("run.sh", "expected.txt"):
+                shutil.copy(source / name, folder)
+            done = subprocess.run([folder / "run.sh", "place_forgets_the_right_edg."],
+                                  timeout=10, capture_output=True)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(b"no such patch", done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

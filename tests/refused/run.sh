@@ -62,15 +62,18 @@ check_proved() { # check_proved NAME OUTCOME PLACE
   fi
 }
 
-patches=$(grep -v '^#' "$repo/tests/refused/expected.txt")
+patches=$(grep -v '^#' "$repo/tests/refused/expected.txt") || { echo "FAIL cannot read any patches"; exit 1; }
+names=$(sed 's/ .*//' <<<"$patches") || exit 1
 for name in "$@"; do
-  grep -q "^$name |" <<<"$patches" || { echo "FAIL $name: expected.txt has no such patch"; exit 1; }
+  if [[ "$name" == *$'\n'* ]] || ! grep -Fxq -- "$name" <<<"$names"; then
+    echo "FAIL $name: expected.txt has no such patch"; exit 1
+  fi
 done
 
 failed=0
 while IFS="|" read -r name outcome place; do
   name=$(echo $name); outcome=$(echo $outcome); place=$(echo $place)
-  [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name" && continue
+  [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -Fxq -- "$name" && continue
   fresh_copy "$name" || { echo "FAIL $name: the patch does not apply"; failed=1; continue; }
 
   case $mode in
