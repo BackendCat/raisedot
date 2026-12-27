@@ -198,3 +198,15 @@ fn distant_edges_do_not_index_the_picture() {
         assert!(view.lines(&model, camera).is_empty());
     }
 }
+
+#[test]
+fn a_small_square_keeps_its_size_away_from_the_origin() {
+    for half in [1e-25, 1e-40] {
+        let faces = screen_at(1.0, half, 0);
+        let model = Model::new(faces.to_vec(), vec![Paint { colour: RED, image: None }]);
+        let view = render(&model, FRONT, 21, 21, Behind::Nothing);
+
+        assert!(view.picture.at(10, 10).red > 0);
+        assert!(!view.lines(&model, FRONT).is_empty());
+    }
+}
