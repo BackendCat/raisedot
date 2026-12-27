@@ -95,6 +95,8 @@ class Refused(unittest.TestCase):
         folder.mkdir(parents=True)
         for name in ("run.sh", "expected.txt"):
             shutil.copy(source / name, folder)
+        for patch in source.glob("*.patch"):
+            shutil.copy(patch, folder)
         return folder / "run.sh"
 
     def test_missing_checkout_is_reported_before_patching(self):
@@ -123,6 +125,29 @@ class Refused(unittest.TestCase):
             self.assertTrue(marker.exists())
             self.assertEqual(done.returncode, 1)
             self.assertIn(b"cannot lock", done.stdout)
+
+    def test_unlisted_patch_is_rejected_even_when_selecting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = self.runner(root)
+            (runner.parent / "forgot.patch").touch()
+            for args in [[], ["place_forgets_the_right_edge"]]:
+                done = subprocess.run([runner, *args], cwd=root, timeout=10, capture_output=True,
+                                      env=dict(os.environ, BAZEL="/bin/false", GIT_CEILING_DIRECTORIES=directory))
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(b"forgot.patch", done.stdout)
+
+    def test_invalid_expectations_are_rejected_before_patching(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = self.runner(root)
+            manifest = runner.parent / "expected.txt"
+            for row in ["test | refused |   ", "test | skipped | some place", "test | builds |  "]:
+                manifest.write_text(row + "\n")
+                done = subprocess.run([runner], cwd=root, timeout=10, capture_output=True,
+                                      env=dict(os.environ, BAZEL="/bin/false", GIT_CEILING_DIRECTORIES=directory))
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(b"invalid expectation", done.stdout)
 
     def test_a_pattern_is_not_a_patch_name(self):
         with tempfile.TemporaryDirectory() as directory:

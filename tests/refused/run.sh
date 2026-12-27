@@ -66,9 +66,24 @@ check_proved() { # check_proved NAME OUTCOME PLACE
 }
 
 patches=$(grep -v '^#' "$repo/tests/refused/expected.txt") || { echo "FAIL cannot read any patches"; exit 1; }
-names=$(sed 's/ .*//' <<<"$patches") || exit 1
+# Check the entire list before selecting names. The last field may itself contain a |.
+names=
+while IFS='|' read -r name outcome place; do
+  if ! [[ "$name" =~ ^([a-z0-9_]+)[[:space:]]*$ && "$outcome" =~ ^[[:space:]]*(refused|builds)[[:space:]]*$ && "$place" =~ [^[:space:]] ]]; then
+    echo "FAIL invalid expectation in expected.txt for $name"; exit 1
+  fi
+  name=${name%%[[:space:]]*}
+  if grep -Fxq -- "$name" <<<"$names" || [ ! -f "$repo/tests/refused/$name.patch" ]; then
+    echo "FAIL duplicate or missing $name.patch"; exit 1
+  fi
+  names+="$name"$'\n'
+done <<<"$patches"
+for file in "$repo"/tests/refused/*.patch; do
+  name=${file##*/}
+  grep -Fxq -- "${name%.patch}" <<<"$names" || { echo "FAIL $name is not in expected.txt"; exit 1; }
+done
 for name in "$@"; do
-  if [[ "$name" == *$'\n'* ]] || ! grep -Fxq -- "$name" <<<"$names"; then
+  if [[ -z "$name" || "$name" == *$'\n'* ]] || ! grep -Fxq -- "$name" <<<"$names"; then
     echo "FAIL $name: expected.txt has no such patch"; exit 1
   fi
 done
@@ -80,7 +95,10 @@ flock -n 9 || { echo "FAIL cannot lock $copy for this run"; exit 1; }
 
 failed=0
 while IFS="|" read -r name outcome place; do
-  name=$(echo $name); outcome=$(echo $outcome); place=$(echo $place)
+  name=${name%%[[:space:]]*}
+  outcome=${outcome//[[:space:]]/}
+  place=${place#"${place%%[![:space:]]*}"}
+  place=${place%"${place##*[![:space:]]}"}
   [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -Fxq -- "$name" && continue
   fresh_copy "$name" || { echo "FAIL $name: the patch does not apply"; failed=1; continue; }
 
