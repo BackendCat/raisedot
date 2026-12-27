@@ -149,6 +149,24 @@ class Refused(unittest.TestCase):
                 self.assertEqual(done.returncode, 1)
                 self.assertIn(b"invalid expectation", done.stdout)
 
+    def test_an_unpatched_failure_cannot_count_as_refusing_a_patch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = self.runner(root)
+            git = root / "git"
+            git.write_text("#!/bin/sh\nif [ \"$1\" = ls-files ]; then printf 'input\\0'; fi\n")
+            git.chmod(0o755)
+            (root / "input").touch()
+            bazel = root / "bazel"
+            bazel.write_text("#!/bin/sh\necho '`impl-Canvas-place` has goals'\nexit 1\n")
+            bazel.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                       RATTLE_WORKSPACE="", BAZEL=str(bazel))
+            done = subprocess.run([runner, "place_forgets_the_right_edge"], cwd=root,
+                                  timeout=10, capture_output=True, env=env)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(b"before patching", done.stdout)
+
     def test_a_pattern_is_not_a_patch_name(self):
         with tempfile.TemporaryDirectory() as directory:
             done = subprocess.run([self.runner(Path(directory)), "place_forgets_the_right_edg."],

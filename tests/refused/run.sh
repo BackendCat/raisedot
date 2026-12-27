@@ -26,6 +26,7 @@ fresh_copy() { # fresh_copy PATCH -- the tracked files with the patch applied
   if [ -e "$repo/.cache/upstream" ]; then
     mkdir -p "$copy/.cache" && ln -s "$(realpath "$repo/.cache/upstream")" "$copy/.cache/upstream" || exit 1
   fi
+  [ $# -gt 0 ] || return 0
   # Git must not find the repository around the copy: it would skip a patch with the paths of that one, and say nothing.
   (cd "$copy" && GIT_CEILING_DIRECTORIES=$(dirname "$copy") git apply "$repo/tests/refused/$1.patch")
 }
@@ -67,6 +68,7 @@ check_proved() { # check_proved NAME OUTCOME PLACE
 
 patches=$(grep -v '^#' "$repo/tests/refused/expected.txt") || { echo "FAIL cannot read any patches"; exit 1; }
 # Check the entire list before selecting names. The last field may itself contain a |.
+needs_tests=0
 names=
 while IFS='|' read -r name outcome place; do
   if ! [[ "$name" =~ ^([a-z0-9_]+)[[:space:]]*$ && "$outcome" =~ ^[[:space:]]*(refused|builds)[[:space:]]*$ && "$place" =~ [^[:space:]] ]]; then
@@ -75,6 +77,9 @@ while IFS='|' read -r name outcome place; do
   name=${name%%[[:space:]]*}
   if grep -Fxq -- "$name" <<<"$names" || [ ! -f "$repo/tests/refused/$name.patch" ]; then
     echo "FAIL duplicate or missing $name.patch"; exit 1
+  fi
+  if [[ "$outcome" == *builds* ]] && { [ $# -eq 0 ] || printf '%s\n' "$@" | grep -Fxq -- "$name"; }; then
+    needs_tests=1
   fi
   names+="$name"$'\n'
 done <<<"$patches"
@@ -92,6 +97,18 @@ done
 mkdir -p "$repo/.scratch" || exit 1
 exec 9>"$copy.lock" || exit 1
 flock -n 9 || { echo "FAIL cannot lock $copy for this run"; exit 1; }
+
+# A pre-existing failure with the expected diagnostic proves nothing about a patch.
+if [ "$mode" = proved ]; then
+  fresh_copy || exit 1
+  log=$repo/.scratch/refused-clean.log
+  (proved_build) >"$log" 2>&1 || { echo "FAIL build before patching, see $log"; exit 1; }
+  if [ "$needs_tests" = 1 ]; then
+    (cd "$copy" && tools/plain-rust.sh --no-fail-fast) >>"$log" 2>&1 || {
+      echo "FAIL tests before patching, see $log"; exit 1
+    }
+  fi
+fi
 
 failed=0
 while IFS="|" read -r name outcome place; do
