@@ -188,3 +188,13 @@ fn fitting_a_model_into_its_ball_rounds_no_place_twice() {
         assert!(fitted.eq(places.iter().map(|&place| (place - centre) * scale)), "{size}");
     }
 }
+
+#[test]
+fn distant_edges_do_not_index_the_picture() {
+    let model = cube(RED);
+    for zoom in [1e20, f32::NAN] {
+        let camera = Camera { zoom, ..FRONT };
+        let view = render(&model, camera, 8, 8, Behind::Nothing);
+        assert!(view.lines(&model, camera).is_empty());
+    }
+}

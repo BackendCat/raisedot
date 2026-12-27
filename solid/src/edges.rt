@@ -119,14 +119,12 @@ impl View {
     /// Whether nothing hides a spot or a sample next to it. The outline of a round shape runs along its very edge, where the
     /// surface falls away so fast that the spot itself often seems hidden.
     fn is_seen(&self, spot: Spot) -> bool {
-        if spot.x < 1.0 || spot.y < 1.0 {
+        // The spot and its eight neighbours must fit before any index arithmetic.
+        let inside = |value: f32, size: usize| value >= 1.0 && value < size as f32 - 1.0;
+        if !inside(spot.x, self.width) || !inside(spot.y, self.height) {
             return false;
         }
-
         let (column, row) = (spot.x as usize, spot.y as usize);
-        if column + 1 >= self.width || row + 1 >= self.height {
-            return false;
-        }
         (row - 1..=row + 1).any(|row| {
             let nearby = &self.nearness[row * self.width + column - 1..=row * self.width + column + 1];
             nearby.iter().any(|&nearness| nearness <= spot.nearness * HIDING)
