@@ -4,11 +4,13 @@ Whatever happens, it must not panic, and must end with the text that gives the t
 """
 import fcntl
 import os
+import resource
 import select
 import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import time
 
@@ -43,6 +45,19 @@ def ends(child, seconds):
 
 
 assert ran('1 1', b'') == ran('1 1', 2 * PIXEL) == (0, True, b'')
+
+# The file has room for ENTER, but none for LEAVE.
+def just_enter():
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    size = len(b'\x1b[?1049h\x1b[?25l')
+    resource.setrlimit(resource.RLIMIT_FSIZE, (size, size))
+
+
+for data, message in ((b'', b'stream: '), (PIXEL[:1], b'within a frame of 1 x 1')):
+    with tempfile.TemporaryFile() as output:
+        done = subprocess.run([program, '1', '1'], input=data, stdout=output, stderr=subprocess.PIPE,
+                              preexec_fn=just_enter, timeout=10)
+        assert done.returncode == 1 and message in done.stderr, done
 
 for cut in (PIXEL[:1], PIXEL + PIXEL[:2]):
     status, has_left, told = ran('1 1', cut)

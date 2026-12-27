@@ -17,8 +17,8 @@ fn main() {
     };
 
     leave_when_told();
-    let played = play(width, height);
-    let _ = send(Screen::LEAVE);
+    // Always try to leave. Keep the first error if both writes failed.
+    let played = play(width, height).and(send(Screen::LEAVE));
     match played.map_err(|error| (error.kind(), error)) {
         // The film is over, or nobody looks any more.
         Ok(()) | Err((ErrorKind::BrokenPipe, _)) => return,
