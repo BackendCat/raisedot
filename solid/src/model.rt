@@ -51,10 +51,13 @@ impl Model {
             low = Point::new(low.x.min(place.x), low.y.min(place.y), low.z.min(place.z));
             high = Point::new(high.x.max(place.x), high.y.max(place.y), high.z.max(place.z));
         }
-        // A constant coordinate can dwarf the whole model. Remove it before
-        // choosing a scale, and scale before taking midpoints of tiny ranges.
-        let constant = |a, b| if a == b { a } else { 0.0 };
-        let offset = Point::new(constant(low.x, high.x), constant(low.y, high.y), constant(low.z, high.z));
+        // Nearby endpoints can have a midpoint that does not fit in an f32.
+        // Shift such an axis before taking its midpoint. Within a factor of
+        // two, subtracting the low end is exact, even for a constant axis.
+        let origin = |a: f32, b: f32| {
+            if a == b || (a > 0.0 && a >= b * 0.5) || (b < 0.0 && b <= a * 0.5) { a } else { 0.0 }
+        };
+        let offset = Point::new(origin(low.x, high.x), origin(low.y, high.y), origin(low.z, high.z));
         let largest = (low - offset).largest().max((high - offset).largest());
         let unit = power_of_two_within(largest);
         let scaled = |p: Point| if unit > 0.0 { (p - offset) / unit } else { Point::ZERO };

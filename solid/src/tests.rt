@@ -222,3 +222,18 @@ fn directions_survive_squaring_outside_the_float_range() {
     assert!((diagonal.length() - 1.0).abs() < 1e-6);
     assert_eq!(Point::ZERO.unit(), Point::ZERO);
 }
+
+#[test]
+fn a_narrow_model_keeps_its_centre_between_representable_places() {
+    for x in [20_000_000.0, -20_000_000.0] {
+        let mut faces = screen_at(0.0, 5.0, 0);
+        for corner in faces.iter_mut().flat_map(|face| face.corners.iter_mut()) {
+            corner.place.x = x + (corner.place.x + 5.0);
+        }
+        let model = Model::new(faces.to_vec(), vec![Paint { colour: RED, image: None }]);
+        let [a, b, _] = model.faces()[0].corners;
+        assert!(b.place.x > 0.0);
+        assert_eq!(a.place.x, -b.place.x);
+        assert_eq!(a.place.x, a.place.y);
+    }
+}
