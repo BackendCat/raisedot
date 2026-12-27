@@ -31,10 +31,16 @@ def started(*arguments):
 
 
 def read_until(child, end):
+    deadline = time.monotonic() + 10
     text = b''
     while not text.endswith(end):
-        assert select.select([child.stdout], [], [], 10)[0], 'nothing comes'
-        text += os.read(child.stdout.fileno(), 1 << 16)
+        left = deadline - time.monotonic()
+        if left <= 0 or not select.select([child.stdout], [], [], left)[0]:
+            raise TimeoutError(f'waiting for {end!r}')
+        chunk = os.read(child.stdout.fileno(), 1 << 16)
+        if not chunk:
+            raise EOFError(f'stream closed before {end!r}')
+        text = (text + chunk)[-len(end):]
 
 
 def ends(child, seconds):
@@ -43,6 +49,14 @@ def ends(child, seconds):
     except subprocess.TimeoutExpired:
         return None
 
+
+with started('0', '1') as child:
+    try:
+        read_until(child, FRAME_END)
+    except EOFError:
+        pass
+    else:
+        raise AssertionError('expected EOF before a frame')
 
 assert ran('1 1', b'') == ran('1 1', 2 * PIXEL) == (0, True, b'')
 
@@ -74,7 +88,7 @@ for arguments in ('', '1', '1 1 3', 'bad 1 1', b'\xff 1', b'1 \xff', '0 1', '1 6
 child = started('1', '1')
 child.stdout.close()
 child.stdin.write(PIXEL)
-assert (ends(child, 10), child.stderr.read()) == (0, b''), 'a closed pipe'
+assert child.wait(10) == 0 and child.stderr.read() == b'', 'a closed pipe'
 
 for reason in (signal.SIGINT, signal.SIGTERM):
     child = started('1', '1')
@@ -82,13 +96,16 @@ for reason in (signal.SIGINT, signal.SIGTERM):
     read_until(child, FRAME_END)
     child.send_signal(reason)
     read_until(child, LEAVE)
-    assert (ends(child, 10), child.stderr.read()) == (130, b''), reason
+    assert child.wait(10) == 130 and child.stderr.read() == b'', reason
 
 # Nobody reads, and the text of a frame is more than the pipe holds.
 child = started('16', '9')
 fcntl.fcntl(child.stdout, fcntl.F_SETPIPE_SZ, 4096)
 child.stdin.write(os.urandom(3 * 16 * 9))
+deadline = time.monotonic() + 10
 while struct.unpack('i', fcntl.ioctl(child.stdout, termios.FIONREAD, bytes(4)))[0] < 2048:
+    if child.poll() is not None or time.monotonic() >= deadline:
+        raise AssertionError('stream did not fill the pipe')
     time.sleep(0.01)
 child.send_signal(signal.SIGINT)
 assert ends(child, 0.5) is None, 'the output was to be stuck'
