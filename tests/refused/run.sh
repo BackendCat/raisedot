@@ -70,6 +70,11 @@ for name in "$@"; do
   fi
 done
 
+# One patched workspace keeps the Bazel cache between runs. Only its owner may replace it.
+mkdir -p "$repo/.scratch" || exit 1
+exec 9>"$copy.lock" || exit 1
+flock -n 9 || { echo "FAIL cannot lock $copy for this run"; exit 1; }
+
 failed=0
 while IFS="|" read -r name outcome place; do
   name=$(echo $name); outcome=$(echo $outcome); place=$(echo $place)

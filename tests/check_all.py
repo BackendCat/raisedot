@@ -1,5 +1,6 @@
 """Run the rules step against a small source tree."""
 
+import fcntl
 import os
 from pathlib import Path
 import shutil
@@ -88,6 +89,27 @@ class Workspace(unittest.TestCase):
 
 
 class Refused(unittest.TestCase):
+    def test_a_second_run_keeps_the_first_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = Path(__file__).resolve().parent / "refused"
+            folder = root / "tests" / "refused"
+            folder.mkdir(parents=True)
+            for name in ("run.sh", "expected.txt"):
+                shutil.copy(source / name, folder)
+            copy = root / ".scratch" / "refused"
+            copy.mkdir(parents=True)
+            marker = copy / "still in use"
+            marker.touch()
+            with (copy.parent / "refused.lock").open("w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                done = subprocess.run([folder / "run.sh", "place_forgets_the_right_edge"],
+                                      cwd=root, timeout=10, capture_output=True,
+                                      env=dict(os.environ, BAZEL="/bin/false"))
+            self.assertTrue(marker.exists())
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(b"cannot lock", done.stdout)
+
     def test_a_pattern_is_not_a_patch_name(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(__file__).resolve().parent / "refused"
