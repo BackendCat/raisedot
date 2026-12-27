@@ -89,21 +89,35 @@ class Workspace(unittest.TestCase):
 
 
 class Refused(unittest.TestCase):
+    def runner(self, root):
+        source = Path(__file__).resolve().parent / "refused"
+        folder = root / "tests" / "refused"
+        folder.mkdir(parents=True)
+        for name in ("run.sh", "expected.txt"):
+            shutil.copy(source / name, folder)
+        return folder / "run.sh"
+
+    def test_missing_checkout_is_reported_before_patching(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            done = subprocess.run([self.runner(root), "--now", "place_forgets_the_right_edge"],
+                                  timeout=10, capture_output=True, cwd=root,
+                                  env=dict(os.environ, GIT_CEILING_DIRECTORIES=directory))
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(b"tracked files", done.stdout)
+            self.assertNotIn(b"patch does not apply", done.stdout)
+
     def test_a_second_run_keeps_the_first_copy(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = Path(__file__).resolve().parent / "refused"
-            folder = root / "tests" / "refused"
-            folder.mkdir(parents=True)
-            for name in ("run.sh", "expected.txt"):
-                shutil.copy(source / name, folder)
+            runner = self.runner(root)
             copy = root / ".scratch" / "refused"
             copy.mkdir(parents=True)
             marker = copy / "still in use"
             marker.touch()
             with (copy.parent / "refused.lock").open("w") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                done = subprocess.run([folder / "run.sh", "place_forgets_the_right_edge"],
+                done = subprocess.run([runner, "place_forgets_the_right_edge"],
                                       cwd=root, timeout=10, capture_output=True,
                                       env=dict(os.environ, BAZEL="/bin/false"))
             self.assertTrue(marker.exists())
@@ -112,12 +126,7 @@ class Refused(unittest.TestCase):
 
     def test_a_pattern_is_not_a_patch_name(self):
         with tempfile.TemporaryDirectory() as directory:
-            source = Path(__file__).resolve().parent / "refused"
-            folder = Path(directory) / "tests" / "refused"
-            folder.mkdir(parents=True)
-            for name in ("run.sh", "expected.txt"):
-                shutil.copy(source / name, folder)
-            done = subprocess.run([folder / "run.sh", "place_forgets_the_right_edg."],
+            done = subprocess.run([self.runner(Path(directory)), "place_forgets_the_right_edg."],
                                   timeout=10, capture_output=True)
             self.assertEqual(done.returncode, 1)
             self.assertIn(b"no such patch", done.stdout)

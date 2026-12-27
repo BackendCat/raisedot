@@ -19,10 +19,13 @@ if [ "${1:-}" = --now ]; then mode=now; shift; fi
 copy=$repo/.scratch/refused
 
 fresh_copy() { # fresh_copy PATCH -- the tracked files with the patch applied
-  rm -rf "$copy"
-  mkdir -p "$copy"
-  (cd "$repo" && git ls-files -z | grep -zv '^tests/refused/' | xargs -0 cp --parents -t "$copy")
-  [ -e "$repo/.cache/upstream" ] && mkdir -p "$copy/.cache" && ln -s "$(realpath "$repo/.cache/upstream")" "$copy/.cache/upstream"
+  rm -rf "$copy" && mkdir -p "$copy" || { echo "FAIL cannot prepare $copy"; exit 1; }
+  (cd "$repo" && git ls-files -z | grep -zv '^tests/refused/' | xargs -0 cp --parents -t "$copy") || {
+    echo "FAIL cannot copy the tracked files from $repo (a Git checkout is required)"; exit 1
+  }
+  if [ -e "$repo/.cache/upstream" ]; then
+    mkdir -p "$copy/.cache" && ln -s "$(realpath "$repo/.cache/upstream")" "$copy/.cache/upstream" || exit 1
+  fi
   # Git must not find the repository around the copy: it would skip a patch with the paths of that one, and say nothing.
   (cd "$copy" && GIT_CEILING_DIRECTORIES=$(dirname "$copy") git apply "$repo/tests/refused/$1.patch")
 }
