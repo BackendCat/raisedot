@@ -37,6 +37,28 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.check("work", "error"), 1)
 
 
+class Workspace(unittest.TestCase):
+    def test_shared_build_and_test_use_this_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            shared = Path(directory)
+            root = shared / "this copy"
+            tools = root / "tools"
+            tools.mkdir(parents=True)
+            script = tools / "check-all.sh"
+            shutil.copy(Path(__file__).resolve().parents[1] / "tools" / script.name, script)
+            # Record both calls and stop before any program runs.
+            bazel = tools / "bazel"
+            bazel.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$1.args"\ntest "$1" = build\n')
+            bazel.chmod(0o755)
+            env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
+                       RATTLE_WORKSPACE=str(shared), BAZEL="bazel")
+            done = subprocess.run([script, "proved"], cwd=root, timeout=10, capture_output=True, env=env)
+            self.assertEqual(done.returncode, 1)
+            for command in ("build", "test"):
+                args = (shared / (command + ".args")).read_text().splitlines()
+                self.assertIn(f"--override_module=raisedot={root}", args)
+
+
 class Refused(unittest.TestCase):
     def test_a_pattern_is_not_a_patch_name(self):
         with tempfile.TemporaryDirectory() as directory:
