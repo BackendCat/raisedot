@@ -36,12 +36,20 @@ fn main() {
 }
 
 fn play(width: u16, height: u16) -> io::Result<()> {
-    let mut bytes = vec![0; width as usize * height as usize * PixelFormat::Rgb.bytes()];
+    let size = width as usize * height as usize * PixelFormat::Rgb.bytes();
+    let mut bytes = Vec::new();
     let mut input = io::stdin().lock();
     let mut screen = Screen::new();
     send(Screen::ENTER)?;
     while !input.fill_buf()?.is_empty() {
-        input.read_exact(&mut bytes)?;
+        if bytes.is_empty() {
+            // Grow with the first frame, even if the advertised size is huge.
+            if (&mut input).take(size as u64).read_to_end(&mut bytes)? != size {
+                return Err(ErrorKind::UnexpectedEof.into());
+            }
+        } else {
+            input.read_exact(&mut bytes)?;
+        }
         if let Some(film) = RawPixels::new(&bytes, width, height, PixelFormat::Rgb) {
             // Two pixels for each of 80 columns, and four for each of 24 rows.
             send(&screen.show(Frame::blocks(&film.fitted(160, 96))))?;

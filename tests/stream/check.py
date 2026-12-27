@@ -63,6 +63,18 @@ with started('0', '1') as child:
 
 assert ran('1 1', b'') == ran('1 1', 2 * PIXEL) == (0, True, b'')
 
+# A large size on the command line need not mean a large input.
+def limit_memory():
+    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+
+
+for data, status in ((b'', 0), (PIXEL[:1], 1)):
+    done = subprocess.run([program, '65535', '65535'], input=data, capture_output=True,
+                          preexec_fn=limit_memory, timeout=10)
+    assert done.returncode == status and done.stdout.endswith(LEAVE), done
+    if data:
+        assert b'within a frame of 65535 x 65535' in done.stderr, done
+
 # The file has room for ENTER, but none for LEAVE.
 def just_enter():
     signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
