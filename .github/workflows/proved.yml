@@ -8,17 +8,44 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
+# Unique tag groups protect pending runs as well as the active one.
 concurrency:
-  group: proved-${{ github.ref }}
-  cancel-in-progress: true
+  group: proved-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      green: ${{ steps.previous.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the exact commit and workflow
+        id: previous
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/green.py
+
+  faults:
+    needs: history
+    if: github.ref_type != 'tag' && !needs.history.outputs.green
+    uses: ./.github/workflows/faults.yml
+
   proved:
+    needs: history
+    if: "!needs.history.outputs.green"
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: BackendCat/rattle-prebuilt@9bde8fad45121c3e5e35e1cc96818e9d8195668a # v1
         with:
@@ -34,9 +61,6 @@ jobs:
       # Without the step `antt`: the archive has no separate AnTT checker. A step that is skipped fails the run.
       - name: Documents, rules, plain Rust, tmux, ratatui, proved build and tests
         run: tools/check-all.sh docs rules plain terminal ratatui proved
-
-      - name: A false claim is refused
-        run: tests/refused/run.sh place_forgets_the_right_edge
 
       - name: Disk and memory
         if: always()

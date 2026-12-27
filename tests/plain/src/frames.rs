@@ -268,3 +268,10 @@ fn characters_of_no_known_width_are_spelled() {
         assert_eq!(one_column(text), shown);
     }
 }
+
+#[test]
+fn a_label_at_the_edge_never_places_half_a_wide_glyph() {
+    let mut frame = Frame::new(4, 1);
+    frame.write(2, 0, &one_column("\u{1f680}"), None);
+    assert_eq!(frame.text(), "  \\u\n");
+}
