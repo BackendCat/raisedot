@@ -13,6 +13,7 @@
 # Each step's output is kept in .scratch/check-all/STEP.log.
 set -uo pipefail
 
+unset CDPATH
 cd "$(dirname "$0")/.." || exit 1
 repo=$PWD
 logs=$repo/.scratch/check-all

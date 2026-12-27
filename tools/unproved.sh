@@ -4,6 +4,7 @@
 # The compiler's checkout is `.cache/upstream`, where `bazel build --output_groups=code` has built the library.
 set -euo pipefail
 
+unset CDPATH
 cd "$(dirname "$0")/.."
 upstream=.cache/upstream/rattle
 library=(core os access heap global alloc std)

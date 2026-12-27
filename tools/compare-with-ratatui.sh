@@ -7,6 +7,7 @@
 # Exit status: 0 the same, 1 a difference, a wrong hash or a failed download, 77 no `cargo`, `curl`, `python3` or network.
 set -euo pipefail
 
+unset CDPATH
 cd "$(dirname "$0")/.."
 source=https://raw.githubusercontent.com/ratatui/ratatui/ad88481b0707067b4b245b9a2a784410608bbc4b
 downloads=.scratch/ratatui/downloads

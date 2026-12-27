@@ -6,6 +6,7 @@
 # lays out the same names by hand: our files, and `core`'s UTF-8 out of the upstream checkout.
 set -euo pipefail
 
+unset CDPATH
 cd "$(dirname "$0")/.."
 upstream=$(realpath .cache/upstream)
 check=${ANTT_CHECK:-$upstream/antt/target/release/antt check}

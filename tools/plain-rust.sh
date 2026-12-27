@@ -4,6 +4,7 @@
 # Usage: tools/plain-rust.sh [extra `cargo test` args]
 set -euo pipefail
 
+unset CDPATH
 cd "$(dirname "$0")/.."
 crate=.scratch/plain
 
