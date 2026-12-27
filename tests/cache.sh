@@ -1,7 +1,7 @@
 #!/bin/bash
 # A synthetic oracle input. Do not run Cargo or contact GitHub.
 set -euo pipefail
-grep -Fqx '          path: .scratch/ratatui/downloads' .github/workflows/proved.yml
+grep -Eq '^[[:space:]]*path:[[:space:]]+\.scratch/ratatui/downloads([[:space:]]+#.*)?[[:space:]]*$' .github/workflows/proved.yml
 downloads=$(mktemp -d)
 trap 'rm -rf -- "$downloads"' EXIT
 sed -n '/^download() {/,/^}/p' tools/compare-with-ratatui.sh > "$downloads/function"
