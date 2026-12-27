@@ -28,7 +28,21 @@ impl Point {
     }
 
     pub fn length(self) -> f32 {
-        self.dot(self).sqrt()
+        let (_, length, scale) = self.measured();
+        length * scale
+    }
+
+    /// The point and length in the same units, and the size of one unit.
+    fn measured(self) -> (Point, f32, f32) {
+        let square = self.dot(self);
+        if !square.is_normal() {
+            let scale = self.largest();
+            if scale > 0.0 && scale.is_finite() {
+                let point = self / scale;
+                return (point, point.dot(point).sqrt(), scale);
+            }
+        }
+        (self, square.sqrt(), 1.0)
     }
 
     /// The size of the coordinate that is farthest from 0.
@@ -38,8 +52,8 @@ impl Point {
 
     /// The same direction with length 1. A point without a direction stays as it is.
     pub fn unit(self) -> Point {
-        let length = self.length();
-        if length > 0.0 { self * (1.0 / length) } else { self }
+        let (point, length, _) = self.measured();
+        if length > 0.0 { point * (1.0 / length) } else { self }
     }
 }
 

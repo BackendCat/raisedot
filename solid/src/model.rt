@@ -38,7 +38,8 @@ impl Model {
         let mut faces: Vec<Face> = faces
             .into_iter()
             .filter(|face| face.paint < paints.len())
-            .filter(|face| face.corners.iter().all(|corner| corner.place.length().is_finite()))
+            // Keep the model's coordinate limit even when a longer vector can be measured.
+            .filter(|face| face.corners.iter().all(|corner| corner.place.dot(corner.place).is_finite()))
             .collect();
 
         let (mut low, mut high) = (Point::ZERO, Point::ZERO);

@@ -210,3 +210,15 @@ fn a_small_square_keeps_its_size_away_from_the_origin() {
         assert!(!view.lines(&model, FRONT).is_empty());
     }
 }
+
+#[test]
+fn directions_survive_squaring_outside_the_float_range() {
+    for x in [1e-40, 1e-25, 1e25, f32::MAX] {
+        let point = Point::new(x, 0.0, 0.0);
+        assert_eq!(point.length(), x);
+        assert_eq!(point.unit(), Point::new(1.0, 0.0, 0.0));
+    }
+    let diagonal = Point::new(f32::MAX, f32::MAX, 0.0).unit();
+    assert!((diagonal.length() - 1.0).abs() < 1e-6);
+    assert_eq!(Point::ZERO.unit(), Point::ZERO);
+}
