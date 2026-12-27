@@ -43,7 +43,7 @@ step_docs() {
 step_rules() {
   command -v grep >/dev/null || { echo "no grep"; return "$skipped"; }
   local statuses
-  grep -rnE 'unproved|axioms|proved *= *False' --include=BUILD.bazel . --exclude-dir=.cache --exclude-dir=.scratch \
+  grep -rzlE 'unproved|axioms|proved[[:space:]]*=[[:space:]]*False' --include=BUILD.bazel . --exclude-dir=.cache --exclude-dir=.scratch \
     | grep -v '^./tests/plain/'
   statuses=("${PIPESTATUS[@]}")
   if (( statuses[0] > 1 || statuses[1] > 1 )); then
