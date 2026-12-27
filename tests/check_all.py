@@ -38,6 +38,21 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.check("work", "error"), 1)
 
 
+class Excerpts(unittest.TestCase):
+    def test_extra_line_in_example_is_not_ignored(self):
+        repo = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for folder in ("docs", "examples"):
+                (root / folder).symlink_to(repo / folder, target_is_directory=True)
+            readme = (repo / "README.md").read_text()
+            (root / "README.md").write_text(readme.replace("```rust\n", "```rust\nextra line\n", 1))
+            done = subprocess.run([sys.executable, repo / "tools/check-readme.py"], cwd=root,
+                                  timeout=10, capture_output=True)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(b"examples/clock/src/main.rt", done.stderr)
+
+
 class Assertions(unittest.TestCase):
     def test_optimized_python_cannot_report_success(self):
         repo = Path(__file__).resolve().parents[1]
