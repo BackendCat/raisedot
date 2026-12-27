@@ -9,9 +9,16 @@ use std::io::{self, BufRead, ErrorKind, Read, Write};
 use std::signal::{Signal, Signals};
 use std::{env, process, thread};
 
+fn size(word: &[u8]) -> Option<u16> {
+    std::str::from_utf8(word).ok()?.parse::<u16>().ok()
+}
+
 fn main() {
-    let sizes: Vec<_> = env::args().skip(1).map(|word| word.parse::<u16>()).collect();
-    let [Ok(width @ 1..), Ok(height @ 1..)] = sizes[..] else {
+    let mut words = env::args();
+    let _ = words.next_bytes();
+    let width = words.next_bytes().and_then(size);
+    let height = words.next_bytes().and_then(size);
+    let (Some(width @ 1..), Some(height @ 1..), None) = (width, height, words.next_bytes()) else {
         eprintln!("usage: stream WIDTH HEIGHT < FRAMES, in a terminal of at least 80 by 24 cells");
         process::exit(2);
     };

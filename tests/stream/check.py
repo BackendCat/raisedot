@@ -67,7 +67,7 @@ folder = os.open('.', os.O_RDONLY)
 done = subprocess.run([program, '1', '1'], stdin=folder, capture_output=True, timeout=10)
 assert done.returncode == 1 and done.stdout.endswith(LEAVE) and done.stderr.startswith(b'stream: '), done
 
-for arguments in ('', '1', '1 1 3', 'bad 1 1', '0 1', '1 65536'):
+for arguments in ('', '1', '1 1 3', 'bad 1 1', b'\xff 1', b'1 \xff', '0 1', '1 65536'):
     status, _, told = ran(arguments, PIXEL)
     assert status == 2 and told.startswith(b'usage: '), (arguments, status, told)
 
