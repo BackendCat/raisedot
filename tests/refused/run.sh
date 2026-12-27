@@ -52,15 +52,19 @@ show_now() { # show_now NAME OUTCOME
 
 check_proved() { # check_proved NAME OUTCOME PLACE
   local log=$repo/.scratch/refused-$1.log built=0
-  (proved_build) >"$log" 2>&1 || built=$?
+  { (proved_build) 9>&- || built=$?; } >"$log" 2>&1 || { echo "FAIL cannot write $log"; return 1; }
   if [ "$2" = refused ]; then
-    [ $built -ne 0 ] || { echo "FAIL $1: the build passed"; return 1; }
+    [ "$built" -eq 1 ] || { echo "FAIL $1: expected build exit 1, got $built"; return 1; }
     grep -qE -- "$3" "$log" || { echo "FAIL $1: refused, but not at $3"; return 1; }
     echo "ok   $1: refused at $3"
   else
     [ $built -eq 0 ] || { echo "FAIL $1: the build was expected to pass"; return 1; }
     log=$repo/.scratch/refused-$1-tests.log
-    (cd "$copy" && tools/plain-rust.sh --no-fail-fast) >"$log" 2>&1
+    local tested=0
+    { (cd "$copy" && tools/plain-rust.sh --no-fail-fast) || tested=$?; } >"$log" 2>&1 || {
+      echo "FAIL cannot write $log"; return 1
+    }
+    [ "$tested" -ne 0 ] || { echo "FAIL $1: the tests passed"; return 1; }
     grep -qE "^test $3 \.\.\. FAILED" "$log" || { echo "FAIL $1: the test $3 did not notice, see $log"; return 1; }
     echo "ok   $1: built, and the test $3 failed"
   fi
@@ -109,7 +113,7 @@ flock -n 9 || { echo "FAIL cannot lock $copy for this run"; exit 1; }
 if [ "$mode" = proved ]; then
   fresh_copy || exit 1
   log=$repo/.scratch/refused-clean.log
-  (proved_build) >"$log" 2>&1 || { echo "FAIL build before patching, see $log"; exit 1; }
+  (proved_build) 9>&- >"$log" 2>&1 || { echo "FAIL build before patching, see $log"; exit 1; }
   if [ "$needs_tests" = 1 ]; then
     (cd "$copy" && tools/plain-rust.sh --no-fail-fast) >>"$log" 2>&1 || {
       echo "FAIL tests before patching, see $log"; exit 1

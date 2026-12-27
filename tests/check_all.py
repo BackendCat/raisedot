@@ -187,6 +187,30 @@ class Refused(unittest.TestCase):
             self.assertEqual(done.returncode, 1)
             self.assertIn(b"before patching", done.stdout)
 
+    def test_refusal_needs_a_fresh_diagnostic_and_build_exit_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = self.runner(root)
+            name = "place_forgets_the_right_edge"
+            git = root / "git"
+            git.write_text("#!/bin/sh\nif [ \"$1\" = ls-files ]; then printf 'input\\0'; fi\n")
+            git.chmod(0o755)
+            (root / "input").touch()
+            bazel = root / "bazel"
+            message = "`impl-Canvas-place` has goals"
+            bazel.write_text(f"#!/bin/sh\nif test -f ../seen; then echo '{message}'; exit 2; fi\ntouch ../seen\n")
+            bazel.chmod(0o755)
+            env = dict(os.environ, PATH=f"{root}:/usr/bin:/bin", RATTLE_WORKSPACE="", BAZEL=str(bazel))
+            log = root / ".scratch" / f"refused-{name}.log"
+            log.parent.mkdir()
+            log.write_text(message)
+            for flags in ("-C", "+C"):
+                (log.parent / "seen").unlink(missing_ok=True)
+                with self.subTest(flags=flags):
+                    done = subprocess.run(["bash", flags, runner, name], cwd=root, env=env,
+                                          timeout=10, capture_output=True)
+                    self.assertEqual(done.returncode, 1, done.stdout)
+
     def test_a_pattern_is_not_a_patch_name(self):
         with tempfile.TemporaryDirectory() as directory:
             done = subprocess.run([self.runner(Path(directory)), "place_forgets_the_right_edg."],
