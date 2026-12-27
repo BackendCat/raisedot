@@ -3,9 +3,11 @@
 set -euo pipefail
 unset CDPATH
 for script in tools/check-all.sh tools/check-antt.sh tools/compare-with-ratatui.sh tools/draw-diagrams.sh tools/plain-rust.sh tools/unproved.sh; do
-    setup=$(sed -n '/^unset CDPATH$/p; /cd .*dirname .*"\$0"/{p;q;}' "$script")
-    [[ $setup == *dirname* ]]
-    setup+=$'\n''echo "${here:-${root:-${tests:-$PWD}}}"'
+    setup=$(awk '
+        $1 == "unset" { print }
+        $1 == "cd" { print; print "pwd"; found = 1; exit }
+        END { exit !found }
+    ' "$script")
     expected=$(bash -euc "$setup" "$script")
     actual=$(CDPATH="$PWD" bash -euc "$setup" "$script")
     [[ $actual == "$expected" ]] || { echo "$script follows CDPATH" >&2; exit 1; }
