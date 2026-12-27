@@ -85,7 +85,10 @@ class Terminal:
 
 
 def frames(*words):
-    for line in subprocess.run([sys.argv[1], *map(str, words)], capture_output=True, check=True, text=True).stdout.splitlines():
+    result = subprocess.run([sys.argv[1], *map(str, words)], capture_output=True, check=True, text=True, timeout=10)
+    lines = result.stdout.splitlines()
+    assert len(lines) == words[1], f'{words}: got {len(lines)} frames'
+    for line in lines:
         columns, rows, text, *cells = line.split(' ')
         cells = [(chr(int(symbol, 16)), ink, paper) for symbol, ink, paper in (cell.split('/') for cell in cells)]
         columns = int(columns)
@@ -122,7 +125,9 @@ def check_odd(terminal, seed, count):
     before it. So all of a row up to the cell after an odd one is erased, and the rest is compared as far as the next."""
     terminal.send(b'\x1b[0m\x1b[2J')
     size = None
+    had_odd = False
     for columns, rows, text, wanted in frames(seed, count, 'odd'):
+        had_odd |= any(cell[0] in ODD for row in wanted for cell in row)
         if (columns, rows) != size:
             size = (columns, rows)
             terminal.resize(*size)
@@ -142,6 +147,7 @@ def check_odd(terminal, seed, count):
             starts[row] = end + 2
             if ends[row]:
                 terminal.send(b'\x1b[%d;%dH\x1b[1K' % (row + 1, end + 2))
+    return had_odd
 
 
 def check_cuts(terminal):
@@ -164,9 +170,10 @@ terminal = Terminal(20, 5)
 try:
     for seed in range(1, 5):
         check(terminal, seed, 100)
-    for seed in range(1, 201):
-        check_odd(terminal, seed, 1 + seed % 12)
+    odd = sum(check_odd(terminal, seed, 1 + seed % 12) for seed in range(1, 201))
+    assert odd, 'no frames contained unusual symbols'
     cuts = check_cuts(terminal)
 finally:
     tmux('kill-server')
-print(f'tmux shows 400 frames as they are, 200 after others with odd symbols but for those and the cells beside them, and is as before after {cuts} cuts')
+print(f'tmux shows 400 frames and the last frames of 200 sequences, {odd} with unusual symbols, '
+      f'and is as before after {cuts} cuts')
