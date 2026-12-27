@@ -92,7 +92,7 @@ step_proved() {
   cd "$home" || return 1
   $bazel build "${override[@]}" $label//:raisedot $label//solid $label//pixels $label//tests/app $label//tests/demo $label//examples/... || return 1
   $bazel test "${override[@]}" $label//tests/... $label//solid/... $label//pixels/... || return 1
-  bin=$($bazel info bazel-bin)/$out
+  bin=$($bazel info bazel-bin)/$out || return 1
   "$bin/tests/app/app" || { echo "the test program exited with $?"; return 1; }
   "$bin/tests/demo/demo" | cmp - "$repo/tests/demo/expected.txt" || return 1
   for example in clock evening framed hello looks moving prove shader; do

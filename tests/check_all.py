@@ -90,6 +90,22 @@ class Workspace(unittest.TestCase):
                 args = (shared / (command + ".args")).read_text().splitlines()
                 self.assertIn(f"--override_module=raisedot={root}", args)
 
+    def test_failed_lookup_must_not_run_a_stale_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bazel = root / "bazel"
+            bazel.write_text('#!/bin/sh\nif [ "$1" = info ]; then pwd; exit 2; fi\n')
+            bazel.chmod(0o755)
+            app = root / "external/raisedot+/tests/app/app"
+            app.parent.mkdir(parents=True)
+            app.write_text("#!/bin/sh\ntouch ran\nexit 1\n")
+            app.chmod(0o755)
+            script = Path(__file__).resolve().parents[1] / "tools/check-all.sh"
+            env = dict(os.environ, BAZEL=str(bazel), RATTLE_WORKSPACE=directory)
+            run = subprocess.run([script, "proved"], timeout=10, capture_output=True, env=env)
+            self.assertEqual(run.returncode, 1)
+            self.assertFalse((root / "ran").exists())
+
 
 class Refused(unittest.TestCase):
     def runner(self, root):
